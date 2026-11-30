@@ -431,12 +431,13 @@ function setShotMode(on) {
   document.body.classList.toggle("shot-mode", on);
   document.getElementById("shotBanner").hidden = !on;
   document.getElementById("shotScope").hidden = !on;
+  document.getElementById("shotExit").hidden = !on;
   document.getElementById("shotToggle").textContent = on ? "Mode Screenshot: Nyala" : "Mode Screenshot: Mati";
   if (on && cur) {
     const title = (document.getElementById("shotTitle").value.trim() || defaultShotTitle()).toUpperCase();
     document.getElementById("shotBannerTitle").textContent = title;
     document.getElementById("shotBannerSub").textContent =
-      "Unit " + cur.unit.model + " · " + cur.unit_number + " · SN " + cur.unit.sn_unit +
+      "Unit " + cur.unit.model + " · " + cur.unit.unit_number + " · SN " + cur.unit.sn_unit +
       " · Date Report " + fmtDateOnly(cur.schedule.date_report) + " · Progress " + avg(cur.jobs || []) + "%";
     document.getElementById("shotMsg").textContent =
       "Mode Screenshot nyala — tampilan bersih (tanpa tombol update). Pencet Simpan Screenshot buat download PNG landscape.";
@@ -531,6 +532,7 @@ document.getElementById("shutdownSelect").addEventListener("change", async (ev) 
   if (shotModeOn()) setShotMode(true);
 });
 document.getElementById("shotToggle").addEventListener("click", () => setShotMode(!shotModeOn()));
+document.getElementById("shotExit").addEventListener("click", () => setShotMode(false));
 document.getElementById("shotBtn").addEventListener("click", () => saveScreenshot());
 document.getElementById("addJobForm").addEventListener("submit", (ev) => addJob(ev));
 document.getElementById("newShutdownBtn").addEventListener("click", () => {

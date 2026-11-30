@@ -90,6 +90,8 @@ body.shot-mode main{max-width:1180px}
 body.shot-mode #reportSheet{max-width:1180px;margin:0 auto;background:#fff}
 body.shot-mode #reportSheet .controls,body.shot-mode #jobList{display:none}
 body.shot-mode #reportSheet .card{border-color:#d1d5db}
+#shotExit{position:fixed;top:12px;left:12px;z-index:50;padding:10px 16px;font-size:15px;font-weight:700;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);box-shadow:0 2px 10px rgba(0,0,0,.18);cursor:pointer}
+#shotExit:hover{background:var(--surface-muted)}
 @media(max-width:760px){.shot-scope-grid{grid-template-columns:1fr}}
 @media print{
   @page{size:A4 landscape;margin:10mm}
