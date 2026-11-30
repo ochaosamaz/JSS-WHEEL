@@ -208,6 +208,104 @@ function render() {
     card.querySelectorAll("[data-quick]").forEach(b => b.addEventListener("click", () => sync(b.dataset.quick)));
     card.querySelector("[data-save]").addEventListener("click", () => saveJob(card, Number(num.value)));
   });
+
+  renderShotScope();
+  setShotTitleDefault();
+}
+
+/* ---------- Screenshot report (PNG landscape, auto-save) ---------- */
+function escHtml(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function defaultShotTitle() {
+  const cur = current();
+  if (!cur) return "";
+  return (cur.key + " " + (cur.title || "")).trim().toUpperCase();
+}
+function setShotTitleDefault() {
+  const input = document.getElementById("shotTitle");
+  if (input && !input.value.trim()) input.value = defaultShotTitle();
+}
+function renderShotScope() {
+  const body = document.getElementById("shotScopeBody");
+  if (!body) return;
+  const cur = current();
+  const jobs = (cur && cur.jobs) || [];
+  const half = Math.ceil(jobs.length / 2);
+  const halves = [jobs.slice(0, half), jobs.slice(half)];
+  body.innerHTML = halves.map(list => `
+    <table class="report-table shot-table">
+      <thead><tr><th>IR</th><th>Plan Job</th><th>Status</th></tr></thead>
+      <tbody>${list.map(j => `
+        <tr><td>${escHtml(j.ir || "–")}</td><td>${escHtml(j.name)}</td>
+        <td style="color:${statusColor(j.status)};font-weight:800">${j.status}%</td></tr>`).join("")}
+      </tbody>
+    </table>`).join("");
+}
+function shotModeOn() {
+  return document.body.classList.contains("shot-mode");
+}
+function setShotMode(on) {
+  const cur = current();
+  document.body.classList.toggle("shot-mode", on);
+  document.getElementById("shotBanner").hidden = !on;
+  document.getElementById("shotScope").hidden = !on;
+  document.getElementById("shotToggle").textContent = on ? "Mode Screenshot: Nyala" : "Mode Screenshot: Mati";
+  if (on && cur) {
+    const title = (document.getElementById("shotTitle").value.trim() || defaultShotTitle()).toUpperCase();
+    document.getElementById("shotBannerTitle").textContent = title;
+    document.getElementById("shotBannerSub").textContent =
+      "Unit " + cur.unit.model + " · " + cur.unit_number + " · SN " + cur.unit.sn_unit +
+      " · Date Report " + fmtDateOnly(cur.schedule.date_report) + " · Progress " + avg(cur.jobs || []) + "%";
+    document.getElementById("shotMsg").textContent =
+      "Mode Screenshot nyala — tampilan bersih (tanpa tombol update). Pencet Simpan Screenshot buat download PNG landscape.";
+  } else {
+    document.getElementById("shotMsg").textContent = "";
+  }
+  renderShotScope();
+}
+function loadHtml2Canvas() {
+  if (window.html2canvas) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
+    s.onload = resolve;
+    s.onerror = () => reject(new Error("html2canvas gagal dimuat"));
+    document.head.appendChild(s);
+  });
+}
+function sanitiseFilename(title) {
+  return title.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "SHUTDOWN-REPORT";
+}
+async function saveScreenshot() {
+  const msg = document.getElementById("shotMsg");
+  if (!shotModeOn()) setShotMode(true);
+  msg.textContent = "Menyiapkan screenshot…";
+  await new Promise(r => setTimeout(r, 400));
+  try {
+    await loadHtml2Canvas();
+  } catch (e) {
+    msg.textContent = "Gagal memuat html2canvas (cek internet) — dibuka dialog print, pilih Save as PDF, Landscape.";
+    window.print();
+    return;
+  }
+  try {
+    const canvas = await window.html2canvas(document.getElementById("reportSheet"), {
+      scale: 2, backgroundColor: "#ffffff", useCORS: true
+    });
+    const title = (document.getElementById("shotTitle").value.trim() || defaultShotTitle());
+    const date = new Date().toISOString().slice(0, 10);
+    const filename = sanitiseFilename(title) + "_" + date + ".png";
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    msg.textContent = "Tersimpan: " + filename + " — cek folder Downloads, tinggal kirim ke boss.";
+  } catch (e) {
+    msg.textContent = "Screenshot gagal (" + (e && e.message ? e.message : "error") + ") — coba lagi, atau pakai print (Ctrl+P, Landscape).";
+  }
 }
 
 function setSaveMsg(id, text) {
@@ -249,7 +347,10 @@ document.getElementById("shutdownSelect").addEventListener("change", async (ev) 
   currentKey = ev.target.value;
   await fetchLive();
   render();
+  if (shotModeOn()) setShotMode(true);
 });
+document.getElementById("shotToggle").addEventListener("click", () => setShotMode(!shotModeOn()));
+document.getElementById("shotBtn").addEventListener("click", () => saveScreenshot());
 document.getElementById("unlockBtn").addEventListener("click", () => {
   document.getElementById("pinError").hidden = true;
   document.getElementById("pinInput").value = "";

@@ -26,6 +26,25 @@
 <main>
   <div class="notice" id="syncNote" role="status">Memuat data…</div>
 
+  <!-- Screenshot report: toggle mode bersih, isi judul, simpan PNG landscape -->
+  <section class="card shot-controls" aria-label="Screenshot report">
+    <h2 style="margin-top:0">Screenshot Report</h2>
+    <p style="color:var(--muted);margin-top:0">Buat kirim ke boss: nyalain <b>Mode Screenshot</b>, tulis judulnya, terus pencet <b>Simpan PNG</b> — filenya langsung ke-download (landscape), tinggal kirim.</p>
+    <div class="shot-row">
+      <label for="shotTitle">Judul Report</label>
+      <input id="shotTitle" type="text" autocomplete="off" placeholder="Contoh: GR3050 REPLACE FINAL DRIVE RH">
+      <button id="shotToggle" type="button">Mode Screenshot: Mati</button>
+      <button id="shotBtn" type="button" class="primary">Simpan Screenshot (Landscape)</button>
+    </div>
+    <p id="shotMsg" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
+  </section>
+
+  <!-- Area yang di-screenshot: report + scope ringkas -->
+  <div id="reportSheet">
+  <div id="shotBanner" class="shot-only" hidden>
+    <img class="logo" src="logo.png" alt="Logo DH">
+    <div><div id="shotBannerTitle">SHUTDOWN REPORT</div><div id="shotBannerSub"></div></div>
+  </div>
   <!-- Report seperti foto DH: 1 Unit + jadwal, Progress Job besar, Problem/Pending, Today Job -->
   <section class="card" aria-label="Laporan shutdown">
     <h2 style="margin-top:0">1 Unit</h2>
@@ -89,7 +108,15 @@
     <h2 style="margin-top:0" id="scopeTitle">2 Scope of Job DT2445</h2>
     <p style="color:var(--muted);margin-top:0">Setiap bar = satu Plan Job. Hijau 100%, oranye 1–99%, merah 0%. Klik Buka Kunci Update dulu untuk mengubah status.</p>
     <div id="jobList"></div>
+    <!-- Tabel ringkas khusus screenshot: 2 kolom, muat di landscape -->
+    <div id="shotScope" class="shot-only" hidden>
+      <h3 style="margin:12px 0 8px">Scope of Job</h3>
+      <div class="shot-scope-grid" id="shotScopeBody"></div>
+    </div>
   </section>
+  </div><!-- /#reportSheet -->
+
+  <section class="card" id="howToCard">
 
   <section class="card">
     <h2 style="margin-top:0">Cara Update</h2>

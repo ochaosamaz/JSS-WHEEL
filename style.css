@@ -58,3 +58,30 @@ dialog input{width:100%;padding:10px;border:1px solid var(--line);border-radius:
 footer{color:var(--muted);font-size:13px;text-align:center;padding:16px}
 @media(max-width:760px){.report-grid{grid-template-columns:1fr}}
 @media(max-width:640px){header img.logo{height:42px}.big{font-size:44px}main{padding:10px}.card{padding:12px}.lock{margin-left:0}}
+/* Screenshot report */
+.shot-controls h2{margin-bottom:4px}
+.shot-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.shot-row label{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+#shotTitle{flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:15px;font-weight:700;text-transform:uppercase}
+#shotBanner{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:16px}
+#shotBanner img.logo{height:48px;width:auto}
+#shotBannerTitle{font-size:22px;font-weight:800;line-height:1.2}
+#shotBannerSub{color:var(--muted);font-size:14px;margin-top:2px}
+.shot-scope-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.shot-table{font-size:13px}
+.shot-table th{padding:6px 8px}
+.shot-table td{padding:6px 8px}
+.shot-table td:first-child{width:auto}
+body.shot-mode{background:#fff}
+body.shot-mode header .lock,body.shot-mode header .selector,body.shot-mode #syncNote,body.shot-mode .shot-controls,body.shot-mode #howToCard,body.shot-mode footer{display:none}
+body.shot-mode main{max-width:1180px}
+body.shot-mode #reportSheet{max-width:1180px;margin:0 auto;background:#fff}
+body.shot-mode #reportSheet .controls,body.shot-mode #jobList{display:none}
+body.shot-mode #reportSheet .card{border-color:#d1d5db}
+@media(max-width:760px){.shot-scope-grid{grid-template-columns:1fr}}
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  body *{visibility:hidden}
+  #reportSheet,#reportSheet *{visibility:visible}
+  #reportSheet{position:absolute;left:0;top:0;width:100%}
+}
