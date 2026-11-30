@@ -739,14 +739,18 @@ async function saveScreenshot() {
   }
 }
 
-/* ---------- Download Excel (.xlsx) — client-side, tanpa PIN ---------- */
-function loadSheetJS() {
-  if (window.XLSX) return Promise.resolve();
+/* ---------- Download Excel (.xlsx) — client-side, tanpa PIN ----------
+ * SheetJS Community Edition tidak bisa menulis style sel (font, fill,
+ * border diabaikan saat write), jadi export ini pakai ExcelJS 4.4.0
+ * yang mendukung styling penuh di browser.
+ */
+function loadExcelJS() {
+  if (window.ExcelJS) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const s = document.createElement("script");
-    s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+    s.src = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
     s.onload = resolve;
-    s.onerror = () => reject(new Error("SheetJS gagal dimuat"));
+    s.onerror = () => reject(new Error("ExcelJS gagal dimuat"));
     document.head.appendChild(s);
   });
 }
@@ -760,7 +764,7 @@ function downloadBlob(blob, filename) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-// Fallback kalau CDN SheetJS gagal: unduh daftar job sebagai CSV.
+// Fallback kalau CDN ExcelJS gagal: unduh daftar job sebagai CSV.
 function downloadJobsCsv(cur, date) {
   const jobs = cur.jobs || [];
   const esc = (v) => {
@@ -775,10 +779,67 @@ function downloadJobsCsv(cur, date) {
   downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), filename);
   return filename;
 }
-async function downloadExcel() {
-  const msg = document.getElementById("shotMsg");
-  const cur = current();
-  if (!cur) { msg.textContent = "Belum ada shutdown untuk diunduh."; return; }
+// Warna sama seperti web: biru header tabel, hijau 100%, merah 0%, oranye 1–99%.
+const XL_BLUE = "2563EB";
+const XL_BLUE_DARK = "1E3A8A";
+const XL_GREY = "6B7280";
+const XL_LINE = "D1D5DB";
+function xlThinBorder() {
+  const side = { style: "thin", color: { argb: "FF" + XL_LINE } };
+  return { top: side, left: side, bottom: side, right: side };
+}
+function xlFill(hex) {
+  return { type: "pattern", pattern: "solid", fgColor: { argb: "FF" + hex } };
+}
+function xlStatusFill(status) {
+  return xlFill(status >= 100 ? "16A34A" : status <= 0 ? "DC2626" : "EA580C");
+}
+// Baris header tabel: teks putih tebal di atas biru.
+function xlStyleHeaderRow(row, ncols) {
+  for (let c = 1; c <= ncols; c++) {
+    const cell = row.getCell(c);
+    cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+    cell.fill = xlFill(XL_BLUE);
+    cell.border = xlThinBorder();
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+  }
+}
+// Judul seksi ("1 Unit", "Progress Job", ...): biru tua tebal + garis bawah biru.
+function xlSectionRow(ws, rowNum, text) {
+  ws.mergeCells(rowNum, 1, rowNum, 6);
+  const cell = ws.getCell(rowNum, 1);
+  cell.value = text;
+  cell.font = { bold: true, size: 14, color: { argb: "FF" + XL_BLUE_DARK } };
+  cell.alignment = { vertical: "middle" };
+  for (let c = 1; c <= 6; c++) {
+    ws.getCell(rowNum, c).border = { bottom: { style: "medium", color: { argb: "FF" + XL_BLUE } } };
+  }
+  ws.getRow(rowNum).height = 22;
+}
+// Baris label: nilai — dipakai blok 1 Unit & jadwal & Progress.
+// Label di kolom A:B (merged), nilai di kolom C:F (merged).
+function xlLabelRow(ws, rowNum, label, value, boldValue) {
+  ws.mergeCells(rowNum, 1, rowNum, 2);
+  ws.mergeCells(rowNum, 3, rowNum, 6);
+  const lc = ws.getCell(rowNum, 1);
+  lc.value = label;
+  lc.font = { bold: true, size: 11 };
+  lc.alignment = { vertical: "middle" };
+  const vc = ws.getCell(rowNum, 3);
+  vc.value = value;
+  vc.font = { bold: !!boldValue, size: boldValue ? 16 : 11 };
+  vc.alignment = { vertical: "middle", wrapText: true };
+  for (let c = 1; c <= 6; c++) ws.getCell(rowNum, c).border = xlThinBorder();
+}
+// Tinggi baris untuk teks yang di-wrap: perkirakan jumlah baris dari
+// panjang teks vs lebar kolom (satuan karakter), minimal 1 baris.
+function xlWrappedHeight(text, widthChars) {
+  const len = String(text ?? "").length;
+  return Math.max(15, Math.ceil(len / Math.max(8, widthChars)) * 15);
+}
+// Bangun workbook Excel untuk shutdown yang sedang tampil.
+// Sheet "Report" cerminan report di layar, sheet "Jobs" daftar job + TOTAL.
+function buildExcelWorkbook(cur) {
   const u = cur.unit, s = cur.schedule, jobs = cur.jobs || [];
   const pp = cur.problemPending || { text: "", duration_hours: null };
   const today = cur.todayJobs || [];
@@ -786,74 +847,240 @@ async function downloadExcel() {
   const done = jobs.filter(j => j.status >= 100).length;
   const part = jobs.filter(j => j.status > 0 && j.status < 100).length;
   const none = jobs.filter(j => j.status <= 0).length;
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Shutdown Report";
+  wb.created = new Date();
+
+  /* ----- Sheet "Report" ----- */
+  const ws = wb.addWorksheet("Report");
+  // A No/label (8) — B IR (14) — C Plan Job (30) — D SN Unit (22) — E Kind (14) — F Status (12)
+  // Kolom Plan Job di tabel Scope memakai C:D merged (52 karakter),
+  // jadi nama job terpanjang pun muat satu baris, tidak terpotong.
+  ws.columns = [
+    { width: 8 }, { width: 14 }, { width: 30 }, { width: 22 }, { width: 14 }, { width: 12 }
+  ];
+  ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  ws.pageMargins = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 };
+  ws.views = [{ state: "frozen", ySplit: 2 }];
+
+  let r = 1;
+  // Judul + subjudul: masing-masing SATU sel merged (dulu subjudul
+  // terpecah jadi dua sel sehingga tampil terpotong).
+  ws.mergeCells(r, 1, r, 6);
+  const titleCell = ws.getCell(r, 1);
+  titleCell.value = (cur.key + " " + (cur.title || "")).trim().toUpperCase();
+  titleCell.font = { bold: true, size: 16, color: { argb: "FF" + XL_BLUE_DARK } };
+  titleCell.alignment = { vertical: "middle" };
+  ws.getRow(r).height = 24;
+  r++;
+  ws.mergeCells(r, 1, r, 6);
+  const subCell = ws.getCell(r, 1);
+  subCell.value = "Unit " + u.model + " · " + u.unit_number + " · SN " + u.sn_unit + " · Date Report " + fmtDateOnly(s.date_report) + " · Progress " + total + "%";
+  subCell.font = { size: 11, color: { argb: "FF" + XL_GREY } };
+  subCell.alignment = { vertical: "middle" };
+  ws.getRow(r).height = 18;
+  r++;
+  r++; // baris kosong
+
+  // 1 Unit
+  xlSectionRow(ws, r, "1 Unit"); r++;
+  ws.mergeCells(r, 1, r, 2); ws.getCell(r, 1).value = "Model";
+  ws.getCell(r, 3).value = "Unit Number";
+  ws.getCell(r, 4).value = "SN Unit";
+  ws.mergeCells(r, 5, r, 6); ws.getCell(r, 5).value = "HM";
+  xlStyleHeaderRow(ws.getRow(r), 6); r++;
+  ws.mergeCells(r, 1, r, 2); ws.getCell(r, 1).value = u.model;
+  ws.getCell(r, 3).value = u.unit_number;
+  ws.getCell(r, 4).value = u.sn_unit;
+  ws.mergeCells(r, 5, r, 6); ws.getCell(r, 5).value = (u.hm ?? "–");
+  for (let c = 1; c <= 6; c++) {
+    const cell = ws.getCell(r, c);
+    cell.border = xlThinBorder();
+    cell.font = { size: 11 };
+    cell.alignment = { vertical: "middle", wrapText: true };
+  }
+  r++;
+  xlLabelRow(ws, r, "HM Unit", u.hm_unit ?? "–"); r++;
+  xlLabelRow(ws, r, "Unit Code", u.unit_code ?? "–"); r++;
+  r++; // baris kosong
+  xlLabelRow(ws, r, "Date Report", fmtDateOnly(s.date_report)); r++;
+  xlLabelRow(ws, r, "Unit Code", u.unit_code ?? "–"); r++;
+  xlLabelRow(ws, r, "HM Unit", u.hm_unit ?? "–"); r++;
+  xlLabelRow(ws, r, "Start Date", fmtDate(s.start_datetime)); r++;
+  xlLabelRow(ws, r, "Duration", (autoDurationHours(s) ?? "–") + " jam"); r++;
+  xlLabelRow(ws, r, "Est. Finish", fmtDate(s.est_finish_datetime)); r++;
+  xlLabelRow(ws, r, "Actual Finish", s.actual_finish_datetime ? fmtDate(s.actual_finish_datetime) : "–"); r++;
+  r++; // baris kosong
+
+  // Progress Job
+  xlSectionRow(ws, r, "Progress Job"); r++;
+  xlLabelRow(ws, r, "Progress Job", total + "%", true); r++;
+  xlLabelRow(ws, r, "Selesai 100%", done + " job"); r++;
+  xlLabelRow(ws, r, "Berjalan 1–99%", part + " job"); r++;
+  xlLabelRow(ws, r, "Belum mulai 0%", none + " job"); r++;
+  xlLabelRow(ws, r, "Total Job", jobs.length + " job");
+  ws.getCell(r, 1).font = { bold: true, size: 11 };
+  ws.getCell(r, 3).font = { bold: true, size: 11 };
+  r++;
+  r++; // baris kosong
+
+  // Problem/Pending
+  xlSectionRow(ws, r, "Problem/Pending"); r++;
+  ws.mergeCells(r, 1, r, 3); ws.getCell(r, 1).value = "Problem/Pending";
+  ws.mergeCells(r, 4, r, 6); ws.getCell(r, 4).value = "Duration (Hours)";
+  xlStyleHeaderRow(ws.getRow(r), 6); r++;
+  ws.mergeCells(r, 1, r, 3);
+  const ppCell = ws.getCell(r, 1);
+  ppCell.value = pp.text || "–";
+  ppCell.font = { size: 11 };
+  ppCell.alignment = { vertical: "middle", wrapText: true };
+  ws.mergeCells(r, 4, r, 6);
+  const ppDur = ws.getCell(r, 4);
+  ppDur.value = (pp.duration_hours === null || pp.duration_hours === undefined || pp.duration_hours === "") ? "–" : pp.duration_hours;
+  ppDur.font = { size: 11 };
+  ppDur.alignment = { vertical: "middle", horizontal: "center" };
+  for (let c = 1; c <= 6; c++) ws.getCell(r, c).border = xlThinBorder();
+  ws.getRow(r).height = xlWrappedHeight(ppCell.value, 52);
+  r++;
+  xlLabelRow(ws, r, "Total Delay", (s.total_delay ?? 0)); r++;
+  r++; // baris kosong
+
+  // Today Job
+  xlSectionRow(ws, r, "Today Job"); r++;
+  ws.mergeCells(r, 1, r, 3); ws.getCell(r, 1).value = "Today Job";
+  ws.mergeCells(r, 4, r, 6); ws.getCell(r, 4).value = "Duration (Hours)";
+  xlStyleHeaderRow(ws.getRow(r), 6); r++;
+  const todayRows = today.length ? today.map(t => {
+    const name = typeof t === "string" ? t : (t.name || t.job || "");
+    const dur = typeof t === "object" ? (t.duration_hours ?? t.duration ?? "–") : "–";
+    return [name, dur];
+  }) : [["–", "–"]];
+  todayRows.forEach(([name, dur]) => {
+    ws.mergeCells(r, 1, r, 3);
+    const nc = ws.getCell(r, 1);
+    nc.value = name;
+    nc.font = { size: 11 };
+    nc.alignment = { vertical: "middle", wrapText: true };
+    ws.mergeCells(r, 4, r, 6);
+    const dc = ws.getCell(r, 4);
+    dc.value = dur;
+    dc.font = { size: 11 };
+    dc.alignment = { vertical: "middle", horizontal: "center" };
+    for (let c = 1; c <= 6; c++) ws.getCell(r, c).border = xlThinBorder();
+    ws.getRow(r).height = xlWrappedHeight(name, 52);
+    r++;
+  });
+  r++; // baris kosong
+
+  // Scope of Job
+  xlSectionRow(ws, r, "Scope of Job"); r++;
+  const sh = ws.getRow(r);
+  sh.getCell(1).value = "No";
+  sh.getCell(2).value = "IR";
+  ws.mergeCells(r, 3, r, 4); sh.getCell(3).value = "Plan Job";
+  sh.getCell(5).value = "Kind";
+  sh.getCell(6).value = "Status (%)";
+  xlStyleHeaderRow(sh, 6);
+  ws.getRow(r).height = 30;
+  r++;
+  jobs.forEach(j => {
+    const row = ws.getRow(r);
+    row.getCell(1).value = j.id;
+    row.getCell(1).alignment = { vertical: "middle", horizontal: "center" };
+    row.getCell(2).value = j.ir || "";
+    row.getCell(2).alignment = { vertical: "middle", horizontal: "center" };
+    ws.mergeCells(r, 3, r, 4);
+    row.getCell(3).value = j.name;
+    row.getCell(3).alignment = { vertical: "middle", wrapText: true };
+    row.getCell(5).value = j.kind === "additional" ? "Additional" : "Plan";
+    row.getCell(5).alignment = { vertical: "middle", horizontal: "center" };
+    const st = Number(j.status || 0);
+    const sc = row.getCell(6);
+    sc.value = st;
+    sc.numFmt = '0"%"';
+    sc.fill = xlStatusFill(st);
+    sc.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+    sc.alignment = { vertical: "middle", horizontal: "center" };
+    for (let c = 1; c <= 6; c++) {
+      const cell = row.getCell(c);
+      cell.border = xlThinBorder();
+      if (!cell.font) cell.font = { size: 11 };
+    }
+    ws.getRow(r).height = xlWrappedHeight(j.name, 52);
+    r++;
+  });
+  // TOTAL (rata-rata)
+  ws.mergeCells(r, 3, r, 4);
+  const totLabel = ws.getCell(r, 3);
+  totLabel.value = "TOTAL (rata-rata)";
+  totLabel.font = { bold: true, size: 11 };
+  totLabel.alignment = { vertical: "middle", horizontal: "right" };
+  const totVal = ws.getCell(r, 6);
+  totVal.value = total;
+  totVal.numFmt = '0"%"';
+  totVal.fill = xlStatusFill(total);
+  totVal.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+  totVal.alignment = { vertical: "middle", horizontal: "center" };
+  for (let c = 1; c <= 6; c++) ws.getCell(r, c).border = xlThinBorder();
+
+  /* ----- Sheet "Jobs": satu baris per job + TOTAL ----- */
+  const wj = wb.addWorksheet("Jobs");
+  wj.columns = [
+    { width: 6 }, { width: 14 }, { width: 55 }, { width: 14 }, { width: 12 }
+  ];
+  wj.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  wj.pageMargins = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 };
+  wj.views = [{ state: "frozen", ySplit: 1 }];
+  const jh = wj.addRow(["No", "IR", "Plan Job", "Kind", "Status (%)"]);
+  xlStyleHeaderRow(jh, 5);
+  jobs.forEach(j => {
+    const row = wj.addRow([j.id, j.ir || "", j.name, j.kind === "additional" ? "Additional" : "Plan", Number(j.status || 0)]);
+    row.getCell(1).alignment = { vertical: "middle", horizontal: "center" };
+    row.getCell(2).alignment = { vertical: "middle", horizontal: "center" };
+    row.getCell(3).alignment = { vertical: "middle", wrapText: true };
+    row.getCell(4).alignment = { vertical: "middle", horizontal: "center" };
+    const sc = row.getCell(5);
+    sc.numFmt = '0"%"';
+    sc.fill = xlStatusFill(Number(j.status || 0));
+    sc.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+    sc.alignment = { vertical: "middle", horizontal: "center" };
+    for (let c = 1; c <= 5; c++) {
+      const cell = row.getCell(c);
+      cell.border = xlThinBorder();
+      if (!cell.font) cell.font = { size: 11 };
+    }
+    row.height = xlWrappedHeight(j.name, 55);
+  });
+  const jt = wj.addRow(["", "", "TOTAL (rata-rata)", "", total]);
+  jt.getCell(3).font = { bold: true, size: 11 };
+  jt.getCell(3).alignment = { vertical: "middle", horizontal: "right" };
+  const jts = jt.getCell(5);
+  jts.numFmt = '0"%"';
+  jts.fill = xlStatusFill(total);
+  jts.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+  jts.alignment = { vertical: "middle", horizontal: "center" };
+  for (let c = 1; c <= 5; c++) jt.getCell(c).border = xlThinBorder();
+
+  return wb;
+}
+async function downloadExcel() {
+  const msg = document.getElementById("shotMsg");
+  const cur = current();
+  if (!cur) { msg.textContent = "Belum ada shutdown untuk diunduh."; return; }
   const date = new Date().toISOString().slice(0, 10);
-  const filename = sanitiseFilename(u.unit_number + "-REPORT") + "_" + date + ".xlsx";
+  const filename = sanitiseFilename(cur.unit.unit_number + "-REPORT") + "_" + date + ".xlsx";
   msg.textContent = "Menyiapkan file Excel…";
   try {
-    await loadSheetJS();
+    await loadExcelJS();
   } catch (e) {
     const csvFile = downloadJobsCsv(cur, date);
     msg.textContent = "Library Excel gagal dimuat (cek internet) — sebagai gantinya diunduh CSV: " + csvFile + " — cek folder Downloads.";
     return;
   }
   try {
-    // Sheet "Report": mengikuti layout report di layar.
-    const reportRows = [
-      [(cur.key + " " + (cur.title || "")).trim().toUpperCase()],
-      ["Unit " + u.model + " · " + u.unit_number + " · SN " + u.sn_unit + " · Date Report " + fmtDateOnly(s.date_report) + " · Progress " + total + "%"],
-      [],
-      ["1 Unit"],
-      ["Model", "Unit Number", "SN Unit", "HM"],
-      [u.model, u.unit_number, u.sn_unit, u.hm],
-      ["HM Unit", u.hm_unit],
-      ["Unit Code", u.unit_code],
-      [],
-      ["Date Report", fmtDateOnly(s.date_report)],
-      ["Unit Code", u.unit_code],
-      ["HM Unit", u.hm_unit],
-      ["Start Date", fmtDate(s.start_datetime)],
-      ["Duration", (autoDurationHours(s) ?? "–") + " jam"],
-      ["Est. Finish", fmtDate(s.est_finish_datetime)],
-      ["Actual Finish", s.actual_finish_datetime ? fmtDate(s.actual_finish_datetime) : "–"],
-      [],
-      ["Progress Job", total + "%"],
-      ["Selesai 100%", done + " job"],
-      ["Berjalan 1–99%", part + " job"],
-      ["Belum mulai 0%", none + " job"],
-      ["Total Job", jobs.length + " job"],
-      [],
-      ["Problem/Pending", "Duration (Hours)"],
-      [pp.text || "–", (pp.duration_hours === null || pp.duration_hours === undefined || pp.duration_hours === "") ? "–" : pp.duration_hours],
-      ["Total Delay", (s.total_delay ?? 0)],
-      [],
-      ["Today Job", "Duration (Hours)"],
-      ...(today.length
-        ? today.map(t => {
-            const name = typeof t === "string" ? t : (t.name || t.job || "");
-            const dur = typeof t === "object" ? (t.duration_hours ?? t.duration ?? "–") : "–";
-            return [name, dur];
-          })
-        : [["–", "–"]]),
-      [],
-      ["Scope of Job"],
-      ["No", "IR", "Plan Job", "Kind", "Status (%)"],
-      ...jobs.map(j => [j.id, j.ir || "", j.name, j.kind === "additional" ? "Additional" : "Plan", Number(j.status || 0)]),
-      ["", "", "TOTAL (rata-rata)", "", total]
-    ];
-    const wsReport = XLSX.utils.aoa_to_sheet(reportRows);
-    wsReport["!cols"] = [{ wch: 38 }, { wch: 46 }, { wch: 14 }, { wch: 12 }, { wch: 12 }];
-    // Sheet "Jobs": satu baris per job + total di bawah.
-    const jobRows = [
-      ["IR", "Job Name", "Kind", "Status (%)"],
-      ...jobs.map(j => [j.ir || "", j.name, j.kind === "additional" ? "Additional" : "Plan", Number(j.status || 0)]),
-      ["", "TOTAL (rata-rata)", "", total]
-    ];
-    const wsJobs = XLSX.utils.aoa_to_sheet(jobRows);
-    wsJobs["!cols"] = [{ wch: 12 }, { wch: 56 }, { wch: 12 }, { wch: 12 }];
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, wsReport, "Report");
-    XLSX.utils.book_append_sheet(wb, wsJobs, "Jobs");
-    const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    const wb = buildExcelWorkbook(cur);
+    const buf = await wb.xlsx.writeBuffer();
     downloadBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), filename);
     msg.textContent = "Tersimpan: " + filename + " — cek folder Downloads.";
   } catch (e) {
