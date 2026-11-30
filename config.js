@@ -7,6 +7,6 @@
  * browser saat membuka kunci, dan dicek server-side di Apps Script.
  */
 window.SHUTDOWN_CONFIG = {
-  APPS_SCRIPT_URL: "",
+  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzPvdCS9h8byHE-w5MVzE4Jgr1bB1j97c6sQ7eMMoo6tS0agreLMkF1VlwJWR79pUMKyQ/exec",
   SPREADSHEET_NAME: "Shutdown DT2445"
 };

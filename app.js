@@ -1,9 +1,14 @@
-/* Shutdown DT2445 public site.
- * Reads data.json first. If APPS_SCRIPT_URL is set, it can also fetch
- * live data and post updates. PIN is held only in memory for this
- * browser session (never written to a file, localStorage, or the repo).
+/* Shutdown public site — DT2445 & GR3050.
+ * Reads data.json (shutdowns array; legacy single-shutdown shape is
+ * also accepted). If APPS_SCRIPT_URL is set, it can fetch live data
+ * for the selected shutdown (?action=get&shutdownKey=...) and post
+ * updates with the shutdown key so the server can tell DT2445 jobs
+ * from GR3050 jobs. PIN is held only in memory for this browser
+ * session (never written to a file, localStorage, or the repo).
  */
 let DATA = null;
+let shutdowns = [];
+let currentKey = "DT2445";
 let unlocked = false;
 let sessionPin = "";
 const CFG = window.SHUTDOWN_CONFIG || { APPS_SCRIPT_URL: "" };
@@ -13,11 +18,34 @@ function fmtDate(s) {
   const d = new Date(s);
   return isNaN(d) ? s : d.toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
+function fmtDateOnly(s) {
+  if (!s) return "–";
+  const d = new Date(s);
+  return isNaN(d) ? s : d.toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" });
+}
 function statusClass(v) { return v >= 100 ? "done" : v <= 0 ? "none" : "part"; }
 function statusColor(v) { return v >= 100 ? "#16a34a" : v <= 0 ? "#dc2626" : "#ea580c"; }
 function avg(jobs) {
   if (!jobs.length) return 0;
   return Math.round(jobs.reduce((a, j) => a + Number(j.status || 0), 0) / jobs.length);
+}
+function current() {
+  return shutdowns.find(s => s.key === currentKey) || shutdowns[0];
+}
+function normalise(data) {
+  // New shape: { shutdowns: [...] }. Legacy shape: single shutdown
+  // at top level (unit/schedule/jobs) — wrap it as DT2445.
+  if (Array.isArray(data.shutdowns) && data.shutdowns.length) return data.shutdowns;
+  if (data.unit && Array.isArray(data.jobs)) {
+    return [{
+      key: (data.unit && data.unit.unit_code) || "DT2445",
+      title: data.title || "Shutdown",
+      unit: data.unit, schedule: data.schedule, jobs: data.jobs,
+      problemPending: data.problemPending || { text: "", duration_hours: null },
+      todayJobs: data.todayJobs || data.today_jobs || []
+    }];
+  }
+  return [];
 }
 
 async function loadData() {
@@ -29,30 +57,93 @@ async function loadData() {
     note.textContent = "Gagal memuat data.json. Periksa apakah file data.json ada di folder yang sama.";
     return;
   }
-  // Try live data if Apps Script is configured; fall back to snapshot.
-  if (CFG.APPS_SCRIPT_URL) {
-    try {
-      const r = await fetch(CFG.APPS_SCRIPT_URL + "?action=get", { cache: "no-store" });
-      const live = await r.json();
-      if (live && live.ok && Array.isArray(live.jobs)) { DATA.jobs = live.jobs; if (live.unit) DATA.unit = live.unit; if (live.schedule) DATA.schedule = live.schedule; }
-      note.textContent = "Live sync aktif: data dibaca dari Google Sheet.";
-    } catch (e) {
-      note.textContent = "Live sync belum aktif / Apps Script tidak merespons — menampilkan snapshot data.json. Isi APPS_SCRIPT_URL di config.js setelah deploy Apps Script.";
-    }
-  } else {
-    note.textContent = "Live sync belum aktif — menampilkan snapshot data.json. Update tersimpan lokal saja sampai APPS_SCRIPT_URL di config.js diisi setelah deploy Apps Script.";
+  shutdowns = normalise(DATA);
+  if (!shutdowns.length) {
+    note.textContent = "data.json tidak berisi shutdown apa pun.";
+    return;
   }
+  currentKey = DATA.default_shutdown_key || shutdowns[0].key;
+  if (!shutdowns.some(s => s.key === currentKey)) currentKey = shutdowns[0].key;
+  buildSelector();
+  await fetchLive();
   render();
 }
 
+function buildSelector() {
+  const sel = document.getElementById("shutdownSelect");
+  sel.innerHTML = shutdowns.map(s =>
+    `<option value="${s.key}">${s.key} — ${s.unit.model} (${s.jobs.length} job)</option>`).join("");
+  sel.value = currentKey;
+}
+
+async function fetchLive() {
+  const note = document.getElementById("syncNote");
+  if (!CFG.APPS_SCRIPT_URL) {
+    note.textContent = "Live sync belum aktif — menampilkan snapshot data.json. Update tersimpan lokal saja sampai APPS_SCRIPT_URL di config.js diisi setelah deploy Apps Script.";
+    return;
+  }
+  try {
+    const url = CFG.APPS_SCRIPT_URL + "?action=get&shutdownKey=" + encodeURIComponent(currentKey);
+    const r = await fetch(url, { cache: "no-store" });
+    const live = await r.json();
+    if (live && live.ok) {
+      // Accept: {shutdowns:[...]}, {jobs:[...]} for this shutdown,
+      // or legacy {jobs, unit, schedule}.
+      if (Array.isArray(live.shutdowns) && live.shutdowns.length) {
+        shutdowns = normalise({ shutdowns: live.shutdowns });
+        buildSelector();
+      } else if (Array.isArray(live.jobs)) {
+        const cur = current();
+        cur.jobs = live.jobs;
+        if (live.unit) cur.unit = live.unit;
+        if (live.schedule) cur.schedule = live.schedule;
+      }
+      note.textContent = "Live sync aktif: data dibaca dari Google Sheet.";
+    } else {
+      note.textContent = "Apps Script merespons tapi data live tidak tersedia — menampilkan snapshot data.json.";
+    }
+  } catch (e) {
+    note.textContent = "Live sync belum aktif / Apps Script tidak merespons — menampilkan snapshot data.json. Isi APPS_SCRIPT_URL di config.js setelah deploy Apps Script.";
+  }
+}
+
 function render() {
-  const u = DATA.unit, s = DATA.schedule, jobs = DATA.jobs;
+  const cur = current();
+  if (!cur) return;
+  const u = cur.unit, s = cur.schedule, jobs = cur.jobs || [];
+  const pp = cur.problemPending || { text: "", duration_hours: null };
+  const today = cur.todayJobs || [];
+
+  document.title = (cur.title || ("Shutdown " + cur.key)) + " | DH";
+  document.getElementById("reportTitle").textContent = cur.title || ("Shutdown " + cur.key);
+  document.getElementById("reportSubtitle").textContent =
+    "Unit " + u.model + " · " + u.unit_number + " · SN " + u.sn_unit;
+  document.getElementById("shutdownSelect").value = cur.key;
+  document.getElementById("scopeTitle").textContent = "2 Scope of Job " + u.unit_code;
+  document.getElementById("pageFooter").textContent =
+    "Shutdown " + cur.key + " · Date Report " + fmtDateOnly(s.date_report) +
+    " · Sumber data utama: Google Sheet “Shutdown DT2445”";
+
+  document.getElementById("unitRow").innerHTML =
+    `<td>${u.model}</td><td>${u.unit_number}</td><td>${u.sn_unit}</td><td>${u.hm}</td>`;
   document.getElementById("unitGrid").innerHTML = [
-    ["Model", u.model], ["Unit Number", u.unit_number], ["SN Unit", u.sn_unit],
-    ["HM", u.hm], ["HM Unit", u.hm_unit], ["Date Report", "01 Des 2026"],
-    ["Start Date", fmtDate(s.start_datetime)], ["Duration", s.duration_hours + " jam"],
-    ["Est. Finish (manual)", fmtDate(s.est_finish_datetime)], ["Total Delay", (s.total_delay || 0) + " jam"]
+    ["HM Unit", u.hm_unit],
+    ["Unit Code", u.unit_code]
   ].map(([k, v]) => `<div class="kv"><b>${k}</b><span>${v}</span></div>`).join("");
+
+  document.getElementById("scheduleRows").innerHTML = [
+    ["Date Report", fmtDateOnly(s.date_report)],
+    ["Unit Code", u.unit_code],
+    ["HM Unit", u.hm_unit],
+    ["Start Date", fmtDate(s.start_datetime)],
+    ["Duration", (s.duration_hours ?? "–") + " jam"],
+    ["Est. Finish", fmtDate(s.est_finish_datetime)],
+    ["Actual Finish", s.actual_finish_datetime ? fmtDate(s.actual_finish_datetime) : "–"]
+  ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+  document.getElementById("estNote").textContent =
+    s.est_finish_note || (s.est_finish_mode === "manual"
+      ? "Est. Finish ditampilkan sebagai nilai manual dari laporan asli."
+      : "");
 
   const total = avg(jobs);
   const done = jobs.filter(j => j.status >= 100).length;
@@ -73,6 +164,19 @@ function render() {
   document.getElementById("legDone").textContent = `Selesai 100% — ${done} job`;
   document.getElementById("legPart").textContent = `Berjalan 1–99% — ${part} job`;
   document.getElementById("legNone").textContent = `Belum mulai 0% — ${none} job`;
+
+  document.getElementById("problemText").textContent = pp.text || "–";
+  document.getElementById("problemDuration").textContent =
+    (pp.duration_hours === null || pp.duration_hours === undefined || pp.duration_hours === "") ? "–" : pp.duration_hours;
+  document.getElementById("totalDelay").textContent = (s.total_delay ?? 0) + "";
+
+  document.getElementById("todayJobRows").innerHTML = today.length
+    ? today.map(t => {
+        const name = typeof t === "string" ? t : (t.name || t.job || "");
+        const dur = typeof t === "object" ? (t.duration_hours ?? t.duration ?? "–") : "–";
+        return `<tr><td>${name}</td><td>${dur}</td></tr>`;
+      }).join("")
+    : `<tr><td>–</td><td>–</td></tr>`;
 
   document.getElementById("jobList").innerHTML = jobs.map((j) => `
     <article class="job" data-id="${j.id}">
@@ -106,32 +210,46 @@ function render() {
   });
 }
 
+function setSaveMsg(id, text) {
+  const el = document.querySelector(`.job[data-id="${id}"] .save-msg`);
+  if (el) el.textContent = text;
+}
+
 async function saveJob(card, value) {
   const id = Number(card.dataset.id);
-  const msg = card.querySelector(".save-msg");
-  const job = DATA.jobs.find(j => j.id === id);
+  const cur = current();
+  const job = cur.jobs.find(j => j.id === id);
   if (!job) return;
   job.status = value;
   render();
   if (!CFG.APPS_SCRIPT_URL) {
-    msg.textContent = "Tersimpan lokal saja (live sync belum aktif). Isi APPS_SCRIPT_URL di config.js.";
+    setSaveMsg(id, "Tersimpan lokal saja (live sync belum aktif). Isi APPS_SCRIPT_URL di config.js.");
     return;
   }
-  msg.textContent = "Mengirim ke Google Sheet…";
+  setSaveMsg(id, "Mengirim ke Google Sheet…");
   try {
     const res = await fetch(CFG.APPS_SCRIPT_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "updateJob", pin: sessionPin, id, name: job.name, ir: job.ir, status: value })
+      body: JSON.stringify({ action: "updateJob", pin: sessionPin, shutdownKey: cur.key, id, name: job.name, ir: job.ir, status: value })
     });
     const out = await res.json();
-    if (out && out.ok) { msg.textContent = "Tersimpan ke Google Sheet."; if (Array.isArray(out.jobs)) { DATA.jobs = out.jobs; render(); } }
-    else { msg.textContent = "Gagal menyimpan: " + ((out && out.error) || "PIN salah / server menolak."); }
+    if (out && out.ok) {
+      if (Array.isArray(out.jobs)) { cur.jobs = out.jobs; render(); }
+      setSaveMsg(id, "Tersimpan ke Google Sheet.");
+    } else {
+      setSaveMsg(id, "Gagal menyimpan: " + ((out && out.error) || "PIN salah / server menolak."));
+    }
   } catch (e) {
-    msg.textContent = "Gagal menghubungi Apps Script. Perubahan hanya lokal.";
+    setSaveMsg(id, "Gagal menghubungi Apps Script. Perubahan hanya lokal.");
   }
 }
 
+document.getElementById("shutdownSelect").addEventListener("change", async (ev) => {
+  currentKey = ev.target.value;
+  await fetchLive();
+  render();
+});
 document.getElementById("unlockBtn").addEventListener("click", () => {
   document.getElementById("pinError").hidden = true;
   document.getElementById("pinInput").value = "";

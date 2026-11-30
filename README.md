@@ -1,10 +1,11 @@
-# Shutdown DT2445 — Situs Publik (GitHub Pages)
+# Shutdown DT2445 & GR3050 — Situs Publik (GitHub Pages)
 
-Situs statis untuk tracker shutdown unit **DT2445 HD785-7, Engine Swap**.
+Situs statis untuk tracker shutdown unit **DT2445 HD785-7, Engine Swap** dan **GR3050 14M**. Pilih shutdown di dropdown atas (default DT2445).
 Tampilan sama seperti laporan asli: logo di kiri atas, progress besar,
 donut chart, dan bar chart per job. 100% hijau, 0% merah, 1–99% oranye.
 
 Data awal: 26 Plan Job, progress **56%** (14 selesai, 1 berjalan, 11 belum mulai).
+Data GR3050: 20 Plan Job, progress **35%** (6 selesai, 2 berjalan, 12 belum mulai).
 Est. Finish ditampilkan sebagai nilai manual dari laporan asli
 (04 Des 2026 06:00). Catatan: 240 jam dari 29 Nov 06:00 sebenarnya
 09 Des 06:00, jadi 04 Des adalah target manual, bukan Start + Duration.

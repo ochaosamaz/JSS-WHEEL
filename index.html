@@ -3,15 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shutdown DT2445 — Engine Swap | HD785-7</title>
+<title>Shutdown Report — DT2445 &amp; GR3050 | DH</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <img class="logo" src="logo.png" alt="Logo DH">
   <div class="title">
-    <h1>Shutdown DT2445 — Engine Swap</h1>
-    <p>Unit HD785-7 &middot; DT2445 &middot; SN 30007</p>
+    <h1 id="reportTitle">Shutdown DT2445 — Engine Swap</h1>
+    <p id="reportSubtitle">Unit HD785-7 &middot; DT2445 &middot; SN 30007</p>
+  </div>
+  <div class="selector">
+    <label for="shutdownSelect">Shutdown</label>
+    <select id="shutdownSelect" aria-label="Pilih shutdown"></select>
   </div>
   <div class="lock">
     <span id="lockState">Terkunci — lihat saja</span>
@@ -22,15 +26,28 @@
 <main>
   <div class="notice" id="syncNote" role="status">Memuat data…</div>
 
-  <section class="card" aria-label="Info unit">
-    <div class="grid" id="unitGrid"></div>
-    <p style="color:var(--muted);font-size:13px;margin:12px 0 0">Est. Finish ditampilkan sebagai nilai manual dari laporan asli (04 Des 2026 06:00). Catatan: 240 jam dari 29 Nov 06:00 sebenarnya 09 Des 06:00.</p>
-  </section>
+  <!-- Report seperti foto DH: 1 Unit + jadwal, Progress Job besar, Problem/Pending, Today Job -->
+  <section class="card" aria-label="Laporan shutdown">
+    <h2 style="margin-top:0">1 Unit</h2>
+    <div class="report-grid">
+      <div>
+        <table class="report-table">
+          <thead><tr><th>Model</th><th>Unit Number</th><th>SN Unit</th><th>HM</th></tr></thead>
+          <tbody><tr id="unitRow"><td>–</td><td>–</td><td>–</td><td>–</td></tr></tbody>
+        </table>
+        <div class="grid" id="unitGrid" style="margin-top:10px"></div>
+      </div>
+      <div>
+        <table class="report-table">
+          <tbody id="scheduleRows"></tbody>
+        </table>
+        <p id="estNote" style="color:var(--muted);font-size:13px;margin:10px 0 0"></p>
+      </div>
+    </div>
 
-  <section class="card" aria-label="Progress job">
-    <h2 style="margin-top:0">Progress Job</h2>
+    <h2>Progress Job</h2>
     <div class="progress-wrap">
-      <div style="flex:1;min-width:220px">
+      <div style="flex:1;min-width:220px;text-align:center">
         <div class="big" id="totalPct">–</div>
         <div class="bar" aria-hidden="true"><div id="totalBar"></div></div>
         <p id="totalText" style="color:var(--muted)"></p>
@@ -50,17 +67,34 @@
         </ul>
       </div>
     </div>
+
+    <div class="report-grid" style="margin-top:16px">
+      <div>
+        <table class="report-table">
+          <thead><tr><th>Problem/Pending</th><th>Duration (Hours)</th></tr></thead>
+          <tbody><tr><td id="problemText">–</td><td id="problemDuration">–</td></tr></tbody>
+          <tfoot><tr><td style="text-align:right">Total Delay</td><td id="totalDelay">0</td></tr></tfoot>
+        </table>
+      </div>
+      <div>
+        <table class="report-table">
+          <thead><tr><th>Today Job</th><th>Duration (Hours)</th></tr></thead>
+          <tbody id="todayJobRows"><tr><td>–</td><td>–</td></tr></tbody>
+        </table>
+      </div>
+    </div>
   </section>
 
-  <section class="card" aria-label="Chart progress per job">
-    <h2 style="margin-top:0">Chart Progress per Job</h2>
-    <p style="color:var(--muted);margin-top:0">Setiap bar = satu Plan Job. Hijau 100%, oranye 1–99%, merah 0%.</p>
+  <section class="card" aria-label="Scope of job">
+    <h2 style="margin-top:0" id="scopeTitle">2 Scope of Job DT2445</h2>
+    <p style="color:var(--muted);margin-top:0">Setiap bar = satu Plan Job. Hijau 100%, oranye 1–99%, merah 0%. Klik Buka Kunci Update dulu untuk mengubah status.</p>
     <div id="jobList"></div>
   </section>
 
   <section class="card">
     <h2 style="margin-top:0">Cara Update</h2>
     <ol>
+      <li>Pilih shutdown di atas (DT2445 atau GR3050).</li>
       <li>Klik <b>Buka Kunci Update</b> dan masukkan PIN.</li>
       <li>Ubah status job lewat slider, ketik angka 0–100, atau tombol cepat.</li>
       <li>Klik <b>Simpan</b>. Kalau Apps Script sudah terpasang, perubahan tersimpan ke Google Sheet. Kalau belum, perubahan hanya tampil di layar ini.</li>
@@ -68,7 +102,7 @@
     <p style="color:var(--muted)">PIN tidak disimpan di situs ini. PIN dicek di server Apps Script, bukan di file publik.</p>
   </section>
 </main>
-<footer>Shutdown DT2445 &middot; Data snapshot dari laporan 01 Des 2026 &middot; Sumber data utama: Google Sheet “Shutdown DT2445”</footer>
+<footer id="pageFooter">Shutdown DT2445 &amp; GR3050 &middot; Sumber data utama: Google Sheet “Shutdown DT2445”</footer>
 
 <dialog id="pinDialog">
   <form method="dialog">
