@@ -710,12 +710,30 @@ function sanitiseFilename(title) {
 }
 async function saveScreenshot() {
   const msg = document.getElementById("shotMsg");
+  // Selalu tangkap tampilan bersih: paksa Mode Screenshot nyala dulu.
+  // Jangan andalkan CSS `body.shot-mode ...` saja — html2canvas
+  // meng-clone dokumen dan kadang tidak menerapkan aturan itu, jadi
+  // UI edit disembunyikan juga dengan inline style tepat sebelum
+  // capture, lalu dikembalikan lagi sesudahnya. Mode Screenshot
+  // tetap dibiarkan NYALA sesudah save (keluar pakai tombol ← Kembali).
   if (!shotModeOn()) setShotMode(true);
   msg.textContent = "Menyiapkan screenshot…";
   await new Promise(r => setTimeout(r, 400));
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  // Pastikan lagi Mode Screenshot masih nyala — pengguna bisa saja
+  // sempat menekan tombol lain selama jeda muat html2canvas.
+  if (!shotModeOn()) setShotMode(true);
+  const jobList = document.getElementById("jobList");
+  const scopeHelp = document.getElementById("scopeHelp");
+  const prevJobListDisplay = jobList.style.display;
+  const prevScopeHelpDisplay = scopeHelp ? scopeHelp.style.display : "";
+  jobList.style.display = "none";
+  if (scopeHelp) scopeHelp.style.display = "none";
   try {
     await loadHtml2Canvas();
   } catch (e) {
+    jobList.style.display = prevJobListDisplay;
+    if (scopeHelp) scopeHelp.style.display = prevScopeHelpDisplay;
     msg.textContent = "Gagal memuat html2canvas (cek internet) — dibuka dialog print, pilih Save as PDF, Landscape.";
     window.print();
     return;
@@ -733,9 +751,12 @@ async function saveScreenshot() {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    msg.textContent = "Tersimpan: " + filename + " — cek folder Downloads, tinggal kirim ke boss.";
+    msg.textContent = "Tersimpan: " + filename + " — cek folder Downloads, tinggal kirim ke boss. Mode Screenshot masih nyala; pencet ← Kembali buat balik.";
   } catch (e) {
     msg.textContent = "Screenshot gagal (" + (e && e.message ? e.message : "error") + ") — coba lagi, atau pakai print (Ctrl+P, Landscape).";
+  } finally {
+    jobList.style.display = prevJobListDisplay;
+    if (scopeHelp) scopeHelp.style.display = prevScopeHelpDisplay;
   }
 }
 
