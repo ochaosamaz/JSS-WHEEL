@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shutdown DT2445 — Engine Swap | HD785-7</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <img class="logo" src="logo.png" alt="Logo DH">
+  <div class="title">
+    <h1>Shutdown DT2445 — Engine Swap</h1>
+    <p>Unit HD785-7 &middot; DT2445 &middot; SN 30007</p>
+  </div>
+  <div class="lock">
+    <span id="lockState">Terkunci — lihat saja</span>
+    <button id="unlockBtn" type="button">Buka Kunci Update</button>
+    <button id="lockBtn" type="button" hidden>Kunci Lagi</button>
+  </div>
+</header>
+<main>
+  <div class="notice" id="syncNote" role="status">Memuat data…</div>
+
+  <section class="card" aria-label="Info unit">
+    <div class="grid" id="unitGrid"></div>
+    <p style="color:var(--muted);font-size:13px;margin:12px 0 0">Est. Finish ditampilkan sebagai nilai manual dari laporan asli (04 Des 2026 06:00). Catatan: 240 jam dari 29 Nov 06:00 sebenarnya 09 Des 06:00.</p>
+  </section>
+
+  <section class="card" aria-label="Progress job">
+    <h2 style="margin-top:0">Progress Job</h2>
+    <div class="progress-wrap">
+      <div style="flex:1;min-width:220px">
+        <div class="big" id="totalPct">–</div>
+        <div class="bar" aria-hidden="true"><div id="totalBar"></div></div>
+        <p id="totalText" style="color:var(--muted)"></p>
+      </div>
+      <div class="donut-wrap">
+        <svg class="donut" viewBox="0 0 120 120" role="img" aria-label="Donut chart komposisi job">
+          <circle cx="60" cy="60" r="48" fill="none" stroke="#e5e7eb" stroke-width="18"/>
+          <circle id="donutDone" cx="60" cy="60" r="48" fill="none" stroke="#16a34a" stroke-width="18" stroke-dasharray="0 302" transform="rotate(-90 60 60)"/>
+          <circle id="donutPart" cx="60" cy="60" r="48" fill="none" stroke="#ea580c" stroke-width="18" stroke-dasharray="0 302" transform="rotate(-90 60 60)"/>
+          <circle id="donutNone" cx="60" cy="60" r="48" fill="none" stroke="#dc2626" stroke-width="18" stroke-dasharray="0 302" transform="rotate(-90 60 60)"/>
+          <text id="donutText" x="60" y="66" text-anchor="middle" font-size="22" font-weight="800">–</text>
+        </svg>
+        <ul class="legend">
+          <li><span class="dot green"></span><span id="legDone"></span></li>
+          <li><span class="dot orange"></span><span id="legPart"></span></li>
+          <li><span class="dot red"></span><span id="legNone"></span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Chart progress per job">
+    <h2 style="margin-top:0">Chart Progress per Job</h2>
+    <p style="color:var(--muted);margin-top:0">Setiap bar = satu Plan Job. Hijau 100%, oranye 1–99%, merah 0%.</p>
+    <div id="jobList"></div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0">Cara Update</h2>
+    <ol>
+      <li>Klik <b>Buka Kunci Update</b> dan masukkan PIN.</li>
+      <li>Ubah status job lewat slider, ketik angka 0–100, atau tombol cepat.</li>
+      <li>Klik <b>Simpan</b>. Kalau Apps Script sudah terpasang, perubahan tersimpan ke Google Sheet. Kalau belum, perubahan hanya tampil di layar ini.</li>
+    </ol>
+    <p style="color:var(--muted)">PIN tidak disimpan di situs ini. PIN dicek di server Apps Script, bukan di file publik.</p>
+  </section>
+</main>
+<footer>Shutdown DT2445 &middot; Data snapshot dari laporan 01 Des 2026 &middot; Sumber data utama: Google Sheet “Shutdown DT2445”</footer>
+
+<dialog id="pinDialog">
+  <form method="dialog">
+    <h3 style="margin-top:0">Masukkan PIN Update</h3>
+    <p style="color:var(--muted)">PIN hanya dipakai untuk sekali sesi ini dan tidak disimpan di file situs.</p>
+    <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" aria-label="PIN update">
+    <p id="pinError" style="color:#dc2626" hidden>PIN salah atau server belum merespons. Coba lagi.</p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button value="cancel" formnovalidate>Batal</button>
+      <button id="pinSubmit" class="primary" value="ok">Buka Kunci</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
