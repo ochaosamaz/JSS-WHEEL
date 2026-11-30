@@ -739,6 +739,128 @@ async function saveScreenshot() {
   }
 }
 
+/* ---------- Download Excel (.xlsx) — client-side, tanpa PIN ---------- */
+function loadSheetJS() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+    s.onload = resolve;
+    s.onerror = () => reject(new Error("SheetJS gagal dimuat"));
+    document.head.appendChild(s);
+  });
+}
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+// Fallback kalau CDN SheetJS gagal: unduh daftar job sebagai CSV.
+function downloadJobsCsv(cur, date) {
+  const jobs = cur.jobs || [];
+  const esc = (v) => {
+    const s = String(v ?? "");
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const lines = [["IR", "Job Name", "Kind", "Status (%)"]];
+  jobs.forEach(j => lines.push([j.ir || "", j.name || "", j.kind === "additional" ? "Additional" : "Plan", Number(j.status || 0)]));
+  lines.push(["", "TOTAL (rata-rata)", "", avg(jobs)]);
+  const csv = lines.map(r => r.map(esc).join(",")).join("\n");
+  const filename = sanitiseFilename(cur.unit.unit_number + "-JOBS") + "_" + date + ".csv";
+  downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), filename);
+  return filename;
+}
+async function downloadExcel() {
+  const msg = document.getElementById("shotMsg");
+  const cur = current();
+  if (!cur) { msg.textContent = "Belum ada shutdown untuk diunduh."; return; }
+  const u = cur.unit, s = cur.schedule, jobs = cur.jobs || [];
+  const pp = cur.problemPending || { text: "", duration_hours: null };
+  const today = cur.todayJobs || [];
+  const total = avg(jobs);
+  const done = jobs.filter(j => j.status >= 100).length;
+  const part = jobs.filter(j => j.status > 0 && j.status < 100).length;
+  const none = jobs.filter(j => j.status <= 0).length;
+  const date = new Date().toISOString().slice(0, 10);
+  const filename = sanitiseFilename(u.unit_number + "-REPORT") + "_" + date + ".xlsx";
+  msg.textContent = "Menyiapkan file Excel…";
+  try {
+    await loadSheetJS();
+  } catch (e) {
+    const csvFile = downloadJobsCsv(cur, date);
+    msg.textContent = "Library Excel gagal dimuat (cek internet) — sebagai gantinya diunduh CSV: " + csvFile + " — cek folder Downloads.";
+    return;
+  }
+  try {
+    // Sheet "Report": mengikuti layout report di layar.
+    const reportRows = [
+      [(cur.key + " " + (cur.title || "")).trim().toUpperCase()],
+      ["Unit " + u.model + " · " + u.unit_number + " · SN " + u.sn_unit + " · Date Report " + fmtDateOnly(s.date_report) + " · Progress " + total + "%"],
+      [],
+      ["1 Unit"],
+      ["Model", "Unit Number", "SN Unit", "HM"],
+      [u.model, u.unit_number, u.sn_unit, u.hm],
+      ["HM Unit", u.hm_unit],
+      ["Unit Code", u.unit_code],
+      [],
+      ["Date Report", fmtDateOnly(s.date_report)],
+      ["Unit Code", u.unit_code],
+      ["HM Unit", u.hm_unit],
+      ["Start Date", fmtDate(s.start_datetime)],
+      ["Duration", (autoDurationHours(s) ?? "–") + " jam"],
+      ["Est. Finish", fmtDate(s.est_finish_datetime)],
+      ["Actual Finish", s.actual_finish_datetime ? fmtDate(s.actual_finish_datetime) : "–"],
+      [],
+      ["Progress Job", total + "%"],
+      ["Selesai 100%", done + " job"],
+      ["Berjalan 1–99%", part + " job"],
+      ["Belum mulai 0%", none + " job"],
+      ["Total Job", jobs.length + " job"],
+      [],
+      ["Problem/Pending", "Duration (Hours)"],
+      [pp.text || "–", (pp.duration_hours === null || pp.duration_hours === undefined || pp.duration_hours === "") ? "–" : pp.duration_hours],
+      ["Total Delay", (s.total_delay ?? 0)],
+      [],
+      ["Today Job", "Duration (Hours)"],
+      ...(today.length
+        ? today.map(t => {
+            const name = typeof t === "string" ? t : (t.name || t.job || "");
+            const dur = typeof t === "object" ? (t.duration_hours ?? t.duration ?? "–") : "–";
+            return [name, dur];
+          })
+        : [["–", "–"]]),
+      [],
+      ["Scope of Job"],
+      ["No", "IR", "Plan Job", "Kind", "Status (%)"],
+      ...jobs.map(j => [j.id, j.ir || "", j.name, j.kind === "additional" ? "Additional" : "Plan", Number(j.status || 0)]),
+      ["", "", "TOTAL (rata-rata)", "", total]
+    ];
+    const wsReport = XLSX.utils.aoa_to_sheet(reportRows);
+    wsReport["!cols"] = [{ wch: 38 }, { wch: 46 }, { wch: 14 }, { wch: 12 }, { wch: 12 }];
+    // Sheet "Jobs": satu baris per job + total di bawah.
+    const jobRows = [
+      ["IR", "Job Name", "Kind", "Status (%)"],
+      ...jobs.map(j => [j.ir || "", j.name, j.kind === "additional" ? "Additional" : "Plan", Number(j.status || 0)]),
+      ["", "TOTAL (rata-rata)", "", total]
+    ];
+    const wsJobs = XLSX.utils.aoa_to_sheet(jobRows);
+    wsJobs["!cols"] = [{ wch: 12 }, { wch: 56 }, { wch: 12 }, { wch: 12 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, wsReport, "Report");
+    XLSX.utils.book_append_sheet(wb, wsJobs, "Jobs");
+    const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    downloadBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), filename);
+    msg.textContent = "Tersimpan: " + filename + " — cek folder Downloads.";
+  } catch (e) {
+    msg.textContent = "Download Excel gagal (" + (e && e.message ? e.message : "error") + ") — coba lagi, atau periksa koneksi internet.";
+  }
+}
+
 function setSaveMsg(id, text) {
   const el = document.querySelector(`.job[data-id="${id}"] .save-msg`);
   if (el) el.textContent = text;
@@ -783,6 +905,7 @@ document.getElementById("shutdownSelect").addEventListener("change", async (ev) 
 document.getElementById("shotToggle").addEventListener("click", () => setShotMode(!shotModeOn()));
 document.getElementById("shotExit").addEventListener("click", () => setShotMode(false));
 document.getElementById("shotBtn").addEventListener("click", () => saveScreenshot());
+document.getElementById("excelBtn").addEventListener("click", () => downloadExcel());
 document.getElementById("addJobForm").addEventListener("submit", (ev) => addJob(ev));
 document.getElementById("todayJobForm").addEventListener("submit", (ev) => addTodayJob(ev));
 document.getElementById("problemForm").addEventListener("submit", (ev) => updateProblem(ev));
