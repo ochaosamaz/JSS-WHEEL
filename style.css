@@ -62,6 +62,7 @@ dialog input{width:100%;padding:10px;border:1px solid var(--line);border-radius:
 .dialog-grid label input{margin-top:4px}
 /* Tambah Job */
 .add-form{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.add-form input:disabled{background:#f3f4f6;color:var(--muted);cursor:not-allowed}
 .form-row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
 .form-row label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
 .form-row label input,.form-row label select{padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:15px;font-weight:400;color:var(--ink)}

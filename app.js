@@ -247,6 +247,11 @@ function render() {
   const ppDelay = document.getElementById("ppTotalDelay");
   if (ppDelay && document.activeElement !== ppDelay) ppDelay.value = (s.total_delay ?? 0);
 
+  // Isi form Edit Info & Jadwal dengan nilai saat ini, selama form
+  // terbuka dan pengguna tidak sedang mengetik di dalamnya.
+  const editForm = document.getElementById("editInfoForm");
+  if (editForm && !editForm.hidden && !editForm.contains(document.activeElement)) fillEditInfoForm();
+
   document.getElementById("jobList").innerHTML = jobs.map((j) => `
     <article class="job" data-id="${j.id}">
       <div class="job-head"><span><strong>${j.id}. ${j.name}</strong>${j.ir ? `<span class="ir">${j.ir}</span>` : ""}</span>
@@ -295,6 +300,8 @@ function refreshAddUI() {
   if (tj) tj.hidden = !unlocked;
   const pf = document.getElementById("problemForm");
   if (pf) pf.hidden = !unlocked;
+  const ew = document.getElementById("editInfoWrap");
+  if (ew) ew.hidden = !unlocked;
 }
 
 /* ---------- Tambah Job & Shutdown Baru (via Apps Script) ---------- */
@@ -497,6 +504,68 @@ async function updateProblem(ev) {
   }
 }
 
+/* ---------- Edit Info & Jadwal (via Apps Script) ---------- */
+// Potong nilai tanggal ke format input: "yyyy-MM-dd" untuk date,
+// "yyyy-MM-ddTHH:mm" untuk datetime-local (nilai server bisa
+// membawa detik, misal "2026-11-29T06:00:00").
+function toLocalInput(v, withTime) {
+  if (!v) return "";
+  const s = String(v);
+  return withTime ? s.slice(0, 16) : s.slice(0, 10);
+}
+function fillEditInfoForm() {
+  const cur = current();
+  if (!cur) return;
+  const u = cur.unit, s = cur.schedule;
+  document.getElementById("editTitle").value = cur.title || "";
+  document.getElementById("editModel").value = u.model || "";
+  document.getElementById("editUnitNumber").value = u.unit_number || "";
+  document.getElementById("editSn").value = u.sn_unit || "";
+  // HM bisa datang sebagai string koma desimal ("56929,7") dari
+  // snapshot lama — ubah ke titik supaya input number menerimanya.
+  document.getElementById("editHm").value = String(u.hm ?? "").replace(",", ".");
+  document.getElementById("editHmUnit").value = u.hm_unit ?? "";
+  document.getElementById("editDateReport").value = toLocalInput(s.date_report, false);
+  document.getElementById("editStart").value = toLocalInput(s.start_datetime, true);
+  document.getElementById("editEstFinish").value = toLocalInput(s.est_finish_datetime, true);
+  document.getElementById("editActualFinish").value = toLocalInput(s.actual_finish_datetime, true);
+}
+
+async function updateShutdown(ev) {
+  ev.preventDefault();
+  const msg = document.getElementById("editInfoMsg");
+  if (!CFG.APPS_SCRIPT_URL) {
+    msg.textContent = "Live sync belum aktif — edit Info & Jadwal butuh Apps Script.";
+    return;
+  }
+  const cur = current();
+  msg.textContent = "Menyimpan Info & Jadwal ke Google Sheet…";
+  try {
+    const out = await postToScript({
+      action: "updateShutdown", pin: sessionPin, shutdownKey: cur.key,
+      title: document.getElementById("editTitle").value.trim(),
+      model: document.getElementById("editModel").value.trim(),
+      sn_unit: document.getElementById("editSn").value.trim(),
+      hm: document.getElementById("editHm").value,
+      hm_unit: document.getElementById("editHmUnit").value,
+      date_report: document.getElementById("editDateReport").value,
+      start_datetime: document.getElementById("editStart").value,
+      est_finish_datetime: document.getElementById("editEstFinish").value,
+      actual_finish_datetime: document.getElementById("editActualFinish").value
+    });
+    if (out && out.ok) {
+      await fetchLiveAll();
+      render();
+      document.getElementById("editInfoForm").hidden = true;
+      msg.textContent = "Info & Jadwal tersimpan ke " + cur.key + ". Duration dihitung ulang otomatis dari tanggal.";
+    } else {
+      msg.textContent = "Gagal menyimpan: " + ((out && out.error) || "PIN salah / server menolak.");
+    }
+  } catch (e) {
+    msg.textContent = "Gagal menghubungi Apps Script. Perubahan belum tersimpan.";
+  }
+}
+
 /* ---------- Screenshot report (PNG landscape, auto-save) ---------- */
 function escHtml(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -640,6 +709,17 @@ document.getElementById("shotBtn").addEventListener("click", () => saveScreensho
 document.getElementById("addJobForm").addEventListener("submit", (ev) => addJob(ev));
 document.getElementById("todayJobForm").addEventListener("submit", (ev) => addTodayJob(ev));
 document.getElementById("problemForm").addEventListener("submit", (ev) => updateProblem(ev));
+document.getElementById("editInfoBtn").addEventListener("click", () => {
+  if (!unlocked) return;
+  fillEditInfoForm();
+  document.getElementById("editInfoMsg").textContent = "";
+  document.getElementById("editInfoForm").hidden = false;
+});
+document.getElementById("editInfoForm").addEventListener("submit", (ev) => updateShutdown(ev));
+document.getElementById("editInfoCancel").addEventListener("click", () => {
+  document.getElementById("editInfoForm").hidden = true;
+  document.getElementById("editInfoMsg").textContent = "";
+});
 document.getElementById("newShutdownBtn").addEventListener("click", () => {
   if (!unlocked) return;
   document.getElementById("newShutdownMsg").textContent = "";

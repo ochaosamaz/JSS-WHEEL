@@ -68,6 +68,30 @@
       </div>
     </div>
 
+    <!-- Edit Info & Jadwal (hanya saat terbuka / PIN) -->
+    <div id="editInfoWrap" class="add-form" hidden>
+      <button id="editInfoBtn" type="button">Edit Info &amp; Jadwal</button>
+      <form id="editInfoForm" hidden>
+        <h3 style="margin:12px 0 8px">Edit Info &amp; Jadwal</h3>
+        <div class="form-row">
+          <label>Judul <input id="editTitle" type="text" autocomplete="off" placeholder="Contoh: Tandem &amp; Final Drive"></label>
+          <label>Model <input id="editModel" type="text" autocomplete="off" placeholder="Contoh: 14M"></label>
+          <label>Unit Number <input id="editUnitNumber" type="text" disabled> <small style="color:var(--muted);font-weight:400">Unit Number tidak bisa diubah (kunci shutdown).</small></label>
+          <label>SN Unit <input id="editSn" type="text" autocomplete="off"></label>
+          <label>HM <input id="editHm" type="number" min="0" step="any"></label>
+          <label>HM Unit <input id="editHmUnit" type="number" min="0" step="any"></label>
+          <label>Date Report <input id="editDateReport" type="date"></label>
+          <label>Start Date <input id="editStart" type="datetime-local"></label>
+          <label>Est. Finish <input id="editEstFinish" type="datetime-local"></label>
+          <label>Actual Finish <input id="editActualFinish" type="datetime-local"></label>
+          <button type="submit" class="primary">Simpan</button>
+          <button id="editInfoCancel" type="button">Batal</button>
+        </div>
+        <p style="color:var(--muted);font-size:13px;margin:8px 0 0">Duration otomatis dari Start Date &amp; Est. Finish, jadi tidak ada kolom Duration di sini.</p>
+        <p id="editInfoMsg" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
+      </form>
+    </div>
+
     <h2>Progress Job</h2>
     <div class="progress-wrap">
       <div style="flex:1;min-width:220px;text-align:center">
@@ -171,6 +195,7 @@
       <li><b>Shutdown Baru</b>: klik <b>+ Shutdown Baru</b> di samping pilihan shutdown, isi unit &amp; jadwal, klik Buat Shutdown.</li>
       <li><b>Today Job</b>: di bawah tabel Today Job, isi nama + durasi jam, klik Tambah. Klik ✕ di samping Today Job untuk menghapusnya.</li>
       <li><b>Problem / Pending &amp; Total Delay</b>: di bawah tabel Problem/Pending, isi teks problem, durasi, dan total delay (jam), klik Simpan. Kosongkan teks problem untuk menghapusnya.</li>
+      <li><b>Edit Info &amp; Jadwal</b>: di bawah tabel 1 Unit, klik <b>Edit Info &amp; Jadwal</b> untuk ubah Judul, Model, SN, HM, Date Report, dan jadwal (Start, Est. Finish, Actual Finish). Duration otomatis dari tanggal. Unit Number tidak bisa diubah.</li>
     </ol>
     <p style="color:var(--muted)">PIN tidak disimpan di situs ini. PIN dicek di server Apps Script, bukan di file publik.</p>
   </section>
