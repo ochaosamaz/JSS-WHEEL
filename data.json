@@ -15,10 +15,9 @@
       "schedule": {
         "actual_finish_datetime": null,
         "date_report": "2026-12-01",
-        "duration_hours": 240,
+        "duration_hours": 120,
         "est_finish_datetime": "2026-12-04T06:00:00",
         "est_finish_mode": "manual",
-        "est_finish_note": "Nilai manual dari laporan asli. Catatan: 240 jam dari 29 Nov 06:00 sebenarnya 09 Des 06:00, jadi 04 Des adalah target manual, bukan hasil Start + Duration.",
         "start_datetime": "2026-11-29T06:00:00",
         "total_delay": 0
       },
@@ -226,10 +225,9 @@
       "schedule": {
         "date_report": "2026-11-30",
         "start_datetime": "2026-11-25T06:00:00",
-        "duration_hours": 96,
+        "duration_hours": 336,
         "est_finish_datetime": "2026-12-09T06:00:00",
         "est_finish_mode": "manual",
-        "est_finish_note": "Nilai manual dari laporan asli. Catatan: 96 jam dari 25 Nov 06:00 sebenarnya 29 Nov 06:00, jadi 09 Des adalah target manual, bukan hasil Start + Duration.",
         "actual_finish_datetime": null,
         "total_delay": 0
       },
@@ -394,10 +392,9 @@
   "schedule": {
     "actual_finish_datetime": null,
     "date_report": "2026-12-01",
-    "duration_hours": 240,
+    "duration_hours": 120,
     "est_finish_datetime": "2026-12-04T06:00:00",
     "est_finish_mode": "manual",
-    "est_finish_note": "Nilai manual dari laporan asli. Catatan: 240 jam dari 29 Nov 06:00 sebenarnya 09 Des 06:00, jadi 04 Des adalah target manual, bukan hasil Start + Duration.",
     "start_datetime": "2026-11-29T06:00:00",
     "total_delay": 0
   },

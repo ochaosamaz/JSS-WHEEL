@@ -61,7 +61,6 @@
         <table class="report-table">
           <tbody id="scheduleRows"></tbody>
         </table>
-        <p id="estNote" style="color:var(--muted);font-size:13px;margin:10px 0 0"></p>
       </div>
     </div>
 
@@ -164,7 +163,7 @@
       <label>HM Unit <input id="nsHmUnit" type="number" min="0" step="any"></label>
       <label>Date Report <input id="nsDateReport" type="date"></label>
       <label>Start Date <input id="nsStart" type="datetime-local"></label>
-      <label>Duration (jam) <input id="nsDuration" type="number" min="0" step="any"></label>
+      <label>Duration (jam) <input id="nsDuration" type="number" min="0" step="any"> <small style="color:var(--muted)">Otomatis dari Start &amp; Est. Finish — ubah angka ini kalau mau Est. Finish ikut berubah.</small></label>
       <label>Est. Finish <input id="nsEstFinish" type="datetime-local"></label>
     </div>
     <p id="newShutdownMsg" style="color:var(--muted);font-size:13px"></p>

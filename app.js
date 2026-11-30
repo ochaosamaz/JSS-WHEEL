@@ -23,6 +23,15 @@ function fmtDateOnly(s) {
   const d = new Date(s);
   return isNaN(d) ? s : d.toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" });
 }
+// Duration otomatis: Est. Finish − Start Date, dibulatkan ke jam.
+// Nilai duration_hours yang tersimpan hanya jadi fallback kalau
+// salah satu tanggal hilang / tidak bisa diparse.
+function autoDurationHours(s) {
+  if (!s || !s.start_datetime || !s.est_finish_datetime) return (s && s.duration_hours != null) ? s.duration_hours : null;
+  const ms = new Date(s.est_finish_datetime) - new Date(s.start_datetime);
+  if (isNaN(ms)) return (s.duration_hours != null) ? s.duration_hours : null;
+  return Math.round(ms / 3600000);
+}
 function statusClass(v) { return v >= 100 ? "done" : v <= 0 ? "none" : "part"; }
 function statusColor(v) { return v >= 100 ? "#16a34a" : v <= 0 ? "#dc2626" : "#ea580c"; }
 function avg(jobs) {
@@ -101,7 +110,6 @@ async function fetchLiveAll() {
         if (old) {
           if (!s.problemPending.text && old.problemPending.text) s.problemPending = old.problemPending;
           if (!(s.schedule.total_delay > 0) && old.schedule.total_delay) s.schedule.total_delay = old.schedule.total_delay;
-          if (!s.schedule.est_finish_note && old.schedule.est_finish_note) s.schedule.est_finish_note = old.schedule.est_finish_note;
         }
         return s;
       });
@@ -188,14 +196,10 @@ function render() {
     ["Unit Code", u.unit_code],
     ["HM Unit", u.hm_unit],
     ["Start Date", fmtDate(s.start_datetime)],
-    ["Duration", (s.duration_hours ?? "–") + " jam"],
+    ["Duration", (autoDurationHours(s) ?? "–") + " jam"],
     ["Est. Finish", fmtDate(s.est_finish_datetime)],
     ["Actual Finish", s.actual_finish_datetime ? fmtDate(s.actual_finish_datetime) : "–"]
   ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
-  document.getElementById("estNote").textContent =
-    s.est_finish_note || (s.est_finish_mode === "manual"
-      ? "Est. Finish ditampilkan sebagai nilai manual dari laporan asli."
-      : "");
 
   const total = avg(jobs);
   const done = jobs.filter(j => j.status >= 100).length;
@@ -322,6 +326,11 @@ async function addJob(ev) {
   }
 }
 
+function fmtLocal(d) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+// Start + Duration -> Est. Finish (dipakai kalau Duration diubah).
 function autoEstFinish() {
   const start = document.getElementById("nsStart").value;
   const dur = Number(document.getElementById("nsDuration").value);
@@ -330,8 +339,18 @@ function autoEstFinish() {
   const d = new Date(start);
   if (isNaN(d)) return;
   d.setHours(d.getHours() + dur);
-  const pad = (n) => String(n).padStart(2, "0");
-  est.value = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  est.value = fmtLocal(d);
+}
+// Start + Est. Finish -> Duration (otomatis; dipanggil kalau
+// Start atau Est. Finish diubah di form shutdown baru).
+function autoDuration() {
+  const start = document.getElementById("nsStart").value;
+  const est = document.getElementById("nsEstFinish").value;
+  const dur = document.getElementById("nsDuration");
+  if (!start || !est) return;
+  const ms = new Date(est) - new Date(start);
+  if (isNaN(ms)) return;
+  dur.value = Math.round(ms / 3600000);
 }
 
 async function addShutdown(ev) {
@@ -521,8 +540,14 @@ document.getElementById("newShutdownBtn").addEventListener("click", () => {
   if (!document.getElementById("nsDateReport").value) document.getElementById("nsDateReport").value = today;
   document.getElementById("newShutdownDialog").showModal();
 });
-document.getElementById("nsStart").addEventListener("change", autoEstFinish);
+document.getElementById("nsStart").addEventListener("change", () => {
+  // Kalau Est. Finish sudah terisi, Start baru -> Duration ikut berubah;
+  // kalau belum, Duration yang ada -> Est. Finish dihitung.
+  if (document.getElementById("nsEstFinish").value) autoDuration();
+  else autoEstFinish();
+});
 document.getElementById("nsDuration").addEventListener("change", autoEstFinish);
+document.getElementById("nsEstFinish").addEventListener("change", autoDuration);
 document.getElementById("newShutdownForm").addEventListener("submit", (ev) => addShutdown(ev));
 document.getElementById("unlockBtn").addEventListener("click", () => {
   document.getElementById("pinError").hidden = true;
