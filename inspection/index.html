@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoring Daily Inspection | Operations Control</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap head">
+    <div>
+      <h1>MONITORING <span>DAILY INSPECTION</span> | OPERATIONS CONTROL</h1>
+      <div class="sub">Snapshot Excel 30 Nov 2026 — diperbarui tiap upload harian &nbsp;•&nbsp; <span id="lastUpdate">—</span></div>
+    </div>
+    <span class="badge view">VIEW-ONLY — tanpa edit / login</span>
+  </div>
+</header>
+<main class="wrap">
+  <section id="dashboard">
+    <h2>Dashboard</h2>
+    <div class="kpis" id="kpis"></div>
+    <div class="card" style="margin-top:10px">
+      <h3>Pipeline order — sampai mana?</h3>
+      <div class="bar" id="pipeBar"></div>
+      <div class="pipe" id="pipeStages"></div>
+      <div class="note" style="margin-top:8px">Klik satu tahap untuk memfilter daftar order di bawah.</div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <h3>Achievement Temuan — Mingguan &amp; Bulanan</h3>
+      <div class="chips" id="monthChips" style="margin:10px 0"></div>
+      <div id="achievement"></div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <h3>PO &amp; Nilai</h3>
+      <div id="poSummary" class="note"></div>
+    </div>
+  </section>
+
+  <section id="listView">
+    <h2>Order per Unit</h2>
+    <div class="filters">
+      <input id="q" type="search" placeholder="Cari IR / WO / Unit / deskripsi / PN…">
+      <select id="unitSel"><option value="">Semua Unit</option></select>
+      <select id="poSel">
+        <option value="">Semua PO</option>
+        <option value="sudah">Sudah PO</option>
+        <option value="belum">Belum PO</option>
+        <option value="selesai">PO Selesai</option>
+        <option value="sebagian">PO Sebagian</option>
+      </select>
+      <select id="statusSel">
+        <option value="">Semua Status</option>
+        <option>Waiting RO</option><option>Waiting Supply</option>
+        <option>Partial Received</option><option>Sebagian Done</option>
+        <option>Done Supply</option><option>No Status</option><option>Cancelled</option>
+      </select>
+    </div>
+    <div id="units" style="margin-top:12px"></div>
+    <div id="countNote" class="note"></div>
+  </section>
+
+  <section id="detailView" hidden>
+    <button class="back" id="backBtn">← Semua Order</button>
+    <div id="detail" style="margin-top:12px"></div>
+  </section>
+</main>
+<footer>Monitoring Daily Inspection — Operations Control • Data: MASTER_INSPECTION_WHEEL (MASTER DATA + 14V + WHS) • SOH dari WHS • ETA = PO ETA, fallback PO Promise Date</footer>
+<script src="app.js"></script>
+</body>
+</html>
