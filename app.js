@@ -35,9 +35,10 @@ function current() {
 function normalise(data) {
   // New shape: { shutdowns: [...] }. Legacy shape: single shutdown
   // at top level (unit/schedule/jobs) — wrap it as DT2445.
-  if (Array.isArray(data.shutdowns) && data.shutdowns.length) return data.shutdowns;
-  if (data.unit && Array.isArray(data.jobs)) {
-    return [{
+  let list = [];
+  if (Array.isArray(data.shutdowns) && data.shutdowns.length) list = data.shutdowns;
+  else if (data.unit && Array.isArray(data.jobs)) {
+    list = [{
       key: (data.unit && data.unit.unit_code) || "DT2445",
       title: data.title || "Shutdown",
       unit: data.unit, schedule: data.schedule, jobs: data.jobs,
@@ -45,7 +46,18 @@ function normalise(data) {
       todayJobs: data.todayJobs || data.today_jobs || []
     }];
   }
-  return [];
+  // Isi default supaya render tidak pecah kalau data live (dari
+  // Sheet) tidak punya salah satu bagian — misal shutdown baru
+  // tanpa job, atau tanpa problemPending (Sheet tidak punya kolomnya).
+  return list.map(s => ({
+    key: s.key,
+    title: s.title || ("Shutdown " + s.key),
+    unit: Object.assign({ model: "", unit_number: s.key, sn_unit: "", hm: "", hm_unit: "", unit_code: s.key }, s.unit || {}),
+    schedule: Object.assign({ date_report: "", start_datetime: "", duration_hours: 0, est_finish_mode: "manual", est_finish_datetime: "", actual_finish_datetime: "", total_delay: 0 }, s.schedule || {}),
+    problemPending: s.problemPending || { text: "", duration_hours: null },
+    todayJobs: s.todayJobs || s.today_jobs || [],
+    jobs: Array.isArray(s.jobs) ? s.jobs : []
+  }));
 }
 
 async function loadData() {
@@ -65,14 +77,54 @@ async function loadData() {
   currentKey = DATA.default_shutdown_key || shutdowns[0].key;
   if (!shutdowns.some(s => s.key === currentKey)) currentKey = shutdowns[0].key;
   buildSelector();
-  await fetchLive();
+  await fetchLiveAll();
   render();
+}
+
+// Ambil SEMUA shutdown dari Sheet (doGet tanpa shutdownKey), supaya
+// shutdown yang dibuat dari situs publik langsung tampil meski
+// data.json belum punya datanya. Sheet tidak punya kolom
+// Problem/Pending / Total Delay / catatan Est. Finish, jadi nilai
+// itu dipertahankan dari snapshot data.json kalau live tidak punya.
+async function fetchLiveAll() {
+  const note = document.getElementById("syncNote");
+  if (!CFG.APPS_SCRIPT_URL) {
+    note.textContent = "Live sync belum aktif — menampilkan snapshot data.json. Update tersimpan lokal saja sampai APPS_SCRIPT_URL di config.js diisi setelah deploy Apps Script.";
+    return false;
+  }
+  try {
+    const r = await fetch(CFG.APPS_SCRIPT_URL + "?action=get", { cache: "no-store" });
+    const live = await r.json();
+    if (live && live.ok && Array.isArray(live.shutdowns) && live.shutdowns.length) {
+      const merged = normalise({ shutdowns: live.shutdowns }).map(s => {
+        const old = shutdowns.find(o => o.key === s.key || o.unit.unit_number === s.unit.unit_number);
+        if (old) {
+          if (!s.problemPending.text && old.problemPending.text) s.problemPending = old.problemPending;
+          if (!(s.schedule.total_delay > 0) && old.schedule.total_delay) s.schedule.total_delay = old.schedule.total_delay;
+          if (!s.schedule.est_finish_note && old.schedule.est_finish_note) s.schedule.est_finish_note = old.schedule.est_finish_note;
+        }
+        return s;
+      });
+      shutdowns = merged;
+      if (!shutdowns.some(s => s.key === currentKey)) currentKey = shutdowns[0].key;
+      buildSelector();
+      note.textContent = "Live sync aktif: data dibaca dari Google Sheet.";
+      return true;
+    }
+    note.textContent = "Apps Script merespons tapi data live tidak tersedia — menampilkan snapshot data.json.";
+    return false;
+  } catch (e) {
+    note.textContent = "Live sync belum aktif / Apps Script tidak merespons — menampilkan snapshot data.json. Isi APPS_SCRIPT_URL di config.js setelah deploy Apps Script.";
+    return false;
+  }
 }
 
 function buildSelector() {
   const sel = document.getElementById("shutdownSelect");
+  // Label memakai Unit Number (DT2445), bukan Key Sheet-nya
+  // ("DT2445-1") — value tetap key agar cocok dengan kolom Sheet.
   sel.innerHTML = shutdowns.map(s =>
-    `<option value="${s.key}">${s.key} — ${s.unit.model} (${s.jobs.length} job)</option>`).join("");
+    `<option value="${s.key}">${s.unit.unit_number} — ${s.unit.model} (${s.jobs.length} job)</option>`).join("");
   sel.value = currentKey;
 }
 
@@ -211,6 +263,116 @@ function render() {
 
   renderShotScope();
   setShotTitleDefault();
+  refreshAddUI();
+}
+
+// Tambah Job / Shutdown Baru hanya saat terbuka (PIN). Saat
+// terkunci, form disembunyikan dan tombol dinonaktifkan.
+function refreshAddUI() {
+  const form = document.getElementById("addJobForm");
+  if (form) form.hidden = !unlocked;
+  const btn = document.getElementById("newShutdownBtn");
+  if (btn) btn.disabled = !unlocked;
+}
+
+/* ---------- Tambah Job & Shutdown Baru (via Apps Script) ---------- */
+async function postToScript(body) {
+  const res = await fetch(CFG.APPS_SCRIPT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(body)
+  });
+  return res.json();
+}
+
+async function addJob(ev) {
+  ev.preventDefault();
+  const msg = document.getElementById("addJobMsg");
+  const nameInput = document.getElementById("addJobName");
+  const name = nameInput.value.trim();
+  if (!name) { msg.textContent = "Nama job wajib diisi."; nameInput.focus(); return; }
+  if (!CFG.APPS_SCRIPT_URL) {
+    msg.textContent = "Live sync belum aktif — tambah job butuh Apps Script. Isi APPS_SCRIPT_URL di config.js setelah deploy.";
+    return;
+  }
+  const cur = current();
+  msg.textContent = "Menambah job ke Google Sheet…";
+  try {
+    const out = await postToScript({
+      action: "addJob", pin: sessionPin, shutdownKey: cur.key,
+      ir: document.getElementById("addJobIr").value.trim(),
+      name: name,
+      kind: document.getElementById("addJobKind").value,
+      status: Math.max(0, Math.min(100, Math.round(Number(document.getElementById("addJobStatus").value) || 0)))
+    });
+    if (out && out.ok) {
+      await fetchLiveAll();
+      render();
+      nameInput.value = "";
+      document.getElementById("addJobIr").value = "";
+      document.getElementById("addJobStatus").value = "0";
+      const total = avg(current().jobs || []);
+      document.getElementById("addJobMsg").textContent =
+        "Job \"" + name + "\" ditambah ke " + cur.key + ". Total progress sekarang " + total + "%.";
+    } else {
+      msg.textContent = "Gagal menambah job: " + ((out && out.error) || "PIN salah / server menolak.");
+    }
+  } catch (e) {
+    msg.textContent = "Gagal menghubungi Apps Script. Job belum tersimpan.";
+  }
+}
+
+function autoEstFinish() {
+  const start = document.getElementById("nsStart").value;
+  const dur = Number(document.getElementById("nsDuration").value);
+  const est = document.getElementById("nsEstFinish");
+  if (!start || !dur) return;
+  const d = new Date(start);
+  if (isNaN(d)) return;
+  d.setHours(d.getHours() + dur);
+  const pad = (n) => String(n).padStart(2, "0");
+  est.value = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+
+async function addShutdown(ev) {
+  ev.preventDefault();
+  const msg = document.getElementById("newShutdownMsg");
+  const unitNumber = document.getElementById("nsUnitNumber").value.trim();
+  if (!unitNumber) { msg.textContent = "Unit Number wajib diisi."; return; }
+  if (!CFG.APPS_SCRIPT_URL) {
+    msg.textContent = "Live sync belum aktif — buat shutdown butuh Apps Script. Isi APPS_SCRIPT_URL di config.js setelah deploy.";
+    return;
+  }
+  msg.textContent = "Membuat shutdown " + unitNumber + " di Google Sheet…";
+  try {
+    const out = await postToScript({
+      action: "addShutdown", pin: sessionPin,
+      unit_number: unitNumber,
+      title: document.getElementById("nsTitle").value.trim(),
+      model: document.getElementById("nsModel").value.trim(),
+      sn_unit: document.getElementById("nsSn").value.trim(),
+      hm: Number(document.getElementById("nsHm").value) || 0,
+      hm_unit: Number(document.getElementById("nsHmUnit").value) || 0,
+      date_report: document.getElementById("nsDateReport").value,
+      start_datetime: document.getElementById("nsStart").value,
+      duration_hours: Number(document.getElementById("nsDuration").value) || 0,
+      est_finish_datetime: document.getElementById("nsEstFinish").value,
+      est_finish_mode: "manual"
+    });
+    if (out && out.ok) {
+      await fetchLiveAll();
+      currentKey = out.key;
+      render();
+      document.getElementById("newShutdownDialog").close();
+      document.getElementById("newShutdownForm").reset();
+      document.getElementById("syncNote").textContent =
+        "Shutdown " + out.key + " dibuat. Tambah job-nya di bawah daftar job.";
+    } else {
+      msg.textContent = "Gagal membuat shutdown: " + ((out && out.error) || "PIN salah / server menolak.");
+    }
+  } catch (e) {
+    msg.textContent = "Gagal menghubungi Apps Script. Shutdown belum dibuat.";
+  }
 }
 
 /* ---------- Screenshot report (PNG landscape, auto-save) ---------- */
@@ -351,6 +513,17 @@ document.getElementById("shutdownSelect").addEventListener("change", async (ev) 
 });
 document.getElementById("shotToggle").addEventListener("click", () => setShotMode(!shotModeOn()));
 document.getElementById("shotBtn").addEventListener("click", () => saveScreenshot());
+document.getElementById("addJobForm").addEventListener("submit", (ev) => addJob(ev));
+document.getElementById("newShutdownBtn").addEventListener("click", () => {
+  if (!unlocked) return;
+  document.getElementById("newShutdownMsg").textContent = "";
+  const today = new Date().toISOString().slice(0, 10);
+  if (!document.getElementById("nsDateReport").value) document.getElementById("nsDateReport").value = today;
+  document.getElementById("newShutdownDialog").showModal();
+});
+document.getElementById("nsStart").addEventListener("change", autoEstFinish);
+document.getElementById("nsDuration").addEventListener("change", autoEstFinish);
+document.getElementById("newShutdownForm").addEventListener("submit", (ev) => addShutdown(ev));
 document.getElementById("unlockBtn").addEventListener("click", () => {
   document.getElementById("pinError").hidden = true;
   document.getElementById("pinInput").value = "";

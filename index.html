@@ -16,6 +16,7 @@
   <div class="selector">
     <label for="shutdownSelect">Shutdown</label>
     <select id="shutdownSelect" aria-label="Pilih shutdown"></select>
+    <button id="newShutdownBtn" type="button" disabled title="Buka kunci dulu untuk buat shutdown baru">+ Shutdown Baru</button>
   </div>
   <div class="lock">
     <span id="lockState">Terkunci — lihat saja</span>
@@ -106,8 +107,27 @@
 
   <section class="card" aria-label="Scope of job">
     <h2 style="margin-top:0" id="scopeTitle">2 Scope of Job DT2445</h2>
-    <p style="color:var(--muted);margin-top:0">Setiap bar = satu Plan Job. Hijau 100%, oranye 1–99%, merah 0%. Klik Buka Kunci Update dulu untuk mengubah status.</p>
+    <p style="color:var(--muted);margin-top:0">Setiap bar = satu Plan Job. Hijau 100%, oranye 1–99%, merah 0%. Klik Buka Kunci Update dulu untuk mengubah status, tambah job, atau buat shutdown baru.</p>
     <div id="jobList"></div>
+    <!-- Tambah job (hanya saat terbuka / PIN) -->
+    <form id="addJobForm" class="add-form" hidden>
+      <h3 style="margin:0 0 8px">+ Tambah Job</h3>
+      <div class="form-row">
+        <label>IR <input id="addJobIr" type="text" autocomplete="off" placeholder="opsional"></label>
+        <label>Nama Job * <input id="addJobName" type="text" autocomplete="off" placeholder="Contoh: Install Final Drive Rh" required></label>
+        <label>Jenis
+          <select id="addJobKind">
+            <option value="plan">Plan Job</option>
+            <option value="additional">Additional (Non-Plan)</option>
+          </select>
+        </label>
+        <label>Status awal (%)
+          <input id="addJobStatus" type="number" min="0" max="100" value="0">
+        </label>
+        <button id="addJobBtn" type="submit" class="primary">Tambah Job</button>
+      </div>
+      <p id="addJobMsg" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
+    </form>
     <!-- Tabel ringkas khusus screenshot: 2 kolom, muat di landscape -->
     <div id="shotScope" class="shot-only" hidden>
       <h3 style="margin:12px 0 8px">Scope of Job</h3>
@@ -117,19 +137,43 @@
   </div><!-- /#reportSheet -->
 
   <section class="card" id="howToCard">
-
-  <section class="card">
     <h2 style="margin-top:0">Cara Update</h2>
     <ol>
       <li>Pilih shutdown di atas (DT2445 atau GR3050).</li>
       <li>Klik <b>Buka Kunci Update</b> dan masukkan PIN.</li>
       <li>Ubah status job lewat slider, ketik angka 0–100, atau tombol cepat.</li>
       <li>Klik <b>Simpan</b>. Kalau Apps Script sudah terpasang, perubahan tersimpan ke Google Sheet. Kalau belum, perubahan hanya tampil di layar ini.</li>
+      <li><b>Tambah Job</b>: di bawah daftar job, isi nama job (IR boleh kosong), pilih Plan / Additional, klik Tambah Job.</li>
+      <li><b>Shutdown Baru</b>: klik <b>+ Shutdown Baru</b> di samping pilihan shutdown, isi unit &amp; jadwal, klik Buat Shutdown.</li>
     </ol>
     <p style="color:var(--muted)">PIN tidak disimpan di situs ini. PIN dicek di server Apps Script, bukan di file publik.</p>
   </section>
 </main>
 <footer id="pageFooter">Shutdown DT2445 &amp; GR3050 &middot; Sumber data utama: Google Sheet “Shutdown DT2445”</footer>
+
+<dialog id="newShutdownDialog">
+  <form id="newShutdownForm" method="dialog">
+    <h3 style="margin-top:0">+ Shutdown Baru</h3>
+    <p style="color:var(--muted)">Shutdown baru langsung tersimpan ke Google Sheet. Unit Number jadi kuncinya, misal GR3060.</p>
+    <div class="dialog-grid">
+      <label>Model <input id="nsModel" type="text" autocomplete="off" placeholder="Contoh: 14M"></label>
+      <label>Unit Number * <input id="nsUnitNumber" type="text" autocomplete="off" placeholder="Contoh: GR3060" required></label>
+      <label>Judul <input id="nsTitle" type="text" autocomplete="off" placeholder="Contoh: Tandem &amp; Final Drive"></label>
+      <label>SN Unit <input id="nsSn" type="text" autocomplete="off"></label>
+      <label>HM <input id="nsHm" type="number" min="0" step="any"></label>
+      <label>HM Unit <input id="nsHmUnit" type="number" min="0" step="any"></label>
+      <label>Date Report <input id="nsDateReport" type="date"></label>
+      <label>Start Date <input id="nsStart" type="datetime-local"></label>
+      <label>Duration (jam) <input id="nsDuration" type="number" min="0" step="any"></label>
+      <label>Est. Finish <input id="nsEstFinish" type="datetime-local"></label>
+    </div>
+    <p id="newShutdownMsg" style="color:var(--muted);font-size:13px"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button value="cancel" formnovalidate>Batal</button>
+      <button id="nsSubmit" class="primary" value="ok">Buat Shutdown</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="pinDialog">
   <form method="dialog">

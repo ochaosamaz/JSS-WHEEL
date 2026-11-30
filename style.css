@@ -55,6 +55,18 @@ main{max-width:1080px;margin:0 auto;padding:16px}
 .quick button{padding:6px 9px}
 dialog{border:1px solid var(--line);border-radius:12px;padding:18px;max-width:360px;width:calc(100% - 32px)}
 dialog input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:18px;letter-spacing:.2em;text-align:center}
+#newShutdownDialog{max-width:560px}
+#newShutdownDialog input{font-size:15px;letter-spacing:0;text-align:left}
+.dialog-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dialog-grid label{display:block;font-size:13px;font-weight:700;color:var(--muted)}
+.dialog-grid label input{margin-top:4px}
+/* Tambah Job */
+.add-form{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.form-row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.form-row label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
+.form-row label input,.form-row label select{padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:15px;font-weight:400;color:var(--ink)}
+#addJobName{min-width:260px}
+#addJobIr{width:110px}
 footer{color:var(--muted);font-size:13px;text-align:center;padding:16px}
 @media(max-width:760px){.report-grid{grid-template-columns:1fr}}
 @media(max-width:640px){header img.logo{height:42px}.big{font-size:44px}main{padding:10px}.card{padding:12px}.lock{margin-left:0}}
@@ -73,7 +85,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;padding:16px}
 .shot-table td{padding:6px 8px}
 .shot-table td:first-child{width:auto}
 body.shot-mode{background:#fff}
-body.shot-mode header .lock,body.shot-mode header .selector,body.shot-mode #syncNote,body.shot-mode .shot-controls,body.shot-mode #howToCard,body.shot-mode footer{display:none}
+body.shot-mode header .lock,body.shot-mode header .selector,body.shot-mode #syncNote,body.shot-mode .shot-controls,body.shot-mode #howToCard,body.shot-mode footer,body.shot-mode .add-form,body.shot-mode #newShutdownBtn{display:none}
 body.shot-mode main{max-width:1180px}
 body.shot-mode #reportSheet{max-width:1180px;margin:0 auto;background:#fff}
 body.shot-mode #reportSheet .controls,body.shot-mode #jobList{display:none}
