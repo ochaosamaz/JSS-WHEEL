@@ -92,9 +92,9 @@ async function loadData() {
 
 // Ambil SEMUA shutdown dari Sheet (doGet tanpa shutdownKey), supaya
 // shutdown yang dibuat dari situs publik langsung tampil meski
-// data.json belum punya datanya. Sheet tidak punya kolom
-// Problem/Pending / Total Delay / catatan Est. Finish, jadi nilai
-// itu dipertahankan dari snapshot data.json kalau live tidak punya.
+// data.json belum punya datanya. Problem/Pending (kolom O/P) dan
+// Total Delay (kolom Q) dibaca dari tab Shutdowns; kalau live
+// kosong, nilai dipertahankan dari snapshot data.json.
 async function fetchLiveAll() {
   const note = document.getElementById("syncNote");
   if (!CFG.APPS_SCRIPT_URL) {
@@ -230,9 +230,22 @@ function render() {
     ? today.map(t => {
         const name = typeof t === "string" ? t : (t.name || t.job || "");
         const dur = typeof t === "object" ? (t.duration_hours ?? t.duration ?? "–") : "–";
-        return `<tr><td>${name}</td><td>${dur}</td></tr>`;
+        const del = unlocked
+          ? ` <button type="button" class="today-del" data-today-name="${escHtml(name)}" title="Hapus Today Job ini">✕</button>`
+          : "";
+        return `<tr><td>${escHtml(name)}${del}</td><td>${dur}</td></tr>`;
       }).join("")
     : `<tr><td>–</td><td>–</td></tr>`;
+  document.querySelectorAll(".today-del").forEach(b =>
+    b.addEventListener("click", () => deleteTodayJob(b.dataset.todayName)));
+
+  // Isi form Problem/Pending dengan nilai saat ini (supaya tinggal edit).
+  const ppText = document.getElementById("ppText");
+  if (ppText && document.activeElement !== ppText) ppText.value = pp.text || "";
+  const ppDur = document.getElementById("ppDuration");
+  if (ppDur && document.activeElement !== ppDur) ppDur.value = (pp.duration_hours ?? "");
+  const ppDelay = document.getElementById("ppTotalDelay");
+  if (ppDelay && document.activeElement !== ppDelay) ppDelay.value = (s.total_delay ?? 0);
 
   document.getElementById("jobList").innerHTML = jobs.map((j) => `
     <article class="job" data-id="${j.id}">
@@ -270,13 +283,18 @@ function render() {
   refreshAddUI();
 }
 
-// Tambah Job / Shutdown Baru hanya saat terbuka (PIN). Saat
-// terkunci, form disembunyikan dan tombol dinonaktifkan.
+// Tambah Job / Shutdown Baru / Today Job / Problem hanya saat
+// terbuka (PIN). Saat terkunci, form disembunyikan dan tombol
+// dinonaktifkan.
 function refreshAddUI() {
   const form = document.getElementById("addJobForm");
   if (form) form.hidden = !unlocked;
   const btn = document.getElementById("newShutdownBtn");
   if (btn) btn.disabled = !unlocked;
+  const tj = document.getElementById("todayJobForm");
+  if (tj) tj.hidden = !unlocked;
+  const pf = document.getElementById("problemForm");
+  if (pf) pf.hidden = !unlocked;
 }
 
 /* ---------- Tambah Job & Shutdown Baru (via Apps Script) ---------- */
@@ -391,6 +409,91 @@ async function addShutdown(ev) {
     }
   } catch (e) {
     msg.textContent = "Gagal menghubungi Apps Script. Shutdown belum dibuat.";
+  }
+}
+
+/* ---------- Tambah / Hapus Today Job & Edit Problem (via Apps Script) ---------- */
+async function addTodayJob(ev) {
+  ev.preventDefault();
+  const msg = document.getElementById("todayJobMsg");
+  const nameInput = document.getElementById("todayJobName");
+  const name = nameInput.value.trim();
+  if (!name) { msg.textContent = "Nama Today Job wajib diisi."; nameInput.focus(); return; }
+  if (!CFG.APPS_SCRIPT_URL) {
+    msg.textContent = "Live sync belum aktif — tambah Today Job butuh Apps Script.";
+    return;
+  }
+  const cur = current();
+  msg.textContent = "Menambah Today Job ke Google Sheet…";
+  try {
+    const out = await postToScript({
+      action: "addTodayJob", pin: sessionPin, shutdownKey: cur.key,
+      name: name,
+      duration_hours: document.getElementById("todayJobDuration").value === ""
+        ? 0 : Math.max(0, Number(document.getElementById("todayJobDuration").value) || 0)
+    });
+    if (out && out.ok) {
+      await fetchLiveAll();
+      render();
+      nameInput.value = "";
+      document.getElementById("todayJobDuration").value = "";
+      msg.textContent = "Today Job \"" + name + "\" ditambah ke " + cur.key + ".";
+    } else {
+      msg.textContent = "Gagal menambah Today Job: " + ((out && out.error) || "PIN salah / server menolak.");
+    }
+  } catch (e) {
+    msg.textContent = "Gagal menghubungi Apps Script. Today Job belum tersimpan.";
+  }
+}
+
+async function deleteTodayJob(name) {
+  if (!unlocked) return;
+  if (!confirm("Hapus Today Job \"" + name + "\"?")) return;
+  const msg = document.getElementById("todayJobMsg");
+  if (!CFG.APPS_SCRIPT_URL) { msg.textContent = "Live sync belum aktif — hapus Today Job butuh Apps Script."; return; }
+  const cur = current();
+  msg.textContent = "Menghapus Today Job…";
+  try {
+    const out = await postToScript({ action: "deleteTodayJob", pin: sessionPin, shutdownKey: cur.key, name: name });
+    if (out && out.ok) {
+      await fetchLiveAll();
+      render();
+      msg.textContent = "Today Job \"" + name + "\" dihapus.";
+    } else {
+      msg.textContent = "Gagal menghapus Today Job: " + ((out && out.error) || "PIN salah / server menolak.");
+    }
+  } catch (e) {
+    msg.textContent = "Gagal menghubungi Apps Script. Today Job belum dihapus.";
+  }
+}
+
+async function updateProblem(ev) {
+  ev.preventDefault();
+  const msg = document.getElementById("problemMsg");
+  if (!CFG.APPS_SCRIPT_URL) {
+    msg.textContent = "Live sync belum aktif — edit Problem/Pending butuh Apps Script.";
+    return;
+  }
+  const cur = current();
+  const durVal = document.getElementById("ppDuration").value;
+  const delayVal = document.getElementById("ppTotalDelay").value;
+  msg.textContent = "Menyimpan Problem/Pending ke Google Sheet…";
+  try {
+    const out = await postToScript({
+      action: "updateProblem", pin: sessionPin, shutdownKey: cur.key,
+      text: document.getElementById("ppText").value.trim(),
+      duration_hours: durVal === "" ? null : Math.max(0, Number(durVal) || 0),
+      total_delay: delayVal === "" ? 0 : Math.max(0, Number(delayVal) || 0)
+    });
+    if (out && out.ok) {
+      await fetchLiveAll();
+      render();
+      msg.textContent = "Problem/Pending & Total Delay tersimpan ke " + cur.key + ".";
+    } else {
+      msg.textContent = "Gagal menyimpan: " + ((out && out.error) || "PIN salah / server menolak.");
+    }
+  } catch (e) {
+    msg.textContent = "Gagal menghubungi Apps Script. Perubahan belum tersimpan.";
   }
 }
 
@@ -535,6 +638,8 @@ document.getElementById("shotToggle").addEventListener("click", () => setShotMod
 document.getElementById("shotExit").addEventListener("click", () => setShotMode(false));
 document.getElementById("shotBtn").addEventListener("click", () => saveScreenshot());
 document.getElementById("addJobForm").addEventListener("submit", (ev) => addJob(ev));
+document.getElementById("todayJobForm").addEventListener("submit", (ev) => addTodayJob(ev));
+document.getElementById("problemForm").addEventListener("submit", (ev) => updateProblem(ev));
 document.getElementById("newShutdownBtn").addEventListener("click", () => {
   if (!unlocked) return;
   document.getElementById("newShutdownMsg").textContent = "";

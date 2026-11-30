@@ -76,6 +76,12 @@ footer{color:var(--muted);font-size:13px;text-align:center;padding:16px}
 .shot-row label{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 #shotTitle{flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:15px;font-weight:700;text-transform:uppercase}
 #shotBanner{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:16px}
+/* display:flex di atas menimpa atribut hidden — banner & scope
+   screenshot harus benar-benar hilang saat Mode Screenshot mati. */
+#shotBanner[hidden],#shotScope[hidden]{display:none}
+.today-del{border:none;background:none;color:#dc2626;font-weight:800;font-size:15px;padding:0 4px;line-height:1;cursor:pointer}
+.today-del:hover{color:#991b1b}
+body.shot-mode .today-del{display:none}
 #shotBanner img.logo{height:48px;width:auto}
 #shotBannerTitle{font-size:22px;font-weight:800;line-height:1.2}
 #shotBannerSub{color:var(--muted);font-size:14px;margin-top:2px}

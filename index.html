@@ -98,12 +98,33 @@
           <tbody><tr><td id="problemText">–</td><td id="problemDuration">–</td></tr></tbody>
           <tfoot><tr><td style="text-align:right">Total Delay</td><td id="totalDelay">0</td></tr></tfoot>
         </table>
+        <!-- Edit Problem/Pending + Total Delay (hanya saat terbuka / PIN) -->
+        <form id="problemForm" class="add-form" hidden>
+          <h3 style="margin:0 0 8px">Edit Problem / Pending &amp; Delay</h3>
+          <div class="form-row">
+            <label>Problem / Pending <input id="ppText" type="text" autocomplete="off" placeholder="Contoh: Waiting Quot &amp; Recommended Part From TU" style="min-width:260px"></label>
+            <label>Duration (jam) <input id="ppDuration" type="number" min="0" step="any" placeholder="0"></label>
+            <label>Total Delay (jam) <input id="ppTotalDelay" type="number" min="0" step="any" placeholder="0"></label>
+            <button type="submit" class="primary">Simpan</button>
+          </div>
+          <p id="problemMsg" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
+        </form>
       </div>
       <div>
         <table class="report-table">
           <thead><tr><th>Today Job</th><th>Duration (Hours)</th></tr></thead>
           <tbody id="todayJobRows"><tr><td>–</td><td>–</td></tr></tbody>
         </table>
+        <!-- Tambah Today Job (hanya saat terbuka / PIN) -->
+        <form id="todayJobForm" class="add-form" hidden>
+          <h3 style="margin:0 0 8px">+ Tambah Today Job</h3>
+          <div class="form-row">
+            <label>Nama Today Job * <input id="todayJobName" type="text" autocomplete="off" placeholder="Contoh: Install Final Drive Rh" required style="min-width:260px"></label>
+            <label>Duration (jam) <input id="todayJobDuration" type="number" min="0" step="any" placeholder="0"></label>
+            <button type="submit" class="primary">Tambah</button>
+          </div>
+          <p id="todayJobMsg" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
+        </form>
       </div>
     </div>
   </section>
@@ -148,6 +169,8 @@
       <li>Klik <b>Simpan</b>. Kalau Apps Script sudah terpasang, perubahan tersimpan ke Google Sheet. Kalau belum, perubahan hanya tampil di layar ini.</li>
       <li><b>Tambah Job</b>: di bawah daftar job, isi nama job (IR boleh kosong), pilih Plan / Additional, klik Tambah Job.</li>
       <li><b>Shutdown Baru</b>: klik <b>+ Shutdown Baru</b> di samping pilihan shutdown, isi unit &amp; jadwal, klik Buat Shutdown.</li>
+      <li><b>Today Job</b>: di bawah tabel Today Job, isi nama + durasi jam, klik Tambah. Klik ✕ di samping Today Job untuk menghapusnya.</li>
+      <li><b>Problem / Pending &amp; Total Delay</b>: di bawah tabel Problem/Pending, isi teks problem, durasi, dan total delay (jam), klik Simpan. Kosongkan teks problem untuk menghapusnya.</li>
     </ol>
     <p style="color:var(--muted)">PIN tidak disimpan di situs ini. PIN dicek di server Apps Script, bukan di file publik.</p>
   </section>
