@@ -104,7 +104,7 @@ async function fetchLiveAll() {
   try {
     const r = await fetch(CFG.APPS_SCRIPT_URL + "?action=get", { cache: "no-store" });
     const live = await r.json();
-    if (live && live.ok && Array.isArray(live.shutdowns) && live.shutdowns.length) {
+    if (live && live.ok && Array.isArray(live.shutdowns)) {
       const merged = normalise({ shutdowns: live.shutdowns }).map(s => {
         const old = shutdowns.find(o => o.key === s.key || o.unit.unit_number === s.unit.unit_number);
         if (old) {
@@ -114,9 +114,17 @@ async function fetchLiveAll() {
         return s;
       });
       shutdowns = merged;
-      if (!shutdowns.some(s => s.key === currentKey)) currentKey = shutdowns[0].key;
+      if (shutdowns.length) {
+        if (!shutdowns.some(s => s.key === currentKey)) currentKey = shutdowns[0].key;
+      } else {
+        // Sheet kosong (misal shutdown terakhir baru dihapus):
+        // jangan pertahankan snapshot data.json, tampilkan empty state.
+        currentKey = "";
+      }
       buildSelector();
-      note.textContent = "Live sync aktif: data dibaca dari Google Sheet.";
+      note.textContent = shutdowns.length
+        ? "Live sync aktif: data dibaca dari Google Sheet."
+        : "Live sync aktif: tidak ada shutdown di Sheet — buat baru lewat + Shutdown Baru.";
       return true;
     }
     note.textContent = "Apps Script merespons tapi data live tidak tersedia — menampilkan snapshot data.json.";
@@ -169,7 +177,40 @@ async function fetchLive() {
 
 function render() {
   const cur = current();
-  if (!cur) return;
+  if (!cur) {
+    // Empty state: tidak ada shutdown sama sekali (misal yang
+    // terakhir baru dihapus). Kosongkan tampilan, jangan biarkan
+    // report shutdown lama tertinggal di layar.
+    document.title = "Belum ada shutdown | DH";
+    document.getElementById("reportTitle").textContent = "Belum ada shutdown";
+    document.getElementById("reportSubtitle").textContent = "Buat shutdown baru lewat + Shutdown Baru di atas (butuh PIN).";
+    document.getElementById("shutdownSelect").value = "";
+    document.getElementById("scopeTitle").textContent = "2 Scope of Job";
+    document.getElementById("pageFooter").textContent = "Belum ada shutdown · Sumber data utama: Google Sheet “Shutdown DT2445”";
+    document.getElementById("unitRow").innerHTML = "<td>–</td><td>–</td><td>–</td><td>–</td>";
+    document.getElementById("unitGrid").innerHTML = "";
+    document.getElementById("scheduleRows").innerHTML = "";
+    document.getElementById("totalPct").textContent = "–";
+    document.getElementById("totalBar").style.width = "0%";
+    document.getElementById("totalText").textContent = "Belum ada shutdown — buat baru lewat + Shutdown Baru.";
+    document.getElementById("donutText").textContent = "–";
+    const C = 2 * Math.PI * 48;
+    ["donutDone", "donutPart", "donutNone"].forEach(id =>
+      document.getElementById(id).setAttribute("stroke-dasharray", "0 " + C));
+    document.getElementById("legDone").textContent = "Selesai 100% — 0 job";
+    document.getElementById("legPart").textContent = "Berjalan 1–99% — 0 job";
+    document.getElementById("legNone").textContent = "Belum mulai 0% — 0 job";
+    document.getElementById("problemText").textContent = "–";
+    document.getElementById("problemDuration").textContent = "–";
+    document.getElementById("totalDelay").textContent = "0";
+    document.getElementById("todayJobRows").innerHTML = "<tr><td>–</td><td>–</td></tr>";
+    document.getElementById("jobList").innerHTML =
+      "<p style=\"color:var(--muted)\">Belum ada shutdown. Buat shutdown baru lewat tombol + Shutdown Baru di atas (butuh PIN).</p>";
+    renderShotScope();
+    setShotTitleDefault();
+    refreshAddUI();
+    return;
+  }
   const u = cur.unit, s = cur.schedule, jobs = cur.jobs || [];
   const pp = cur.problemPending || { text: "", duration_hours: null };
   const today = cur.todayJobs || [];
@@ -566,6 +607,42 @@ async function updateShutdown(ev) {
   }
 }
 
+/* ---------- Hapus Shutdown (via Apps Script) ---------- */
+async function deleteShutdown() {
+  if (!unlocked) return;
+  const cur = current();
+  if (!cur) return;
+  const label = cur.unit.unit_number + " (" + (cur.title || "") + ")";
+  if (!confirm("Hapus shutdown " + label + "? Semua job dan today job-nya ikut terhapus permanen dari Sheet. Lanjutkan?")) return;
+  const msg = document.getElementById("deleteShutdownMsg");
+  if (!CFG.APPS_SCRIPT_URL) {
+    msg.textContent = "Live sync belum aktif — hapus shutdown butuh Apps Script.";
+    return;
+  }
+  const deletedKey = cur.key;
+  msg.textContent = "Menghapus shutdown " + cur.unit.unit_number + " dari Google Sheet…";
+  try {
+    const out = await postToScript({ action: "deleteShutdown", pin: sessionPin, shutdownKey: deletedKey });
+    if (out && out.ok) {
+      await fetchLiveAll();
+      // Kalau live mengembalikan daftar kosong, fetchLiveAll sudah
+      // mengosongkan daftar; kalau tidak, buang shutdown yang
+      // dihapus dari daftar lokal supaya tidak tampil lagi.
+      if (shutdowns.some(s => s.key === deletedKey)) {
+        shutdowns = shutdowns.filter(s => s.key !== deletedKey);
+        currentKey = shutdowns.length ? shutdowns[0].key : "";
+        buildSelector();
+      }
+      render();
+      msg.textContent = "Shutdown " + deletedKey + " dihapus dari Google Sheet.";
+    } else {
+      msg.textContent = "Gagal menghapus shutdown: " + ((out && out.error) || "PIN salah / server menolak.");
+    }
+  } catch (e) {
+    msg.textContent = "Gagal menghubungi Apps Script. Shutdown belum dihapus.";
+  }
+}
+
 /* ---------- Screenshot report (PNG landscape, auto-save) ---------- */
 function escHtml(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -720,6 +797,7 @@ document.getElementById("editInfoCancel").addEventListener("click", () => {
   document.getElementById("editInfoForm").hidden = true;
   document.getElementById("editInfoMsg").textContent = "";
 });
+document.getElementById("deleteShutdownBtn").addEventListener("click", () => deleteShutdown());
 document.getElementById("newShutdownBtn").addEventListener("click", () => {
   if (!unlocked) return;
   document.getElementById("newShutdownMsg").textContent = "";

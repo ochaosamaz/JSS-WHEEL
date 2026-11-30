@@ -71,6 +71,8 @@
     <!-- Edit Info & Jadwal (hanya saat terbuka / PIN) -->
     <div id="editInfoWrap" class="add-form" hidden>
       <button id="editInfoBtn" type="button">Edit Info &amp; Jadwal</button>
+      <button id="deleteShutdownBtn" type="button" class="danger">Hapus Shutdown</button>
+      <p id="deleteShutdownMsg" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
       <form id="editInfoForm" hidden>
         <h3 style="margin:12px 0 8px">Edit Info &amp; Jadwal</h3>
         <div class="form-row">
@@ -196,6 +198,7 @@
       <li><b>Today Job</b>: di bawah tabel Today Job, isi nama + durasi jam, klik Tambah. Klik ✕ di samping Today Job untuk menghapusnya.</li>
       <li><b>Problem / Pending &amp; Total Delay</b>: di bawah tabel Problem/Pending, isi teks problem, durasi, dan total delay (jam), klik Simpan. Kosongkan teks problem untuk menghapusnya.</li>
       <li><b>Edit Info &amp; Jadwal</b>: di bawah tabel 1 Unit, klik <b>Edit Info &amp; Jadwal</b> untuk ubah Judul, Model, SN, HM, Date Report, dan jadwal (Start, Est. Finish, Actual Finish). Duration otomatis dari tanggal. Unit Number tidak bisa diubah.</li>
+      <li><b>Hapus Shutdown</b>: di samping tombol Edit Info &amp; Jadwal, klik <b>Hapus Shutdown</b>, lalu konfirmasi. Shutdown beserta semua job dan today job-nya terhapus permanen dari Google Sheet.</li>
     </ol>
     <p style="color:var(--muted)">PIN tidak disimpan di situs ini. PIN dicek di server Apps Script, bukan di file publik.</p>
   </section>
