@@ -9,5 +9,5 @@
  * situs Shutdown).
  */
 window.INSPECTION_CONFIG = {
-  APPS_SCRIPT_URL: ""
+  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwixB7lS6zWU2RWNI4f90q6iwVgwlM_tagywlZeUpozPzaUqwPQ14FrIC4HJYkzVePqqg/exec"
 };
