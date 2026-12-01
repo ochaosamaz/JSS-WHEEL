@@ -1,5 +1,10 @@
-/* Monitoring Daily Inspection — VIEW-ONLY static site. Data: data.json (snapshot Excel 30 Nov 2026). */
+/* Monitoring Daily Inspection — public site. Data: data.json snapshot,
+ * atau live dari Google Sheet via Apps Script kalau APPS_SCRIPT_URL
+ * di config.js sudah diisi. Upload Excel harian: PIN-gated, PIN dicek
+ * server-side di Apps Script (sama seperti situs Shutdown). */
+const CFG = window.INSPECTION_CONFIG || { APPS_SCRIPT_URL: "" };
 let DATA=null, monthFilter="all", stageFilter="";
+let sessionPin="", uploadUnlocked=false, liveNote="";
 const $=s=>document.querySelector(s);
 const fmtRp=n=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n||0);
 const fmtDate=s=>{if(!s)return "—";const d=new Date(s+"T00:00:00");if(isNaN(d))return s;return d.toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"});};
@@ -8,13 +13,41 @@ const pill=s=>`<span class="pill st-${esc(String(s).replace(/ /g,""))}">${esc(s)
 const roDot=ro=>({"FINALIZED":"green","STORES":"blue","PURCHASING":"yellow","CANCELLED":"red"}[ro]||"grey");
 const pct=(a,b)=>b?Math.round(a/b*100):0;
 
-fetch("data.json").then(r=>r.json()).then(d=>{DATA=d;init();}).catch(e=>{$("#units").innerHTML=`<div class="empty">Gagal memuat data.json: ${esc(e.message)}</div>`;});
+loadData();
+async function loadData(){
+  try{
+    const res=await fetch("data.json",{cache:"no-store"});
+    DATA=await res.json();
+  }catch(e){
+    $("#units").innerHTML=`<div class="empty">Gagal memuat data.json: ${esc(e.message)}</div>`;
+    return;
+  }
+  init();
+  await fetchLive();
+}
+
+function lastUpdateText(){
+  const m=DATA.meta||{};
+  let when=m.uploadedAt||m.snapshot||"30 Nov 2026";
+  if(typeof when==="string"&&when.length>10) when=when.slice(0,10);
+  const file=m.filename?(" • "+m.filename):"";
+  return "Terakhir update: "+fmtDate(when)+file+" • "+(m.rows||0).toLocaleString("id-ID")+" baris • "+(m.orders||0)+" order";
+}
+function rerenderAll(){
+  $("#lastUpdate").textContent=lastUpdateText();
+  renderKpis(); renderPipe(); renderAchievement(); renderPoSummary(); fillUnitSel(); renderUnits();
+}
 
 function init(){
-  $("#lastUpdate").textContent="Terakhir update: 30 Nov 2026 • "+DATA.meta.rows.toLocaleString("id-ID")+" baris • "+DATA.meta.orders+" order";
+  $("#lastUpdate").textContent=lastUpdateText();
   renderKpis(); renderPipe(); renderAchievement(); renderPoSummary(); fillUnitSel();
   ["q","unitSel","poSel","statusSel","classSel"].forEach(id=>$("#"+id).addEventListener("input",renderUnits));
   $("#backBtn").addEventListener("click",showList);
+  const ub=$("#unlockUploadBtn"); if(ub) ub.addEventListener("click",unlockUpload);
+  const lb=$("#lockUploadBtn"); if(lb) lb.addEventListener("click",lockUpload);
+  const up=$("#uploadBtn"); if(up) up.addEventListener("click",uploadExcel);
+  const pin=$("#uploadPin"); if(pin) pin.addEventListener("keydown",e=>{if(e.key==="Enter") unlockUpload();});
+  refreshUploadPanel();
   renderUnits();
 }
 function orders(){return DATA.orders;}
@@ -30,7 +63,7 @@ function renderKpis(){
     ["Finding",m.totalFinding,"WO distinct"],
     ["% Done (baris)",pct(doneLines,totalLines)+"%",doneLines.toLocaleString("id-ID")+" / "+totalLines.toLocaleString("id-ID")+" baris"],
     ["Order Belum PO",belumPO,"order tanpa PO"],
-    ["Nilai Outstanding","Rp "+(outstanding/1e6).toFixed(1)+" jt","dari total Rp "+(os.reduce((a,o)=>a+o.totalPrice,0)/1e9).toFixed(1)+" M"],
+    ["Nilai Outstanding","Rp "+(outstanding/1e9).toFixed(1)+" M","dari total Rp "+(os.reduce((a,o)=>a+o.totalPrice,0)/1e9).toFixed(1)+" M"],
   ];
   $("#kpis").innerHTML=cards.map(c=>`<div class="kpi"><div class="l">${c[0]}</div><div class="v">${c[1]}</div><div class="s">${c[2]}</div></div>`).join("");
 }
@@ -173,3 +206,321 @@ function lineCard(l){
     <div class="reason">${esc(l.autoReason||"")}</div>
   </div>`;
 }
+
+/* --- Excel parsing + upload (shared logic, tested in Node) ---
+ * Aturan yang dipakai (sama persis dengan data.json snapshot):
+ * - MASTER DATA header baris 4; 14V header baris 5; WHS dari baris 3.
+ * - SOH dari sheet WHS (Total SOH, join Stock Code), fallback ACT WHS,
+ *   terakhir kolom SOH MASTER. PO "0" / RO "0" dianggap kosong.
+ * - Join 14V dengan (IR, Stock Code), match pertama yang dipakai.
+ * - Auto-status per baris (berurutan): CANCELLED kalau RO CANCELLED;
+ *   Done Supply kalau PO Received >= PO Order (atau Outstanding 0),
+ *   atau kalau CLASS=ACTIVE dan RO=STORES dan SOH WHS >= Qty;
+ *   Executed kalau Done + Execution YES; Partial Received kalau
+ *   0 < Received < Order; Waiting Supply kalau ada PO tapi Received 0;
+ *   Waiting RO kalau belum ada PO; No Status kalau belum ada IR.
+ *   PURCHASE AS tidak pernah Done via stok — wajib lewat PO.
+ * - ETA = PO ETA (kolom BL 14V) kalau ada, kalau tidak PO Promise
+ *   Date (BK), dilabeli ETA / Promise.
+ * - Per order: status = baris paling tertinggal (Waiting RO paling
+ *   tertinggal, lalu Waiting Supply, Partial Received, Done);
+ *   Sebagian Done kalau sebagian baris Done; progress = baris Done /
+ *   total baris. Order tanpa IR dikelompokkan per WO+Unit+DESC+date.
+ */
+function numOr(v,fallback){
+  if(v===null||v===undefined||v==="") return fallback;
+  if(typeof v==="number") return v;
+  const n=Number(String(v).replace(",","."));
+  return isNaN(n)?fallback:n;
+}
+function strVal(v){return v===null||v===undefined?"":String(v).trim();}
+function excelDateToISO(v){
+  if(v===null||v===undefined||v==="") return "";
+  if(v instanceof Date&&!isNaN(v)) return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0");
+  if(typeof v==="number"){
+    if(v>=20000&&v<80000){const d=new Date(Math.round((v-25569)*86400000));return d.toISOString().slice(0,10);}
+    const s=String(Math.round(v));
+    if(/^(19|20)\d{6}$/.test(s)) return s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8);
+    return "";
+  }
+  const s=String(v).trim();
+  if(/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0,10);
+  if(/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)){const p=s.split("/");return p[2]+"-"+p[1].padStart(2,"0")+"-"+p[0].padStart(2,"0");}
+  return "";
+}
+function fmtInt(n){return Number.isInteger(n)?String(n):String(n);}
+function sheetRows(wb,name,headerIndex){
+  const ws=wb.Sheets[name];
+  if(!ws) return [];
+  const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true});
+  return rows.slice(headerIndex+1);
+}
+function parseInspectionWorkbook(XLSX,wb,filename){
+  const ID_MONTHS=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+  // SUMMARY: KPI + tahun/bulan/week
+  const sumRows=XLSX.utils.sheet_to_json(wb.Sheets["SUMMARY"]||{},{header:1,defval:null,raw:true});
+  let meta={title:"MONITORING DAILY INSPECTION | OPERATIONS CONTROL",year:2026,month:"November",week:44,
+    totalFinding:0,totalIR:0,material:0,nonMaterial:0,executedWO:0,
+    targetDaily:13,targetWeekly:94,targetMonthly:400,source:filename||"",snapshot:"",rows:0,orders:0,irOrders:0,unassignedGroups:0,generated:""};
+  for(let i=0;i<sumRows.length;i++){
+    const r=sumRows[i]||[];
+    if(r[1]==="YEAR"||r[0]==="YEAR"){meta.year=numOr(r[2],meta.year);meta.month=strVal(r[5])||meta.month;meta.week=numOr(r[8],meta.week);}
+    if(r[0]==="TOTAL FINDING"&&sumRows[i+1]){const v=sumRows[i+1];meta.totalFinding=numOr(v[0],0);meta.material=numOr(v[1],0);meta.nonMaterial=numOr(v[2],0);meta.executedWO=numOr(v[3],0);}
+  }
+  // TARGET SETTING
+  const tgtRows=XLSX.utils.sheet_to_json(wb.Sheets["TARGET SETTING"]||{},{header:1,defval:null,raw:true});
+  tgtRows.forEach(r=>{if(!r)return;
+    if(strVal(r[0])==="Daily Target")meta.targetDaily=numOr(r[1],meta.targetDaily);
+    if(strVal(r[0])==="Weekly Target")meta.targetWeekly=numOr(r[1],meta.targetWeekly);
+    if(strVal(r[0])==="Monthly Target")meta.targetMonthly=numOr(r[1],meta.targetMonthly);});
+  // WHS: Stock Code (kol C) -> Total SOH (kol N)
+  const whs={};
+  sheetRows(wb,"WHS",1).forEach(r=>{if(!r||r[1]===null||r[1]==="")return;whs[strVal(r[2])]=r[13];});
+  // 14V: join (IR, Stock Code), match pertama menang
+  const v14={};
+  sheetRows(wb,"14V",4).forEach(r=>{
+    if(!r||r[1]===null||r[1]==="")return;
+    const k=strVal(r[18])+"|"+strVal(r[24]);
+    if(!(k in v14))v14[k]=r;
+  });
+  // MASTER DATA
+  const master=sheetRows(wb,"MASTER DATA",3).filter(r=>r&&r[2]!==null&&r[2]!=="");
+  function autoStatus(l){
+    if(l.ro==="CANCELLED")return["Cancelled","Auto: RO CANCELLED"];
+    const hasPo=l.po!=="";
+    let done=false,reason="";
+    if(hasPo&&l.poOrderQty!==null&&l.poOrderQty>0&&l.poReceivedQty!==null&&l.poReceivedQty>=l.poOrderQty){
+      done=true;reason="Auto: PO "+l.po+" Received "+fmtInt(l.poReceivedQty)+"/"+fmtInt(l.poOrderQty);
+    }else if(hasPo&&l.poOutstandingQty!==null&&l.poOutstandingQty===0&&l.poOrderQty){
+      done=true;reason="Auto: PO "+l.po+" Outstanding 0";
+    }else if(l.class==="ACTIVE"&&l.ro==="STORES"&&l.soh!==null&&l.qty!==null&&l.soh>=l.qty){
+      done=true;reason="Auto: ACTIVE STORES SOH WHS "+fmtInt(l.soh)+" >= Qty "+fmtInt(l.qty);
+    }
+    if(done){
+      if(l.exec==="YES"||l.exec==="YESS")return["Executed",reason+" • Executed"];
+      return["Done Supply",reason];
+    }
+    if(hasPo&&l.poOrderQty!==null&&l.poReceivedQty!==null&&l.poReceivedQty>0&&l.poReceivedQty<l.poOrderQty)
+      return["Partial Received","Auto: PO "+l.po+" Received "+fmtInt(l.poReceivedQty)+"/"+fmtInt(l.poOrderQty)];
+    if(hasPo){
+      if(l.poOrderQty===null)return["Waiting Supply","Auto: PO "+l.po+" (received belum terdata di 14V)"];
+      return["Waiting Supply","Auto: PO "+l.po+" Received "+fmtInt(l.poReceivedQty||0)+"/"+fmtInt(l.poOrderQty)];
+    }
+    return["Waiting RO","Auto: belum ada PO"];
+  }
+  const lines=master.map(r=>{
+    const ir=strVal(r[9]),stock=strVal(r[16]);
+    const m=v14[ir+"|"+stock];
+    let soh=whs[stock];
+    if(soh===undefined||soh===null||soh==="")soh=r[22];
+    if(soh===undefined||soh===null||soh==="")soh=r[21];
+    soh=numOr(soh,0);
+    let po,ro,poOrder=null,poRecv=null,poOut=null,supplier,eta="",etaLabel="";
+    if(m){
+      po=strVal(m[46]);ro=strVal(m[42]);
+      poOrder=numOr(m[54],null);poRecv=numOr(m[55],null);poOut=numOr(m[56],null);
+      supplier=strVal(m[52])||strVal(r[27]);
+      const etaRaw=m[63];
+      if(etaRaw!==null&&etaRaw!==undefined&&etaRaw!==""){eta=excelDateToISO(etaRaw);etaLabel="ETA";}
+      if(!eta){eta=excelDateToISO(m[62]);etaLabel=eta?"Promise":"";}
+    }else{
+      po=strVal(r[24]);ro=strVal(r[23]);
+      supplier=strVal(r[27]);
+    }
+    if(po==="0")po="";
+    if(ro==="0")ro="";
+    const cls=strVal(r[20]).startsWith("ROTABLE")?"ROTABLE":strVal(r[20]);
+    const l={no:r[2],date:excelDateToISO(r[3]),unit:strVal(r[4]),model:strVal(r[6]),brand:strVal(r[7]),
+      wo:strVal(r[8]),ir:ir,desc:strVal(r[10]),exec:strVal(r[12]),mat:strVal(r[13]),
+      pn:strVal(r[14]),qty:numOr(r[15],0),stock:stock,pnDesc:strVal(r[17]),
+      price:numOr(r[18],0),actPrice:numOr(r[19],0),class:cls,
+      soh:soh,ro:ro,po:po,poOrderQty:poOrder,poReceivedQty:poRecv,poOutstandingQty:poOut,
+      etaDate:eta,etaLabel:etaLabel,supplier:supplier,week:strVal(r[28]),status:"",autoReason:""};
+    const st=autoStatus(l);
+    l.status=st[0];l.autoReason=st[1];
+    if(!ir){l.status="No Status";l.autoReason="Auto: belum ada IR";}
+    return l;
+  });
+  // Kelompokkan jadi order
+  const groups={};const orderKeys=[];
+  lines.forEach(l=>{
+    const key=l.ir?l.ir:("FND:"+l.unit+"|"+l.desc+"|"+l.date);
+    if(!groups[key]){groups[key]=[];orderKeys.push(key);}
+    groups[key].push(l);
+  });
+  const RANK={"Waiting RO":0,"Waiting Supply":1,"Partial Received":2,"Done Supply":3,"Executed":3};
+  function orderStatus(ls){
+    const sts=ls.map(l=>l.status);
+    if(sts.every(s=>s==="No Status"))return"No Status";
+    if(sts.every(s=>s==="Cancelled"))return"Cancelled";
+    if(sts.every(s=>s==="Done Supply"||s==="Executed"))return"Done Supply";
+    if(sts.some(s=>s==="Done Supply"||s==="Executed"))return"Sebagian Done";
+    return sts.slice().sort((a,b)=>(RANK[a]??0)-(RANK[b]??0))[0];
+  }
+  const orders=orderKeys.map(key=>{
+    const ls=groups[key],f=ls[0];
+    const done=ls.filter(l=>l.status==="Done Supply"||l.status==="Executed").length;
+    const pos=[];ls.forEach(l=>{if(l.po&&pos.indexOf(l.po)<0)pos.push(l.po);});
+    const poOrder=ls.reduce((a,l)=>a+(l.poOrderQty||0),0);
+    const poRecv=ls.reduce((a,l)=>a+(l.poReceivedQty||0),0);
+    let poState="none";
+    if(pos.length){poState=(poRecv>=poOrder&&poOrder>0)?"done":(poRecv>0?"partial":"waiting");}
+    let etaDate="",etaLabel="";
+    for(const l of ls){if(l.etaDate){etaDate=l.etaDate;etaLabel=l.etaLabel;break;}}
+    const sup=ls.map(l=>l.supplier).find(s=>s&&s!=="0")||"";
+    return{ir:f.ir,wo:f.wo,unit:f.unit,model:f.model,brand:f.brand,desc:f.desc,date:f.date,week:f.week,
+      lines:ls,totalLines:ls.length,done:done,progress:ls.length?Math.round(done/ls.length*100):0,
+      status:orderStatus(ls),exec:ls.some(l=>l.exec==="YES"||l.exec==="YESS")?"YES":"",
+      po:pos.length?pos[0]:"",pos:pos,etaDate:etaDate,etaLabel:etaLabel,supplier:sup,
+      totalPrice:ls.reduce((a,l)=>a+(l.actPrice||0),0),
+      poOrderQty:poOrder,poReceivedQty:poRecv,poState:poState,key:key};
+  });
+  // Temuan: WO distinct per minggu (kolom Week MASTER) dan per bulan (Inp Date)
+  const woByWeek={},woByMonth={},weekMonth={};
+  master.forEach(r=>{
+    const wo=strVal(r[8]);if(!wo)return;
+    const wk=strVal(r[28]),mo=excelDateToISO(r[3]).slice(0,7);
+    if(wk){(woByWeek[wk]=woByWeek[wk]||new Set()).add(wo);
+      if(mo){weekMonth[wk]=weekMonth[wk]||{};weekMonth[wk][mo]=(weekMonth[wk][mo]||0)+1;}}
+    if(mo)(woByMonth[mo]=woByMonth[mo]||new Set()).add(wo);
+  });
+  const weeks=Object.keys(woByWeek).sort((a,b)=>Number(a)-Number(b)).map(w=>{
+    let mk="";let best=0;
+    Object.entries(weekMonth[w]||{}).forEach(([m,n])=>{if(n>best){best=n;mk=m;}});
+    return{week:Number(w),findings:woByWeek[w].size,target:meta.targetWeekly,month:mk};
+  });
+  const months=Object.keys(woByMonth).sort().map(m=>{
+    const y=Number(m.slice(0,4)),mo=Number(m.slice(5,7));
+    return{key:m,label:ID_MONTHS[mo-1]+" "+y,findings:woByMonth[m].size,target:meta.targetMonthly};
+  });
+  const maxDate=lines.map(l=>l.date).filter(Boolean).sort().pop()||"";
+  meta.snapshot=maxDate;
+  meta.rows=lines.length;meta.orders=orders.length;
+  meta.irOrders=orders.filter(o=>o.ir).length;
+  meta.unassignedGroups=orders.filter(o=>!o.ir).length;
+  meta.generated=new Date().toISOString().slice(0,10);
+  if(!meta.totalFinding)meta.totalFinding=new Set(master.map(r=>strVal(r[8])).filter(Boolean)).size;
+  if(!meta.totalIR)meta.totalIR=meta.irOrders;
+  return{meta:meta,months:months,weeks:weeks,orders:orders};
+}
+
+/* --- Live sync + upload panel --- */
+function postToScript(body){
+  return fetch(CFG.APPS_SCRIPT_URL,{
+    method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify(body)
+  }).then(r=>r.json());
+}
+async function fetchLive(){
+  if(!CFG.APPS_SCRIPT_URL)return false;
+  try{
+    const r=await fetch(CFG.APPS_SCRIPT_URL+"?action=get",{cache:"no-store"});
+    const live=await r.json();
+    if(live&&live.ok&&live.data&&Array.isArray(live.data.orders)){
+      DATA=live.data;
+      liveNote="Live sync aktif: data dibaca dari Google Sheet.";
+      rerenderAll();refreshUploadPanel();
+      return true;
+    }
+    liveNote="Apps Script merespons tapi data live tidak tersedia — menampilkan snapshot data.json.";
+  }catch(e){
+    liveNote="Live sync belum aktif / Apps Script tidak merespons — menampilkan snapshot data.json.";
+  }
+  refreshUploadPanel();
+  return false;
+}
+function refreshUploadPanel(){
+  const st=$("#uploadStatus"),lock=$("#uploadLock"),form=$("#uploadForm"),metaEl=$("#uploadMeta"),ub=$("#unlockUploadBtn");
+  if(!st)return;
+  if(!CFG.APPS_SCRIPT_URL){
+    st.textContent="⚠️ Upload publik belum aktif — Apps Script belum dipasang. Situs menampilkan snapshot data.json. (Isi APPS_SCRIPT_URL di config.js setelah deploy Apps Script.)";
+    if(ub)ub.disabled=true;
+    if(lock)lock.hidden=false;
+    if(form)form.hidden=true;
+  }else if(!uploadUnlocked){
+    st.textContent=liveNote?liveNote+" ":""+"🔒 Terkunci — masukkan PIN untuk membuka upload. PIN sama dengan update Shutdown.";
+    if(ub)ub.disabled=false;
+    if(lock)lock.hidden=false;
+    if(form)form.hidden=true;
+  }else{
+    st.textContent="🔓 Upload terbuka — pilih file Excel terbaru lalu tekan Upload Excel Terbaru.";
+    if(lock)lock.hidden=true;
+    if(form)form.hidden=false;
+  }
+  if(metaEl){
+    const m=DATA&&DATA.meta?DATA.meta:{};
+    metaEl.textContent=(m.filename||m.uploadedAt)?("Data live terakhir: "+(m.filename||"")+" • "+(m.uploadedAt||"")):"";
+  }
+}
+function unlockUpload(){
+  const msg=$("#uploadMsg");
+  if(!CFG.APPS_SCRIPT_URL){
+    if(msg)msg.textContent="Upload publik belum aktif — Apps Script belum dipasang.";
+    return;
+  }
+  const pin=($("#uploadPin").value||"").trim();
+  if(!pin){if(msg)msg.textContent="Masukkan PIN dulu.";return;}
+  sessionPin=pin;uploadUnlocked=true;
+  $("#uploadPin").value="";
+  refreshUploadPanel();
+  if(msg)msg.textContent="PIN dimasukkan — PIN akan dicek server saat upload. Pilih file Excel lalu tekan Upload Excel Terbaru.";
+}
+function lockUpload(){
+  sessionPin="";uploadUnlocked=false;
+  refreshUploadPanel();
+  const msg=$("#uploadMsg");if(msg)msg.textContent="Panel dikunci lagi.";
+}
+let _xlsxPromise=null;
+function loadSheetJS(){
+  if(window.XLSX)return Promise.resolve(window.XLSX);
+  if(_xlsxPromise)return _xlsxPromise;
+  _xlsxPromise=new Promise((resolve,reject)=>{
+    const s=document.createElement("script");
+    s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+    s.onload=()=>window.XLSX?resolve(window.XLSX):reject(new Error("SheetJS gagal dimuat"));
+    s.onerror=()=>reject(new Error("Gagal memuat SheetJS dari CDN — cek koneksi internet"));
+    document.head.appendChild(s);
+  });
+  return _xlsxPromise;
+}
+async function uploadExcel(){
+  const msg=$("#uploadMsg");
+  const setMsg=t=>{if(msg)msg.textContent=t;};
+  if(!CFG.APPS_SCRIPT_URL){setMsg("Upload publik belum aktif — Apps Script belum dipasang.");return;}
+  if(!uploadUnlocked){setMsg("Buka kunci dulu dengan PIN.");return;}
+  const fileEl=$("#excelFile");
+  const file=fileEl&&fileEl.files?fileEl.files[0]:null;
+  if(!file){setMsg("Pilih file Excel dulu.");return;}
+  setMsg("Memuat SheetJS…");
+  let XLSX;
+  try{XLSX=await loadSheetJS();}
+  catch(e){setMsg(e.message);return;}
+  setMsg("Membaca dan mem-parse "+file.name+"… (file besar bisa makan waktu ~10 detik)");
+  let data;
+  try{
+    const buf=await file.arrayBuffer();
+    const wb=XLSX.read(buf,{type:"array",cellDates:true});
+    data=parseInspectionWorkbook(XLSX,wb,file.name);
+  }catch(e){setMsg("Gagal mem-parse Excel: "+e.message);return;}
+  const lineCount=data.orders.reduce((a,o)=>a+o.lines.length,0);
+  if(!data.orders.length||!lineCount){setMsg("File tidak berisi data order — cek sheet MASTER DATA / 14V / WHS.");return;}
+  setMsg("Mengunggah ke Google Sheet: "+data.orders.length+" order, "+lineCount.toLocaleString("id-ID")+" baris…");
+  let out;
+  try{
+    out=await postToScript({action:"uploadData",pin:sessionPin,filename:file.name,
+      uploadedAt:new Date().toISOString(),data:data});
+  }catch(e){setMsg("Gagal menghubungi Apps Script: "+e.message);return;}
+  if(!out||!out.ok){
+    if(out&&/PIN salah/i.test(out.error||"")){lockUpload();setMsg("PIN salah — upload ditolak, tidak ada data yang berubah. Masukkan PIN yang benar lalu coba lagi.");}
+    else setMsg("Upload gagal: "+((out&&out.error)||"Apps Script tidak merespons"));
+    return;
+  }
+  data.meta.filename=file.name;
+  data.meta.uploadedAt=out.uploadedAt||new Date().toISOString();
+  DATA=data;
+  rerenderAll();
+  setMsg("✅ Upload berhasil: "+out.orders+" order, "+(out.lines||lineCount).toLocaleString("id-ID")+" baris dari "+file.name+" tersimpan di Google Sheet.");
+  await fetchLive();
+  if(fileEl)fileEl.value="";
+}
+/* --- end Excel parsing + upload --- */
