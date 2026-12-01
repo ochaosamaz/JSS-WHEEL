@@ -117,13 +117,15 @@ function renderUnits(){
   document.querySelectorAll("#units .order").forEach(el=>el.addEventListener("click",()=>showDetail(el.dataset.key)));
 }
 function unitProgress(os){const d=os.reduce((a,o)=>a+lineDone(o),0),t=os.reduce((a,o)=>a+o.totalLines,0);return t?d/t:0;}
+// Kalau PO belum muncul, tulis status RO order itu: semua status RO berbeda di baris-barisnya, atau "Belum ada RO" kalau semuanya kosong/"0".
+function roSummary(o){const s=[...new Set(o.lines.map(l=>l.ro).filter(r=>r&&r!=="0"))];return s.length?s.join(", "):"Belum ada RO";}
 function orderCard(o){
   const title=o.ir?("IR "+o.ir):("Finding — "+(o.wo?("WO "+o.wo):o.unit));
   return `<div class="order" data-key="${esc(o.key||o.ir||("WO:"+o.wo))}">
     <div class="top"><span class="ir">${esc(title)}</span>${pill(o.status)}</div>
     <div class="desc">${esc(o.desc||"")}</div>
     <div class="meta">Unit ${esc(o.unit)} • ${esc(o.model||"")} ${esc(o.brand||"")} • WO ${esc(o.wo||"—")} • ${fmtDate(o.date)} • Week ${esc(o.week||"—")} • ${o.done}/${o.totalLines} baris Done • ${o.progress}% • Nilai ${fmtRp(o.totalPrice)}</div>
-    <div class="meta">${o.po?("PO "+esc(o.pos.join(", "))+" • Received "+o.poReceivedQty+"/"+o.poOrderQty):"Belum PO"}${o.etaDate?(" • "+esc(o.etaLabel||"ETA")+" "+fmtDate(o.etaDate)):""}</div>
+    <div class="meta">${o.po?("PO "+esc(o.pos.join(", "))+" • Received "+o.poReceivedQty+"/"+o.poOrderQty):("Belum PO • RO: "+esc(roSummary(o)))}${o.etaDate?(" • "+esc(o.etaLabel||"ETA")+" "+fmtDate(o.etaDate)):""}</div>
   </div>`;
 }
 function showList(){$("#detailView").hidden=true;$("#listView").hidden=false;$("#dashboard").hidden=false;window.scrollTo(0,0);}
@@ -134,7 +136,7 @@ function showDetail(key){
   const cur=steps.indexOf(o.status==="Sebagian Done"?"Partial Received":o.status);
   const stepIdx=o.status==="Done Supply"?3:(o.status==="Sebagian Done"?2:(o.status==="Waiting Supply"?1:0));
   const title=o.ir?("IR "+o.ir):("Finding — "+(o.wo?("WO "+o.wo):o.unit));
-  let poText="PO belum terdata";
+  let poText="Belum PO • RO: "+roSummary(o);
   if(o.po){
     poText="Sudah PO: PO "+o.pos.join(", ")+" • Received "+o.poReceivedQty+"/"+o.poOrderQty+" dari 14V";
     if(o.etaDate) poText+=" • "+(o.etaLabel||"ETA")+" terdekat "+fmtDate(o.etaDate);
