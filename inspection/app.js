@@ -151,8 +151,10 @@ function showDetail(key){
 }
 function lineCard(l){
   const recv=(l.poOrderQty!=null)?`${l.poReceivedQty??"—"}/${l.poOrderQty}`:"—";
+  const hasPo=!!(l.po&&l.po!=="0");
   const chips=[
-    ["RO Status",`<span class="dot ${roDot(l.ro)}"></span>${esc(l.ro||"—")}`],
+    // Kalau sudah PO, chip RO Status disembunyikan (RO sudah lewat); kalau belum PO, RO Status wajib tampil. PO selalu tampil.
+    ...(hasPo?[]:[["RO Status",`<span class="dot ${roDot(l.ro)}"></span>${esc(l.ro||"—")}`]]),
     ["PO",esc(l.po||"Belum PO")],
     ["Received",esc(recv)],
     ["Supplier",esc((!l.supplier||l.supplier==="0")?"—":l.supplier)],
