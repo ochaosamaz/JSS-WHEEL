@@ -159,8 +159,8 @@ function lineCard(l){
   const cls=(l.class&&l.class!=="#REF!")?l.class:"—";
   const chips=[
     ["Classification",`<span class="dot ${cls==="ACTIVE"?"blue":cls==="PURCHASE AS"?"yellow":"grey"}"></span>${esc(cls)}`],
-    // Kalau sudah PO, chip RO Status disembunyikan (RO sudah lewat); kalau belum PO, RO Status wajib tampil. PO selalu tampil.
-    ...(hasPo?[]:[["RO Status",`<span class="dot ${roDot(l.ro)}"></span>${esc(l.ro||"—")}`]]),
+    // PURCHASE AS wajib tampil RO Status DAN PO (keduanya pasti ada kalau sudah PO). Selain PURCHASE AS: kalau sudah PO, chip RO disembunyikan; kalau belum PO, RO wajib tampil. PO selalu tampil.
+    ...((hasPo&&l.class!=="PURCHASE AS")?[]:[["RO Status",`<span class="dot ${roDot(l.ro)}"></span>${esc(l.ro||"—")}`]]),
     ["PO",esc(l.po||"Belum PO")],
     ["Received",esc(recv)],
     ["Supplier",esc((!l.supplier||l.supplier==="0")?"—":l.supplier)],
