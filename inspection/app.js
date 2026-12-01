@@ -142,7 +142,7 @@ function renderUnits(){
     const done=os.reduce((a,o)=>a+lineDone(o),0), tot=os.reduce((a,o)=>a+o.totalLines,0);
     const cnt={}; os.forEach(o=>cnt[o.status]=(cnt[o.status]||0)+1);
     const breakdown=Object.entries(cnt).map(([k,v])=>`${k}: ${v}`).join(" • ");
-    return `<details class="card unit" open>
+    return `<details class="card unit">
       <summary><span class="uname">${esc(u)}</span><span class="ustat">${os.length} order • ${done}/${tot} baris Done • ${pct(done,tot)}%</span><span class="ubar"><i style="width:${pct(done,tot)}%"></i></span><span class="ustat">${esc(breakdown)}</span></summary>
       <div>${os.map(orderCard).join("")}</div>
     </details>`;
