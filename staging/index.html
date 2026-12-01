@@ -33,6 +33,10 @@ table{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
 th,td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacing:.03em}
 .status-wait{color:var(--amber2);font-weight:700}
+.tabs{display:flex;gap:8px;margin:4px 0 14px}
+.tab-btn{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--muted);font-weight:700;font-size:14px;cursor:pointer}
+.tab-btn.active{background:var(--amber);border-color:var(--amber);color:#111827}
+.tab-panel[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -45,6 +49,12 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
 <main class="wrap">
   <a class="back" href="../">← Kembali ke Panel Utama</a>
 
+  <div class="tabs">
+    <button class="tab-btn active" id="btn-temuan" onclick="showTab('temuan')">Temuan WA (3 entri • 13 temuan)</button>
+    <button class="tab-btn" id="btn-timeframe" onclick="showTab('timeframe')">Timeframe (3 baris)</button>
+  </div>
+
+  <div class="tab-panel" id="tab-temuan">
   <section class="card">
     <span class="badge">Status: Staging</span>
     <h2>01-12-2026 — HDT1145</h2>
@@ -84,8 +94,10 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
       <li>Dumping Pad RH Crack</li>
     </ol>
   </section>
+  </div>
 
-  <h2 class="sec-title">BAGIAN 2 — <span>TIMEFRAME</span> — REPAIR SCHEDULE</h2>
+  <div class="tab-panel" id="tab-timeframe" hidden>
+  <h2 class="sec-title">TIMEFRAME — <span>REPAIR SCHEDULE</span></h2>
   <p class="sec-sub">Jadwal yang dibuat dari Staging. Durasi masih kosong, diisi / di-adjust di web Muse (Start 1 Des 2026, Status WAIT CALL).</p>
 
   <section class="card">
@@ -117,9 +129,18 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
       </table>
     </div>
   </section>
+  </div>
 
   <p class="note">Temuan baru dari WA akan ditambahkan di sini setelah di-forward. Sumber: Catatan_Temuan_WA.md (Staging).</p>
 </main>
 <footer>ecielbot.my.id — Staging Temuan WA • View-only</footer>
+<script>
+function showTab(name){
+  document.getElementById('tab-temuan').hidden = (name !== 'temuan');
+  document.getElementById('tab-timeframe').hidden = (name !== 'timeframe');
+  document.getElementById('btn-temuan').classList.toggle('active', name === 'temuan');
+  document.getElementById('btn-timeframe').classList.toggle('active', name === 'timeframe');
+}
+</script>
 </body>
 </html>
