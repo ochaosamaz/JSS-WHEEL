@@ -13,7 +13,7 @@ fetch("data.json").then(r=>r.json()).then(d=>{DATA=d;init();}).catch(e=>{$("#uni
 function init(){
   $("#lastUpdate").textContent="Terakhir update: 30 Nov 2026 • "+DATA.meta.rows.toLocaleString("id-ID")+" baris • "+DATA.meta.orders+" order";
   renderKpis(); renderPipe(); renderAchievement(); renderPoSummary(); fillUnitSel();
-  ["q","unitSel","poSel","statusSel"].forEach(id=>$("#"+id).addEventListener("input",renderUnits));
+  ["q","unitSel","poSel","statusSel","classSel"].forEach(id=>$("#"+id).addEventListener("input",renderUnits));
   $("#backBtn").addEventListener("click",showList);
   renderUnits();
 }
@@ -71,17 +71,19 @@ function renderPoSummary(){
   const selesai=os.filter(o=>o.poState==="done").length, sebagian=os.filter(o=>o.poState==="partial").length;
   const lines=os.flatMap(o=>o.lines);
   const full=lines.filter(l=>l.poOrderQty&&l.poReceivedQty>=l.poOrderQty).length;
-  $("#poSummary").innerHTML=`Coverage PO: <b>${pct(sudah,os.length)}%</b> (${sudah} dari ${os.length} order sudah PO, ${belum} belum PO) • PO Selesai: <b>${selesai}</b> order • PO Sebagian: <b>${sebagian}</b> order • Baris PO diterima penuh: <b>${full}</b> • ETA ditampilkan dari PO ETA (BL), fallback PO Promise Date (BK), dilabeli ETA / Promise. SOH ditampilkan dari WHS.`;
+  const nAct=lines.filter(l=>l.class==="ACTIVE").length, nPur=lines.filter(l=>l.class==="PURCHASE AS").length;
+  $("#poSummary").innerHTML=`Coverage PO: <b>${pct(sudah,os.length)}%</b> (${sudah} dari ${os.length} order sudah PO, ${belum} belum PO) • PO Selesai: <b>${selesai}</b> order • PO Sebagian: <b>${sebagian}</b> order • Baris PO diterima penuh: <b>${full}</b> • Classification: ACTIVE <b>${nAct}</b> baris • PURCHASE AS <b>${nPur}</b> baris • ETA ditampilkan dari PO ETA (BL), fallback PO Promise Date (BK), dilabeli ETA / Promise. SOH ditampilkan dari WHS.`;
 }
 function fillUnitSel(){
   const units=[...new Set(orders().map(o=>o.unit).filter(Boolean))].sort();
   $("#unitSel").innerHTML=`<option value="">Semua Unit</option>`+units.map(u=>`<option>${esc(u)}</option>`).join("");
 }
 function filtered(){
-  const q=$("#q").value.trim().toLowerCase(), u=$("#unitSel").value, po=$("#poSel").value, st=$("#statusSel").value;
+  const q=$("#q").value.trim().toLowerCase(), u=$("#unitSel").value, po=$("#poSel").value, st=$("#statusSel").value, cl=$("#classSel").value;
   return orders().filter(o=>{
     if(u&&o.unit!==u) return false;
     if(st&&o.status!==st) return false;
+    if(cl&&!o.lines.some(l=>cl==="tanpa"?!(l.class&&l.class!=="#REF!"):l.class===cl)) return false;
     if(po==="sudah"&&!o.po) return false;
     if(po==="belum"&&o.po) return false;
     if(po==="selesai"&&o.poState!=="done") return false;
@@ -152,7 +154,9 @@ function showDetail(key){
 function lineCard(l){
   const recv=(l.poOrderQty!=null)?`${l.poReceivedQty??"—"}/${l.poOrderQty}`:"—";
   const hasPo=!!(l.po&&l.po!=="0");
+  const cls=(l.class&&l.class!=="#REF!")?l.class:"—";
   const chips=[
+    ["Classification",`<span class="dot ${cls==="ACTIVE"?"blue":cls==="PURCHASE AS"?"yellow":"grey"}"></span>${esc(cls)}`],
     // Kalau sudah PO, chip RO Status disembunyikan (RO sudah lewat); kalau belum PO, RO Status wajib tampil. PO selalu tampil.
     ...(hasPo?[]:[["RO Status",`<span class="dot ${roDot(l.ro)}"></span>${esc(l.ro||"—")}`]]),
     ["PO",esc(l.po||"Belum PO")],
@@ -164,6 +168,6 @@ function lineCard(l){
   return `<div class="line">
     <div class="ltop"><div><span class="pn">${esc(l.pn)}</span> × ${esc(l.qty)}<div class="pd">${esc(l.pnDesc||"")}</div></div>${pill(l.status)}</div>
     <div class="info">${chips.map(c=>`<div class="infochip"><div class="l">${c[0]}</div><div class="v">${c[1]}</div></div>`).join("")}</div>
-    <div class="reason">${esc(l.autoReason||"")}${l.class?(" • "+esc(l.class)):""}</div>
+    <div class="reason">${esc(l.autoReason||"")}</div>
   </div>`;
 }
