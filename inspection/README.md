@@ -1,7 +1,10 @@
-# Monitoring Daily Inspection — Public View-Only
+# Monitoring Daily Inspection — Public Site
 
-Static website (view-only, no edit, no upload, no PIN, no login) for
-Monitoring Daily Inspection | Operations Control.
+Static website for Monitoring Daily Inspection | Operations Control.
+Display is view-only (no edit / login), except the PIN-gated
+"Update Data Harian" panel, which uploads the newest daily Excel
+to a Google Sheet via Apps Script (same pattern as the Shutdown
+public site). No PIN value is stored anywhere in this repo.
 
 ## URL (after push to GitHub Pages)
 
@@ -15,6 +18,39 @@ No custom domain — served from the GitHub Pages project path only.
 - `app.js` — rendering, filters, order detail (vanilla JS, no external dependencies)
 - `style.css` — dark theme
 - `data.json` — snapshot data, generated from the Excel file (1.33 MB)
+- `config.js` — APPS_SCRIPT_URL (kosong sampai Apps Script di-deploy)
+- `apps-script/Code.gs` — Google Apps Script bridge (JANGAN push ke GitHub Pages)
+
+## Update Data Harian (upload Excel, PIN-gated)
+
+- Panel "Update Data Harian" di bawah Dashboard: masukkan PIN
+  (PIN yang sama dengan update Shutdown), tekan Buka Kunci Upload,
+  pilih file Excel terbaru, tekan "⬆ Upload Excel Terbaru".
+- Excel di-parse di browser (SheetJS via CDN) dengan aturan data
+  yang sama seperti di bawah, lalu dikirim ke Apps Script
+  (config.js > APPS_SCRIPT_URL). PIN dicek server-side di Apps
+  Script (Script Properties UPDATE_PIN); PIN salah ditolak dan
+  tidak ada data yang berubah.
+- Kalau APPS_SCRIPT_URL masih kosong, panel menampilkan
+  "Upload publik belum aktif — Apps Script belum dipasang" dan
+  upload tidak bisa jalan; situs tetap menampilkan snapshot
+  data.json. Kalau Apps Script sudah dipasang, situs memuat data
+  live dari Google Sheet dulu, fallback ke data.json kalau gagal.
+- File-file upload: `config.js` (isi APPS_SCRIPT_URL setelah
+  deploy), `apps-script/Code.gs` (JANGAN push folder ini ke
+  GitHub Pages — file ini di-deploy terpisah sebagai Web App;
+  cara setup lengkap ada di komentar atas Code.gs).
+
+Yang masih harus dilakukan user di Google (tidak bisa otomatis):
+1. Buat Spreadsheet baru, isi ID-nya di SPREADSHEET_ID di Code.gs.
+2. Buat project Apps Script baru, tempel Code.gs.
+3. Di Script Properties project itu, isi UPDATE_PIN dengan PIN
+   yang sama seperti PIN update Shutdown.
+4. (Opsional) Jalankan setup() sekali dari editor Apps Script.
+5. Deploy sebagai Web App (Execute as: Me, Who has access:
+   Anyone), salin URL-nya ke config.js (APPS_SCRIPT_URL),
+   lalu push ke GitHub. Setiap ubah Code.gs, deploy lagi
+   sebagai versi baru.
 
 ## Data source
 

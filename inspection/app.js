@@ -236,7 +236,7 @@ function numOr(v,fallback){
 function strVal(v){return v===null||v===undefined?"":String(v).trim();}
 function excelDateToISO(v){
   if(v===null||v===undefined||v==="") return "";
-  if(v instanceof Date&&!isNaN(v)) return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0");
+  if(v instanceof Date&&!isNaN(v)) return v.getUTCFullYear()+"-"+String(v.getUTCMonth()+1).padStart(2,"0")+"-"+String(v.getUTCDate()).padStart(2,"0");
   if(typeof v==="number"){
     if(v>=20000&&v<80000){const d=new Date(Math.round((v-25569)*86400000));return d.toISOString().slice(0,10);}
     const s=String(Math.round(v));
@@ -245,14 +245,28 @@ function excelDateToISO(v){
   }
   const s=String(v).trim();
   if(/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0,10);
+  if(/^(19|20)\d{6}$/.test(s)) return s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8);
   if(/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)){const p=s.split("/");return p[2]+"-"+p[1].padStart(2,"0")+"-"+p[0].padStart(2,"0");}
   return "";
 }
+// Pembulatan ala Python round() (banker's rounding: 12.5 -> 12) supaya
+// progress % sama persis dengan data.json snapshot yang dibuat Python.
+function pyRound(n){const f=Math.floor(n),d=n-f;if(d<0.5)return f;if(d>0.5)return f+1;return f%2===0?f:f+1;}
 function fmtInt(n){return Number.isInteger(n)?String(n):String(n);}
 function sheetRows(wb,name,headerIndex){
   const ws=wb.Sheets[name];
   if(!ws) return [];
   const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true});
+  // Sel formula yang error (#REF! dsb.) dibuang sheet_to_json (null),
+  // padahal teks formatnya ("#REF!") adalah data yang tampil di Excel.
+  // Kembalikan dari properti w sel tersebut.
+  Object.keys(ws).forEach(addr=>{
+    if(addr[0]==="!")return;
+    const cell=ws[addr];
+    if(!cell||cell.t!=="e")return;
+    const rc=XLSX.utils.decode_cell(addr);
+    if(rows[rc.r])rows[rc.r][rc.c]=cell.w||"#REF!";
+  });
   return rows.slice(headerIndex+1);
 }
 function parseInspectionWorkbook(XLSX,wb,filename){
@@ -265,7 +279,9 @@ function parseInspectionWorkbook(XLSX,wb,filename){
   for(let i=0;i<sumRows.length;i++){
     const r=sumRows[i]||[];
     if(r[1]==="YEAR"||r[0]==="YEAR"){meta.year=numOr(r[2],meta.year);meta.month=strVal(r[5])||meta.month;meta.week=numOr(r[8],meta.week);}
-    if(r[0]==="TOTAL FINDING"&&sumRows[i+1]){const v=sumRows[i+1];meta.totalFinding=numOr(v[0],0);meta.material=numOr(v[1],0);meta.nonMaterial=numOr(v[2],0);meta.executedWO=numOr(v[3],0);}
+    // Baris KPI SUMMARY: label di kolom B/G/L/Q (indeks 1/6/11/16),
+    // nilainya di baris berikutnya pada kolom yang sama.
+    if(r[1]==="TOTAL FINDING"&&sumRows[i+1]){const v=sumRows[i+1];meta.totalFinding=numOr(v[1],0);meta.material=numOr(v[6],0);meta.nonMaterial=numOr(v[11],0);meta.executedWO=numOr(v[16],0);}
   }
   // TARGET SETTING
   const tgtRows=XLSX.utils.sheet_to_json(wb.Sheets["TARGET SETTING"]||{},{header:1,defval:null,raw:true});
@@ -369,7 +385,7 @@ function parseInspectionWorkbook(XLSX,wb,filename){
     for(const l of ls){if(l.etaDate){etaDate=l.etaDate;etaLabel=l.etaLabel;break;}}
     const sup=ls.map(l=>l.supplier).find(s=>s&&s!=="0")||"";
     return{ir:f.ir,wo:f.wo,unit:f.unit,model:f.model,brand:f.brand,desc:f.desc,date:f.date,week:f.week,
-      lines:ls,totalLines:ls.length,done:done,progress:ls.length?Math.round(done/ls.length*100):0,
+      lines:ls,totalLines:ls.length,done:done,progress:ls.length?pyRound(done/ls.length*100):0,
       status:orderStatus(ls),exec:ls.some(l=>l.exec==="YES"||l.exec==="YESS")?"YES":"",
       po:pos.length?pos[0]:"",pos:pos,etaDate:etaDate,etaLabel:etaLabel,supplier:sup,
       totalPrice:ls.reduce((a,l)=>a+(l.actPrice||0),0),
