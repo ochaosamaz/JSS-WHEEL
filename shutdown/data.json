@@ -1,0 +1,586 @@
+{
+  "default_shutdown_key": "DT2445",
+  "shutdowns": [
+    {
+      "key": "DT2445",
+      "title": "Shutdown DT2445 — Engine Swap",
+      "unit": {
+        "hm": 56929.7,
+        "hm_unit": 41149,
+        "model": "HD785-7",
+        "sn_unit": "30007",
+        "unit_code": "DT2445",
+        "unit_number": "DT2445"
+      },
+      "schedule": {
+        "actual_finish_datetime": null,
+        "date_report": "2026-12-01",
+        "duration_hours": 120,
+        "est_finish_datetime": "2026-12-04T06:00:00",
+        "est_finish_mode": "manual",
+        "start_datetime": "2026-11-29T06:00:00",
+        "total_delay": 0
+      },
+      "jobs": [
+        {
+          "id": 1,
+          "ir": "",
+          "kind": "plan",
+          "name": "Preparation Area & Moving Unit",
+          "status": 100
+        },
+        {
+          "id": 2,
+          "ir": "",
+          "kind": "plan",
+          "name": "Preparation Parts,Tools,Tools Support, JSEA/SWI",
+          "status": 100
+        },
+        {
+          "id": 3,
+          "ir": "",
+          "kind": "plan",
+          "name": "Reposition Unit",
+          "status": 100
+        },
+        {
+          "id": 4,
+          "ir": "",
+          "kind": "plan",
+          "name": "Remove engine hood",
+          "status": 100
+        },
+        {
+          "id": 5,
+          "ir": "",
+          "kind": "plan",
+          "name": "Remove cawling radiator",
+          "status": 100
+        },
+        {
+          "id": 6,
+          "ir": "",
+          "kind": "plan",
+          "name": "Drain coolant",
+          "status": 100
+        },
+        {
+          "id": 7,
+          "ir": "",
+          "kind": "plan",
+          "name": "Drain oil engine",
+          "status": 100
+        },
+        {
+          "id": 8,
+          "ir": "",
+          "kind": "plan",
+          "name": "Remove radiator assy",
+          "status": 100
+        },
+        {
+          "id": 9,
+          "ir": "",
+          "kind": "plan",
+          "name": "Remove hose engine line",
+          "status": 100
+        },
+        {
+          "id": 10,
+          "ir": "",
+          "kind": "plan",
+          "name": "Remove harness engine",
+          "status": 100
+        },
+        {
+          "id": 11,
+          "ir": "",
+          "kind": "plan",
+          "name": "Remove related part mounting engine",
+          "status": 100
+        },
+        {
+          "id": 12,
+          "ir": "",
+          "kind": "plan",
+          "name": "Remove engine",
+          "status": 100
+        },
+        {
+          "id": 13,
+          "ir": "",
+          "kind": "plan",
+          "name": "Matching engine old to new",
+          "status": 100
+        },
+        {
+          "id": 14,
+          "ir": "J00330",
+          "kind": "plan",
+          "name": "Completed TC line to engine new",
+          "status": 100
+        },
+        {
+          "id": 15,
+          "ir": "F00226",
+          "kind": "plan",
+          "name": "Install Engine new",
+          "status": 50
+        },
+        {
+          "id": 16,
+          "ir": "U00369",
+          "kind": "plan",
+          "name": "Install related mounting engine new",
+          "status": 0
+        },
+        {
+          "id": 17,
+          "ir": "J00330",
+          "kind": "plan",
+          "name": "Completed hose & harness engine",
+          "status": 0
+        },
+        {
+          "id": 18,
+          "ir": "",
+          "kind": "plan",
+          "name": "Install radiator",
+          "status": 0
+        },
+        {
+          "id": 19,
+          "ir": "",
+          "kind": "plan",
+          "name": "Fill coolant",
+          "status": 0
+        },
+        {
+          "id": 20,
+          "ir": "",
+          "kind": "plan",
+          "name": "Install cawling radiator",
+          "status": 0
+        },
+        {
+          "id": 21,
+          "ir": "",
+          "kind": "plan",
+          "name": "Install ram radiator",
+          "status": 0
+        },
+        {
+          "id": 22,
+          "ir": "",
+          "kind": "plan",
+          "name": "Install & completed engine hod",
+          "status": 0
+        },
+        {
+          "id": 23,
+          "ir": "",
+          "kind": "plan",
+          "name": "Fill oil engine",
+          "status": 0
+        },
+        {
+          "id": 24,
+          "ir": "",
+          "kind": "plan",
+          "name": "Test running",
+          "status": 0
+        },
+        {
+          "id": 25,
+          "ir": "",
+          "kind": "plan",
+          "name": "Check leaking",
+          "status": 0
+        },
+        {
+          "id": 26,
+          "ir": "",
+          "kind": "plan",
+          "name": "TA 2 Engine",
+          "status": 0
+        }
+      ],
+      "problemPending": {
+        "text": "",
+        "duration_hours": null
+      },
+      "todayJobs": []
+    },
+    {
+      "key": "GR3050",
+      "title": "Shutdown GR3050 — 14M",
+      "unit": {
+        "model": "14M",
+        "unit_number": "GR3050",
+        "unit_code": "GR3050",
+        "sn_unit": "E9S00386",
+        "hm": 17080,
+        "hm_unit": 6506
+      },
+      "schedule": {
+        "date_report": "2026-11-30",
+        "start_datetime": "2026-11-25T06:00:00",
+        "duration_hours": 336,
+        "est_finish_datetime": "2026-12-09T06:00:00",
+        "est_finish_mode": "manual",
+        "actual_finish_datetime": null,
+        "total_delay": 0
+      },
+      "jobs": [
+        {
+          "id": 1,
+          "ir": "",
+          "kind": "plan",
+          "name": "Preparation Area & Moving Unit",
+          "status": 100
+        },
+        {
+          "id": 2,
+          "ir": "",
+          "kind": "plan",
+          "name": "Preparation Parts,Tools,Tools Support, JSEA/SWI",
+          "status": 100
+        },
+        {
+          "id": 3,
+          "ir": "",
+          "kind": "plan",
+          "name": "Install Glass Front Lh",
+          "status": 100
+        },
+        {
+          "id": 4,
+          "ir": "",
+          "kind": "plan",
+          "name": "Remove Tyre Pos 3,4,5 & 6",
+          "status": 100
+        },
+        {
+          "id": 5,
+          "ir": "",
+          "kind": "plan",
+          "name": "Remove Tandem Rh",
+          "status": 50
+        },
+        {
+          "id": 6,
+          "ir": "",
+          "kind": "plan",
+          "name": "Inspect By Team TU",
+          "status": 100
+        },
+        {
+          "id": 7,
+          "ir": "",
+          "kind": "plan",
+          "name": "Remove Tandem Lh",
+          "status": 100
+        },
+        {
+          "id": 8,
+          "ir": "",
+          "kind": "plan",
+          "name": "Remove Final Drive Rh",
+          "status": 0
+        },
+        {
+          "id": 9,
+          "ir": "",
+          "kind": "plan",
+          "name": "Remove Final Drive Lh",
+          "status": 50
+        },
+        {
+          "id": 10,
+          "ir": "M00044",
+          "kind": "plan",
+          "name": "Overhoul Tandem RH",
+          "status": 0
+        },
+        {
+          "id": 11,
+          "ir": "G00204",
+          "kind": "plan",
+          "name": "Overhoul Tandem Lh",
+          "status": 0
+        },
+        {
+          "id": 12,
+          "ir": "",
+          "kind": "plan",
+          "name": "Install Final Drive Rh",
+          "status": 0
+        },
+        {
+          "id": 13,
+          "ir": "",
+          "kind": "plan",
+          "name": "Install Final Drive Lh",
+          "status": 0
+        },
+        {
+          "id": 14,
+          "ir": "",
+          "kind": "plan",
+          "name": "Install Tandem Rh",
+          "status": 0
+        },
+        {
+          "id": 15,
+          "ir": "",
+          "kind": "plan",
+          "name": "Install Tandem Lh",
+          "status": 0
+        },
+        {
+          "id": 16,
+          "ir": "",
+          "kind": "plan",
+          "name": "Install Tyre Pos 3,4,5 & 6",
+          "status": 0
+        },
+        {
+          "id": 17,
+          "ir": "",
+          "kind": "plan",
+          "name": "Fill Up Oil",
+          "status": 0
+        },
+        {
+          "id": 18,
+          "ir": "",
+          "kind": "plan",
+          "name": "Test Running",
+          "status": 0
+        },
+        {
+          "id": 19,
+          "ir": "",
+          "kind": "plan",
+          "name": "Test Performance & Final Check",
+          "status": 0
+        },
+        {
+          "id": 20,
+          "ir": "",
+          "kind": "plan",
+          "name": "Washing",
+          "status": 0
+        }
+      ],
+      "problemPending": {
+        "text": "Waiting Quot & Recommended Part From TU",
+        "duration_hours": null
+      },
+      "todayJobs": []
+    }
+  ],
+  "title": "Shutdown DT2445 — Engine Swap",
+  "unit": {
+    "hm": 56929.7,
+    "hm_unit": 41149,
+    "model": "HD785-7",
+    "sn_unit": "30007",
+    "unit_code": "DT2445",
+    "unit_number": "DT2445"
+  },
+  "schedule": {
+    "actual_finish_datetime": null,
+    "date_report": "2026-12-01",
+    "duration_hours": 120,
+    "est_finish_datetime": "2026-12-04T06:00:00",
+    "est_finish_mode": "manual",
+    "start_datetime": "2026-11-29T06:00:00",
+    "total_delay": 0
+  },
+  "jobs": [
+    {
+      "id": 1,
+      "ir": "",
+      "kind": "plan",
+      "name": "Preparation Area & Moving Unit",
+      "status": 100
+    },
+    {
+      "id": 2,
+      "ir": "",
+      "kind": "plan",
+      "name": "Preparation Parts,Tools,Tools Support, JSEA/SWI",
+      "status": 100
+    },
+    {
+      "id": 3,
+      "ir": "",
+      "kind": "plan",
+      "name": "Reposition Unit",
+      "status": 100
+    },
+    {
+      "id": 4,
+      "ir": "",
+      "kind": "plan",
+      "name": "Remove engine hood",
+      "status": 100
+    },
+    {
+      "id": 5,
+      "ir": "",
+      "kind": "plan",
+      "name": "Remove cawling radiator",
+      "status": 100
+    },
+    {
+      "id": 6,
+      "ir": "",
+      "kind": "plan",
+      "name": "Drain coolant",
+      "status": 100
+    },
+    {
+      "id": 7,
+      "ir": "",
+      "kind": "plan",
+      "name": "Drain oil engine",
+      "status": 100
+    },
+    {
+      "id": 8,
+      "ir": "",
+      "kind": "plan",
+      "name": "Remove radiator assy",
+      "status": 100
+    },
+    {
+      "id": 9,
+      "ir": "",
+      "kind": "plan",
+      "name": "Remove hose engine line",
+      "status": 100
+    },
+    {
+      "id": 10,
+      "ir": "",
+      "kind": "plan",
+      "name": "Remove harness engine",
+      "status": 100
+    },
+    {
+      "id": 11,
+      "ir": "",
+      "kind": "plan",
+      "name": "Remove related part mounting engine",
+      "status": 100
+    },
+    {
+      "id": 12,
+      "ir": "",
+      "kind": "plan",
+      "name": "Remove engine",
+      "status": 100
+    },
+    {
+      "id": 13,
+      "ir": "",
+      "kind": "plan",
+      "name": "Matching engine old to new",
+      "status": 100
+    },
+    {
+      "id": 14,
+      "ir": "J00330",
+      "kind": "plan",
+      "name": "Completed TC line to engine new",
+      "status": 100
+    },
+    {
+      "id": 15,
+      "ir": "F00226",
+      "kind": "plan",
+      "name": "Install Engine new",
+      "status": 50
+    },
+    {
+      "id": 16,
+      "ir": "U00369",
+      "kind": "plan",
+      "name": "Install related mounting engine new",
+      "status": 0
+    },
+    {
+      "id": 17,
+      "ir": "J00330",
+      "kind": "plan",
+      "name": "Completed hose & harness engine",
+      "status": 0
+    },
+    {
+      "id": 18,
+      "ir": "",
+      "kind": "plan",
+      "name": "Install radiator",
+      "status": 0
+    },
+    {
+      "id": 19,
+      "ir": "",
+      "kind": "plan",
+      "name": "Fill coolant",
+      "status": 0
+    },
+    {
+      "id": 20,
+      "ir": "",
+      "kind": "plan",
+      "name": "Install cawling radiator",
+      "status": 0
+    },
+    {
+      "id": 21,
+      "ir": "",
+      "kind": "plan",
+      "name": "Install ram radiator",
+      "status": 0
+    },
+    {
+      "id": 22,
+      "ir": "",
+      "kind": "plan",
+      "name": "Install & completed engine hod",
+      "status": 0
+    },
+    {
+      "id": 23,
+      "ir": "",
+      "kind": "plan",
+      "name": "Fill oil engine",
+      "status": 0
+    },
+    {
+      "id": 24,
+      "ir": "",
+      "kind": "plan",
+      "name": "Test running",
+      "status": 0
+    },
+    {
+      "id": 25,
+      "ir": "",
+      "kind": "plan",
+      "name": "Check leaking",
+      "status": 0
+    },
+    {
+      "id": 26,
+      "ir": "",
+      "kind": "plan",
+      "name": "TA 2 Engine",
+      "status": 0
+    }
+  ],
+  "today_jobs": []
+}
