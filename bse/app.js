@@ -1,6 +1,6 @@
-/* Monitoring Daily Order BSE — public site, view-only.
+/* Monitoring Orderan Daily — public site, view-only.
  * Data: data.json snapshot (DAILY_MASTER P1 + 14V + SOH WHS).
- * Aturan (sama persis dengan artifact Muse Monitoring Daily Order BSE):
+ * Aturan (sama persis dengan artifact Muse Monitoring Orderan Daily):
  * - P1 header baris 15; 14V header baris 5; SOH WHS dari kolom SOH WHS P1.
  * - Join 14V dengan (IR, Stock Code), match pertama yang dipakai.
  * - Auto-status per baris: Done Supply kalau (Received or 0) >= (Order or 0)

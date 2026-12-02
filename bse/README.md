@@ -1,4 +1,4 @@
-# Monitoring Daily Order BSE — public, view-only
+# Monitoring Orderan Daily — public, view-only
 
 Situs statis (tanpa edit / upload / PIN / login), mirroring situs publik
 Monitoring Daily Inspection. Data dari `data.json` snapshot yang dibuat dari
@@ -15,7 +15,7 @@ file `DAILY_MASTER_0_xnzd.xlsx` (sheet P1 + 14V + SOH WHS).
 - Pipeline order: Waiting RO 58, Waiting Supply 29, Partial Received 1,
   Sebagian Done 82, Done Supply 89, No Status 252 (belum ada di 14V)
 
-## Aturan (sama dengan artifact Muse Monitoring Daily Order BSE)
+## Aturan (sama dengan artifact Muse Monitoring Orderan Daily)
 
 - Auto-status per baris dari 14V: Done Supply kalau (Received or 0) >=
   (Order or 0) saat ada PO, atau PO Outstanding == 0, atau CLASS=ACTIVE
