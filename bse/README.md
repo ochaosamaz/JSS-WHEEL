@@ -37,4 +37,28 @@ file `DAILY_MASTER_0_xnzd.xlsx` (sheet P1 + 14V + SOH WHS).
 - `style.css` — tema gelap (salinan dari situs Inspection)
 - `data.json` — snapshot data (~1,07 MB)
 
+## Upload publik (PIN-gated, via Google Sheet + Apps Script)
+
+Panel "Update Data Harian" di halaman ini sama seperti di situs
+Monitoring Daily Inspection: panel terkunci sampai PIN dimasukkan
+(PIN yang sama dengan Shutdown / Inspection, dicek server-side di
+Apps Script — PIN tidak pernah ditulis di repo ini). Setelah dibuka,
+upload file DAILY_MASTER Excel terbaru: file di-parse di browser
+(SheetJS) dengan aturan yang sama seperti di atas (P1 baris 15,
+join 14V, ETA BL yyyymmdd, REMARK hanya di Done Supply), lalu
+dikirim ke Apps Script (`action: "uploadData"`) dan disimpan di
+Spreadsheet "Monitoring Orderan Daily" (tab Snapshot / Lines / Meta).
+Situs membaca data live dari Apps Script (`?action=get`) kalau
+`APPS_SCRIPT_URL` di `config.js` sudah diisi, kalau tidak (atau kalau
+live gagal) fallback ke snapshot `data.json`.
+
+- `config.js` — `window.BSE_CONFIG.APPS_SCRIPT_URL` (kosong sampai
+  Apps Script di-deploy; panel menampilkan "upload publik belum aktif").
+- `apps-script/Code.gs` — bridge Apps Script (JANGAN push folder ini
+  ke GitHub). Isi `SPREADSHEET_ID` dengan ID Spreadsheet "Monitoring
+  Orderan Daily" (baru), jalankan `setup()` sekali, set Script
+  Property `UPDATE_PIN` ke PIN yang sama, deploy sebagai Web App
+  (Execute as Me, Anyone), lalu isi URL-nya di `config.js`.
+  Setiap perubahan Code.gs harus di-deploy ulang sebagai versi baru.
+
 Rebuild data.json: parser Python `/tmp/build_bse.py` (bukan bagian repo).

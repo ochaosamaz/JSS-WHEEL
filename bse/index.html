@@ -42,6 +42,27 @@
     </div>
   </section>
 
+  <section id="updatePanel" class="card" style="margin-top:14px">
+    <h3>Update Data Harian</h3>
+    <div id="uploadStatus" class="note">Memeriksa status upload…</div>
+    <div id="uploadLock" style="margin-top:10px">
+      <div class="note">Upload Excel harian dikunci PIN — PIN yang sama dengan update Shutdown / Monitoring Daily Inspection. PIN dicek di server (Apps Script), tidak disimpan di situs ini.</div>
+      <div class="upload-row">
+        <input id="uploadPin" type="password" inputmode="numeric" placeholder="Masukkan PIN" autocomplete="off">
+        <button id="unlockUploadBtn" class="chip" type="button">Buka Kunci Upload</button>
+      </div>
+    </div>
+    <div id="uploadForm" hidden style="margin-top:10px">
+      <div class="upload-row">
+        <input id="excelFile" type="file" accept=".xlsx,.xls">
+        <button id="uploadBtn" class="chip" type="button">⬆ Upload Excel Terbaru</button>
+        <button id="lockUploadBtn" class="chip" type="button">🔒 Kunci Lagi</button>
+      </div>
+      <div id="uploadMsg" class="note" style="margin-top:8px"></div>
+    </div>
+    <div id="uploadMeta" class="note" style="margin-top:8px"></div>
+  </section>
+
   <section id="listView">
     <h2>Order per Unit</h2>
     <div class="filters">
@@ -77,6 +98,7 @@
   </section>
 </main>
 <footer>Monitoring Orderan Daily — Operations Control • Data: DAILY_MASTER (P1 + 14V + SOH WHS) • SOH dari WHS • ETA = PO ETA, fallback PO Promise Date • REMARK hanya tampil kalau baris sudah supply</footer>
+<script src="config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
