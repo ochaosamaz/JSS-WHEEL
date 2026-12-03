@@ -406,16 +406,31 @@ function renderCharts(view) {
   const ins = v.inspection;
   if (ins) {
     const s = ins;
+    const total = (s.withPO || 0) + (s.withoutPO || 0);
+    const pctOf = v2 => total ? Math.round(v2 / total * 100) : 0;
     renderChart("chInspDonut", {
       tooltip: { trigger: "item", formatter: p => `${p.name}: ${fmtNum(p.value)} order (${p.percent}%)` },
-      legend: { bottom: 0, icon: "circle", itemWidth: 8, itemHeight: 8, itemGap: 10, textStyle: { fontSize: 10 } },
+      // Label persen TIDAK di dalam/luar ring: ring tipis (42%–70% di kartu
+      // 180px) lebih sempit dari lebar teks "38%"/"62%", jadi label inside
+      // meluber dan hilang di light mode (terverifikasi live 13:52 WIB);
+      // label outside di container sekecil ini mendarat 0–9px dari tepi atas
+      // dan menempel legend bawah. Persen tampil di legend + angka utama di
+      // tengah donut — keduanya pakai warna teks tema, terbaca di dark dan
+      // light mode. Dipilih pendekatan ini (alternatif yang diterima).
+      title: {
+        text: s.coverage + "%", subtext: "PO coverage",
+        left: "center", top: "36%",
+        textStyle: { color: cssVar("--text"), fontSize: 20, fontWeight: 800 },
+        subtextStyle: { color: cssVar("--muted"), fontSize: 10 }
+      },
+      legend: {
+        bottom: 0, icon: "circle", itemWidth: 8, itemHeight: 8, itemGap: 10,
+        textStyle: { fontSize: 10 },
+        formatter: name => name === "Sudah PO" ? `Sudah PO — ${pctOf(s.withPO)}%` : `Belum PO — ${pctOf(s.withoutPO)}%`
+      },
       series: [{
         type: "pie", radius: ["42%", "70%"], center: ["50%", "46%"],
-        // Label persen bulat (bukan "62.04%") + ring lebih tebal: teks muat
-        // sepenuhnya di dalam slice berwarna, jadi putih-di-warna selalu
-        // terbaca di dark maupun light mode (sebelumnya ujung teks keluar
-        // dari ring tipis dan hilang di latar putih light mode).
-        label: { color: "#fff", fontSize: 12, fontWeight: 700, position: "inside", formatter: p => Math.round(p.percent) + "%" },
+        label: { show: false }, labelLine: { show: false },
         itemStyle: { borderColor: cssVar("--card"), borderWidth: 2 },
         data: [
           { value: s.withPO, name: "Sudah PO", itemStyle: { color: "#22C55E" } },
