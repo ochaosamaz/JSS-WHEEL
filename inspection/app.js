@@ -59,7 +59,7 @@ function chartBase() {
   return {
     textStyle: { fontFamily: "Inter, system-ui, sans-serif", color: cssVar("--muted") },
     tooltip: { trigger: "item", backgroundColor: cssVar("--elev"), borderColor: cssVar("--border"), textStyle: { color: cssVar("--text"), fontSize: 12 } },
-    legend: { textStyle: { color: cssVar("--muted"), fontSize: 11 }, itemWidth: 12, itemHeight: 8 }
+    legend: { textStyle: { color: cssVar("--text"), fontSize: 11 }, itemWidth: 12, itemHeight: 8 }
   };
 }
 function renderChart(elId, option) {
