@@ -1,83 +1,149 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ecielbot.my.id — Panel Utama | Operations Control</title>
-<link rel="stylesheet" href="style.css">
+<title>ECIEL OPS — Operations Command Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="hub.css?v=20261203f">
+<script src="shutdown/config.js"></script>
+<script src="inspection/config.js"></script>
+<script src="bse/config.js"></script>
 </head>
 <body>
-<header>
-  <div class="wrap head">
-    <div>
-      <h1>ecielbot.my.id <span>— PANEL UTAMA</span></h1>
-      <div class="sub">Operations Control • Semua fitur monitoring &amp; shutdown di satu tempat</div>
+<div class="app" id="app">
+  <div class="scrim" id="scrim"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <a class="brand-link" href="./" title="ECIEL OPS — Panel Utama">
+        <div class="brand-mark">E</div>
+        <div class="brand-text">
+          <div class="brand-name">ECIEL OPS</div>
+          <div class="brand-sub">Integrated Maintenance &amp; Operations Control</div>
+        </div>
+      </a>
+      <button class="icon-btn sidebar-collapse" id="collapseBtn" type="button" title="Ciutkan sidebar">«</button>
     </div>
-    <span class="badge">PANEL UTAMA</span>
+    <nav class="nav" id="mainNav">
+      <div class="nav-section">WORKSPACE</div>
+      <a class="nav-item active" href="./"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span><span class="nav-label">Operations Overview</span></a>
+      <a class="nav-item" href="./shutdown/"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span><span class="nav-label">JSS Shutdown</span></a>
+      <a class="nav-item" href="./inspection/"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span><span class="nav-label">Daily Inspection</span></a>
+      <a class="nav-item" href="./staging/"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span class="nav-label">Staging Temuan WA</span></a>
+      <a class="nav-item" href="./bse/"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span><span class="nav-label">Monitoring Daily Order BSE</span></a>
+      <div class="nav-section">SYSTEM</div>
+      <a class="nav-item" href="#sources"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg></span><span class="nav-label">Data Source Status</span></a>
+      <button class="nav-item" id="themeSettingsBtn" type="button"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></span><span class="nav-label">Theme Settings</span></button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="sync-mini" id="syncMini">Memuat data…</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn" id="menuBtn" type="button" title="Menu">☰</button>
+      <div class="page-head">
+        <h1 id="pageTitle">Operations Overview</h1>
+        <div class="crumbs" id="todayDate">—</div>
+      </div>
+      <div class="top-spacer"></div>
+      <div class="top-status">
+        <span class="sync-dot" id="syncDot" title="Status sinkronisasi"></span>
+        <span id="syncText" class="sync-text">Memuat data…</span>
+        <span class="sync-sep">•</span>
+        <span id="lastUpdate" class="sync-text">—</span>
+      </div>
+      <button class="icon-btn" id="refreshBtn" type="button" title="Refresh data dari semua modul">↻</button>
+      <button class="icon-btn" id="themeBtn" type="button" title="Ganti tema">◐</button>
+      <span class="badge view">ECIEL OPS</span>
+    </header>
+
+    <main class="content" id="content">
+      <section class="hero">
+        <h2>Operations Command Center</h2>
+        <p>Monitor shutdown activities, inspection findings, material procurement, and operational progress in one place.</p>
+        <div class="hero-chips">
+          <span class="chip" id="freshInfo">Memuat data…</span>
+          <span class="chip">4 modul operasional</span>
+        </div>
+        <div class="notice">Sertifikat https masih dalam perbaikan — untuk sementara akses lewat http.</div>
+      </section>
+
+      <section class="kpi-grid" id="kpiGrid">
+        <div class="kpi"><div class="l">Memuat…</div><div class="v">—</div><div class="s">Membaca data modul…</div></div>
+      </section>
+
+      <section class="grid12">
+        <article class="card mod span6" id="modShutdown" data-href="./shutdown/" style="--mc:#3B82F6">
+          <div class="mod-top">
+            <div class="mod-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div>
+            <div><h3>JSS Shutdown</h3><div class="desc">Shutdown DT2445 &amp; GR3050 — progress job, jadwal, Today Job, Problem/Pending, laporan screenshot/Excel.</div></div>
+            <span class="badge view mod-tag">Update pakai PIN</span>
+          </div>
+          <div class="mod-body"><div class="empty">Memuat data shutdown…</div></div>
+          <div class="mod-foot"><span class="upd">—</span></div>
+        </article>
+
+        <article class="card mod span6" id="modInspection" data-href="./inspection/" style="--mc:#14B8A6">
+          <div class="mod-top">
+            <div class="mod-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></div>
+            <div><h3>Daily Inspection</h3><div class="desc">Monitoring order &amp; part daily inspection — seberapa jauh tiap order, IR, PO, Received, dan ETA/Promise.</div></div>
+            <span class="badge view mod-tag">View-only</span>
+          </div>
+          <div class="mod-body"><div class="empty">Memuat data inspection…</div></div>
+          <div class="mod-foot"><span class="upd">—</span></div>
+        </article>
+
+        <article class="card mod span6" id="modStaging" data-href="./staging/" style="--mc:#F59E0B">
+          <div class="mod-top">
+            <div class="mod-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+            <div><h3>Staging Temuan WA</h3><div class="desc">Temuan inspeksi dari grup WA, dicatat dulu sebagai staging sebelum diproses jadi IR / masuk Master Data.</div></div>
+            <span class="badge view mod-tag">View-only</span>
+          </div>
+          <div class="mod-body"><div class="empty">Memuat data staging…</div></div>
+          <div class="mod-foot"><span class="upd">—</span></div>
+        </article>
+
+        <article class="card mod span6" id="modBse" data-href="./bse/" style="--mc:#8B5CF6">
+          <div class="mod-top">
+            <div class="mod-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></div>
+            <div><h3>Monitoring Daily Order BSE</h3><div class="desc">Monitoring order harian BSE (DAILY_MASTER) — seberapa jauh tiap order, IR, PO, Received, dan ETA/Promise.</div></div>
+            <span class="badge view mod-tag">View-only</span>
+          </div>
+          <div class="mod-body"><div class="empty">Memuat data BSE…</div></div>
+          <div class="mod-foot"><span class="upd">—</span></div>
+        </article>
+      </section>
+
+      <section class="grid12">
+        <div class="card span7" id="attention">
+          <div class="card-head"><h3>Operational Attention Required</h3><span class="note">Dari data nyata — klik untuk buka modul terkait</span></div>
+          <div id="attList"><div class="empty">Memuat…</div></div>
+        </div>
+        <div class="card span5">
+          <div class="card-head"><h3>Data Source Status</h3><span class="note" id="srcUpdated"></span></div>
+          <div class="table-scroll"><table class="tbl">
+            <thead><tr><th>Modul</th><th>Snapshot</th><th class="num">Records</th><th>Status</th></tr></thead>
+            <tbody id="srcBody"><tr><td colspan="4" class="empty">Memuat…</td></tr></tbody>
+          </table></div>
+          <p class="note" style="margin-top:10px">Status "Live" = data dibaca langsung dari Google Sheet. "Snapshot" = memakai data.json terakhir; tanggal snapshot selalu ditampilkan. "Snapshot (kedaluwarsa)" = snapshot lebih lama dari hari ini.</p>
+        </div>
+      </section>
+
+      <p class="foot-note" id="sources">ECIEL OPS — Panel Utama • Shutdown: update pakai PIN • Monitoring, BSE &amp; Staging: view-only • Data: Google Sheets (Shutdown) &amp; Excel harian (Inspection, BSE) • Staging: halaman staging + Timeframe Sheet</p>
+    </main>
   </div>
-</header>
-<main class="wrap">
-  <div class="notice">Sertifikat https masih dalam perbaikan — untuk sementara akses lewat http. Data diperbarui tiap upload harian / update web.</div>
+</div>
 
-  <section class="cards">
-    <article class="card">
-      <div class="tag pin">Update pakai PIN</div>
-      <h2>JSS</h2>
-      <p class="desc">Shutdown DT2445 &amp; GR3050 — progress job, jadwal, Today Job, Problem/Pending, dan laporan screenshot/Excel.</p>
-      <div class="stats">
-        <div><b>2</b><span>shutdown</span></div>
-        <div><b>46</b><span>jobs</span></div>
-        <div><b>DT2445 56%</b><span>26 jobs</span></div>
-        <div><b>GR3050 35%</b><span>20 jobs</span></div>
-      </div>
-      <a class="btn" href="./shutdown/">Buka Shutdown →</a>
-    </article>
+<div class="theme-pop" id="themePop" hidden>
+  <h4>Theme Settings</h4>
+  <button class="theme-opt" data-theme-opt="dark" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>Dark</button>
+  <button class="theme-opt" data-theme-opt="light" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>Light</button>
+</div>
 
-    <article class="card">
-      <div class="tag view">View-only</div>
-      <h2>Monitoring Daily Inspection</h2>
-      <p class="desc">Monitoring order &amp; part daily inspection — seberapa jauh tiap order, IR, PO, Received, dan ETA/Promise.</p>
-      <div class="stats">
-        <div><b>594</b><span>order</span></div>
-        <div><b>370</b><span>IR</span></div>
-        <div><b>407</b><span>Finding</span></div>
-        <div><b>30 Nov 2026</b><span>snapshot</span></div>
-      </div>
-      <a class="btn" href="./inspection/">Buka Monitoring →</a>
-    </article>
-
-    <article class="card">
-      <div class="tag view">View-only</div>
-      <h2>Staging Temuan WA</h2>
-      <p class="desc">Temuan inspeksi dari grup WA, dicatat dulu sebagai staging sebelum diproses jadi IR / masuk Master Data.</p>
-      <div class="stats">
-        <div><b>7</b><span>entri staging</span></div>
-        <div><b>35</b><span>temuan</span></div>
-        <div><b>HDT2023</b><span>1 temuan</span></div>
-        <div><b>HDT1137</b><span>1 temuan</span></div>
-        <div><b>HDT2054</b><span>3 temuan</span></div>
-        <div><b>DT2367</b><span>17 temuan</span></div>
-        <div><b>HDT1145</b><span>1 temuan</span></div>
-        <div><b>HDT2043</b><span>2 temuan</span></div>
-        <div><b>DT2440</b><span>10 temuan</span></div>
-      </div>
-      <a class="btn" href="./staging/">Buka Staging →</a>
-    </article>
-
-    <article class="card">
-      <div class="tag view">View-only</div>
-      <h2>Monitoring Orderan Daily</h2>
-      <p class="desc">Monitoring order harian BSE (DAILY_MASTER) — seberapa jauh tiap order, IR, PO, Received, dan ETA/Promise.</p>
-      <div class="stats">
-        <div><b>511</b><span>order</span></div>
-        <div><b>1.521</b><span>baris</span></div>
-        <div><b>127</b><span>unit</span></div>
-        <div><b>1 Des 2026</b><span>snapshot</span></div>
-      </div>
-      <a class="btn" href="./bse/">Buka Monitoring BSE →</a>
-    </article>
-  </section>
-</main>
-<footer>ecielbot.my.id — Panel Utama • Shutdown: update pakai PIN • Monitoring, BSE &amp; Staging: view-only • Data: Google Sheets (Shutdown) &amp; Excel harian (Inspection, BSE)</footer>
+<script src="hub.js?v=20261203f"></script>
 </body>
 </html>
