@@ -269,6 +269,23 @@ function sheetRows(wb,name,headerIndex){
   });
   return rows.slice(headerIndex+1);
 }
+// Peta nama kolom -> indeks, dari baris header sheet (headerIndex 0-based).
+// Dipakai supaya parser tahan kalau file Excel disisipi kolom baru
+// (mis. file 3 Des 2026 menyisipkan kolom "ACUAX" di posisi 3 MASTER DATA,
+// menggeser semua kolom setelahnya +1 dan merusak parser indeks-tetap).
+function headerMap(wb,name,headerIndex){
+  const ws=wb.Sheets[name];
+  if(!ws) return {};
+  const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true});
+  const h=rows[headerIndex]||[];
+  const m={};
+  h.forEach((v,i)=>{
+    if(v===null||v===undefined) return;
+    const k=String(v).trim().toUpperCase();
+    if(!(k in m)) m[k]=i;
+  });
+  return m;
+}
 function parseInspectionWorkbook(XLSX,wb,filename){
   const ID_MONTHS=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
   // SUMMARY: KPI + tahun/bulan/week
@@ -292,15 +309,18 @@ function parseInspectionWorkbook(XLSX,wb,filename){
   // WHS: Stock Code (kol C) -> Total SOH (kol N)
   const whs={};
   sheetRows(wb,"WHS",1).forEach(r=>{if(!r||r[1]===null||r[1]==="")return;whs[strVal(r[2])]=r[13];});
-  // 14V: join (IR, Stock Code), match pertama menang
+  // 14V: join (IR, Stock Code), match pertama menang — kolom dicari dari
+  // nama header (baris 5), bukan indeks tetap.
+  const V=headerMap(wb,"14V",4);
   const v14={};
   sheetRows(wb,"14V",4).forEach(r=>{
-    if(!r||r[1]===null||r[1]==="")return;
-    const k=strVal(r[18])+"|"+strVal(r[24]);
+    if(!r||r[V["NO"]]===null||r[V["NO"]]==="")return;
+    const k=strVal(r[V["IR/PR NO"]])+"|"+strVal(r[V["STOCK CODE"]]);
     if(!(k in v14))v14[k]=r;
   });
-  // MASTER DATA
-  const master=sheetRows(wb,"MASTER DATA",3).filter(r=>r&&r[2]!==null&&r[2]!=="");
+  // MASTER DATA — kolom dicari dari nama header (baris 4), bukan indeks tetap.
+  const M=headerMap(wb,"MASTER DATA",3);
+  const master=sheetRows(wb,"MASTER DATA",3).filter(r=>r&&r[M["NO"]]!==null&&r[M["NO"]]!=="");
   function autoStatus(l){
     if(l.ro==="CANCELLED")return["Cancelled","Auto: RO CANCELLED"];
     const hasPo=l.po!=="";
@@ -325,33 +345,33 @@ function parseInspectionWorkbook(XLSX,wb,filename){
     return["Waiting RO","Auto: belum ada PO"];
   }
   const lines=master.map(r=>{
-    const ir=strVal(r[9]),stock=strVal(r[16]);
+    const ir=strVal(r[M["IR"]]),stock=strVal(r[M["STOCK CODE"]]);
     const m=v14[ir+"|"+stock];
     let soh=whs[stock];
-    if(soh===undefined||soh===null||soh==="")soh=r[22];
-    if(soh===undefined||soh===null||soh==="")soh=r[21];
+    if(soh===undefined||soh===null||soh==="")soh=r[M["ACT WHS"]];
+    if(soh===undefined||soh===null||soh==="")soh=r[M["SOH"]];
     soh=numOr(soh,0);
     let po,ro,poOrder=null,poRecv=null,poOut=null,supplier,eta="",etaLabel="";
     if(m){
-      po=strVal(m[46]);ro=strVal(m[42]);
-      poOrder=numOr(m[54],null);poRecv=numOr(m[55],null);poOut=numOr(m[56],null);
-      supplier=strVal(m[52])||strVal(r[27]);
-      const etaRaw=m[63];
+      po=strVal(m[V["PO NO"]]);ro=strVal(m[V["RO STATUS"]]);
+      poOrder=numOr(m[V["PO ORDER QTY"]],null);poRecv=numOr(m[V["PO RECEIVED QTY"]],null);poOut=numOr(m[V["PO OUTSTANDING QTY"]],null);
+      supplier=strVal(m[V["SUPPLIER NAME"]])||strVal(r[M["SUPPLIER"]]);
+      const etaRaw=m[V["PO ETA"]];
       if(etaRaw!==null&&etaRaw!==undefined&&etaRaw!==""){eta=excelDateToISO(etaRaw);etaLabel="ETA";}
-      if(!eta){eta=excelDateToISO(m[62]);etaLabel=eta?"Promise":"";}
+      if(!eta){eta=excelDateToISO(m[V["PO PROMISE DATE"]]);etaLabel=eta?"Promise":"";}
     }else{
-      po=strVal(r[24]);ro=strVal(r[23]);
-      supplier=strVal(r[27]);
+      po=strVal(r[M["PO"]]);ro=strVal(r[M["RO STATUS"]]);
+      supplier=strVal(r[M["SUPPLIER"]]);
     }
     if(po==="0")po="";
     if(ro==="0")ro="";
-    const cls=strVal(r[20]).startsWith("ROTABLE")?"ROTABLE":strVal(r[20]);
-    const l={no:r[2],date:excelDateToISO(r[3]),unit:strVal(r[4]),model:strVal(r[6]),brand:strVal(r[7]),
-      wo:strVal(r[8]),ir:ir,desc:strVal(r[10]),exec:strVal(r[12]),mat:strVal(r[13]),
-      pn:strVal(r[14]),qty:numOr(r[15],0),stock:stock,pnDesc:strVal(r[17]),
-      price:numOr(r[18],0),actPrice:numOr(r[19],0),class:cls,
+    const cls=strVal(r[M["CLASS ITEM"]]).startsWith("ROTABLE")?"ROTABLE":strVal(r[M["CLASS ITEM"]]);
+    const l={no:r[M["NO"]],date:excelDateToISO(r[M["INP DATE"]]),unit:strVal(r[M["UNIT"]]),model:strVal(r[M["MODEL"]]),brand:strVal(r[M["BRAND"]]),
+      wo:strVal(r[M["WO"]]),ir:ir,desc:strVal(r[M["DESC"]]),exec:strVal(r[M["EXECUTION YES/NO"]]),mat:strVal(r[M["MATERIAL/NON MATERIAL"]]),
+      pn:strVal(r[M["PN"]]),qty:numOr(r[M["QTY"]],0),stock:stock,pnDesc:strVal(r[M["PN DESC"]]),
+      price:numOr(r[M["PRICE"]],0),actPrice:numOr(r[M["ACT PRICE"]],0),class:cls,
       soh:soh,ro:ro,po:po,poOrderQty:poOrder,poReceivedQty:poRecv,poOutstandingQty:poOut,
-      etaDate:eta,etaLabel:etaLabel,supplier:supplier,week:strVal(r[28]),status:"",autoReason:""};
+      etaDate:eta,etaLabel:etaLabel,supplier:supplier,week:strVal(r[M["WEEK"]]),status:"",autoReason:""};
     const st=autoStatus(l);
     l.status=st[0];l.autoReason=st[1];
     if(!ir){l.status="No Status";l.autoReason="Auto: belum ada IR";}
@@ -394,8 +414,8 @@ function parseInspectionWorkbook(XLSX,wb,filename){
   // Temuan: WO distinct per minggu (kolom Week MASTER) dan per bulan (Inp Date)
   const woByWeek={},woByMonth={},weekMonth={};
   master.forEach(r=>{
-    const wo=strVal(r[8]);if(!wo)return;
-    const wk=strVal(r[28]),mo=excelDateToISO(r[3]).slice(0,7);
+    const wo=strVal(r[M["WO"]]);if(!wo)return;
+    const wk=strVal(r[M["WEEK"]]),mo=excelDateToISO(r[M["INP DATE"]]).slice(0,7);
     if(wk){(woByWeek[wk]=woByWeek[wk]||new Set()).add(wo);
       if(mo){weekMonth[wk]=weekMonth[wk]||{};weekMonth[wk][mo]=(weekMonth[wk][mo]||0)+1;}}
     if(mo)(woByMonth[mo]=woByMonth[mo]||new Set()).add(wo);
