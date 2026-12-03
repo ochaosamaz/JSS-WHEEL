@@ -701,6 +701,7 @@ function renderDashboard() {
     series: [{
       name: "Temuan", type: "line", smooth: true, areaStyle: { opacity: .12, color: "#F59E0B" },
       lineStyle: { color: "#F59E0B" }, itemStyle: { color: "#F59E0B" }, data: recent.map(d => d.n),
+      label: { show: true, position: "top", color: cssVar("--text"), fontSize: 10 }, labelLayout: { hideOverlap: true },
       markLine: { silent: true, symbol: "none", lineStyle: { color: "#22C55E", type: "dashed" }, label: { color: "#22C55E", fontSize: 10, position: "insideStartTop", formatter: "target 13" }, data: [{ yAxis: 13 }] }
     }]
   });
@@ -771,8 +772,8 @@ function renderAchievement() {
     tooltip: { trigger: "axis", formatter: ps => `${ps[0].axisValue}<br/>Aktual: <b>${fmtNum(ps[0].value)}</b><br/>Target: <b>${fmtNum(targetM)}</b><br/>Pencapaian: <b>${pct(ps[0].value, targetM)}%</b>` },
     legend: { top: 0 },
     series: [
-      { name: "Aktual (WO distinct)", type: "bar", barWidth: 22, itemStyle: { color: "#38BDF8" }, data: months.map(x => x.findings) },
-      { name: "Target", type: "bar", barWidth: 22, itemStyle: { color: "#64748B" }, data: months.map(() => targetM) }
+      { name: "Aktual (WO distinct)", type: "bar", barWidth: 22, itemStyle: { color: "#38BDF8" }, data: months.map(x => x.findings), label: { show: true, position: "top", color: cssVar("--text"), fontSize: 11, fontWeight: 700 } },
+      { name: "Target", type: "bar", barWidth: 22, itemStyle: { color: "#64748B" }, data: months.map(() => targetM), label: { show: true, position: "top", color: cssVar("--text"), fontSize: 11, fontWeight: 700 } }
     ]
   });
   const cur = months.find(x => x.key === achMonth);
@@ -794,6 +795,7 @@ function renderAchievement() {
     tooltip: { trigger: "axis", formatter: ps => `Week ${ps[0].axisValue.slice(1)}<br/>Aktual: <b>${fmtNum(ps[0].value)}</b><br/>Target: <b>${fmtNum(targetW)}</b> (${pct(ps[0].value, targetW)}%)` },
     series: [{
       name: "Temuan", type: "bar", barWidth: 20,
+      label: { show: true, position: "top", color: cssVar("--text"), fontSize: 11, fontWeight: 700 },
       data: weeks.map(w => ({ value: w.findings, itemStyle: { color: w.findings >= targetW ? "#22C55E" : "#F59E0B" } })),
       markLine: { silent: true, symbol: "none", lineStyle: { color: "#22C55E", type: "dashed" }, label: { color: "#22C55E", fontSize: 10, position: "insideStartTop", formatter: "target " + targetW }, data: [{ yAxis: targetW }] }
     }]
@@ -813,6 +815,7 @@ function renderAchievement() {
     series: [{
       name: "Temuan harian", type: "line", smooth: true, areaStyle: { opacity: .1, color: "#F59E0B" },
       lineStyle: { color: "#F59E0B" }, itemStyle: { color: "#F59E0B" }, data: days.map(d => d.n),
+      label: { show: true, position: "top", color: cssVar("--text"), fontSize: 10 }, labelLayout: { hideOverlap: true },
       markLine: { silent: true, symbol: "none", lineStyle: { color: "#22C55E", type: "dashed" }, label: { color: "#22C55E", fontSize: 10, position: "insideStartTop", formatter: "target " + targetD }, data: [{ yAxis: targetD }] }
     }]
   });
@@ -820,14 +823,14 @@ function renderAchievement() {
   const cumActual = days.map(d => (cumA += d.n));
   const cumTarget = days.map((_, i) => targetD * (i + 1));
   renderChart("chCum", {
-    grid: { left: 40, right: 16, top: 30, bottom: 30 },
+    grid: { left: 40, right: 30, top: 30, bottom: 30 },
     xAxis: { type: "category", data: days.map(d => d.date.slice(5)) },
     yAxis: { type: "value" },
     tooltip: { trigger: "axis" },
     legend: { top: 0 },
     series: [
-      { name: "Kumulatif aktual", type: "line", smooth: true, lineStyle: { color: "#38BDF8" }, itemStyle: { color: "#38BDF8" }, data: cumActual },
-      { name: "Kumulatif target", type: "line", smooth: true, lineStyle: { color: "#64748B", type: "dashed" }, itemStyle: { color: "#64748B" }, data: cumTarget }
+      { name: "Kumulatif aktual", type: "line", smooth: true, lineStyle: { color: "#38BDF8" }, itemStyle: { color: "#38BDF8" }, data: cumActual.map((v, i) => i === cumActual.length - 1 ? { value: v, label: { show: true, position: "top", color: "#38BDF8", fontSize: 11, fontWeight: 700 } } : v) },
+      { name: "Kumulatif target", type: "line", smooth: true, lineStyle: { color: "#64748B", type: "dashed" }, itemStyle: { color: "#64748B" }, data: cumTarget.map((v, i) => i === cumTarget.length - 1 ? { value: v, label: { show: true, position: "bottom", color: "#64748B", fontSize: 11, fontWeight: 700 } } : v) }
     ]
   });
   const lastD = ds.last;
