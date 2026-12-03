@@ -1190,6 +1190,7 @@ var tfQuickFilter = 'all';
 var tfMonthFilter = 'all';
 var tfData = [];
 var tfEditingKey = null;
+var tfOrigPlan = null, tfOrigActual = null, tfOrigPercent = null;
 var tfCollapsed = {};
 var tfView = 'table';
 var tfDrawerKey = null;
@@ -1919,6 +1920,11 @@ function openTfForm(key){
   document.getElementById('f-percent').value = x ? x.percent : 0;
   document.getElementById('f-planDays').value = x && x.planDays !== null ? x.planDays : '';
   document.getElementById('f-actualDays').value = x && x.actualDays !== null ? x.actualDays : '';
+  var _pv = document.getElementById('f-planDays').value;
+  var _av = document.getElementById('f-actualDays').value;
+  tfOrigPlan = (x && _pv !== '') ? Number(_pv) : null;
+  tfOrigActual = (x && _av !== '') ? Number(_av) : null;
+  tfOrigPercent = x ? (Number(document.getElementById('f-percent').value) || 0) : null;
   tfFormSyncPct();
   document.getElementById('tfFormErr').textContent = '';
   document.getElementById('tfFormModal').hidden = false;
@@ -1926,6 +1932,7 @@ function openTfForm(key){
 }
 function closeTfForm(){
   tfEditingKey = null;
+  tfOrigPlan = null; tfOrigActual = null; tfOrigPercent = null;
   document.getElementById('tfFormModal').hidden = true;
 }
 function tfFormSync(from){
@@ -1967,14 +1974,22 @@ function tfFormSyncPct(){
   var act = Number(document.getElementById('f-actualDays').value) || 0;
   var pctEl = document.getElementById('f-percent');
   var txtEl = document.getElementById('f-percentText');
-  if (plan > 0){
+  if (plan <= 0){
+    pctEl.disabled = false;
+    if (txtEl) txtEl.textContent = 'Plan 0 — isi Progress manual (0–100).';
+    return;
+  }
+  var unchanged = (tfOrigPlan !== null && tfOrigActual !== null && tfOrigPercent !== null
+    && plan === tfOrigPlan && act === tfOrigActual);
+  if (unchanged){
+    pctEl.value = tfOrigPercent;
+    pctEl.disabled = true;
+    if (txtEl) txtEl.textContent = tfOrigPercent + '% — ' + act + ' dari ' + plan + ' hari (tersimpan)';
+  } else {
     var pct = Math.max(0, Math.min(100, Math.round(act / plan * 100)));
     pctEl.value = pct;
     pctEl.disabled = true;
     if (txtEl) txtEl.textContent = pct + '% — ' + act + ' dari ' + plan + ' hari (otomatis)';
-  } else {
-    pctEl.disabled = false;
-    if (txtEl) txtEl.textContent = 'Plan 0 — isi Progress manual (0–100).';
   }
 }
 document.getElementById('f-planDays').addEventListener('input', tfFormSyncPct);
