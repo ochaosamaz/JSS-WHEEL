@@ -60,6 +60,33 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
 .edit-btn.cancel{background:var(--card);color:var(--muted)}
 .tf-input{width:74px;padding:6px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:13px}
 .tf-input.date{width:132px}
+
+.ach-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.ach-box{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:12px}
+.ach-box .n{font-size:22px;font-weight:800}
+.ach-box .l{color:var(--muted);font-size:12.5px;margin-top:2px}
+.ach-box .s{color:var(--muted);font-size:12px;margin-top:4px}
+.bar-row{display:grid;grid-template-columns:104px 1fr 40px;gap:8px;align-items:center;margin:7px 0;font-size:13px}
+.bar-row .bl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.bar-track{height:12px;background:var(--card2);border-radius:999px;overflow:hidden}
+.bar-fill{height:100%;background:var(--green);border-radius:999px}
+.bar-fill.mid{background:var(--amber)}
+.bar-fill.low{background:#475569}
+.bar-val{text-align:right;color:var(--muted)}
+.plan-row{display:grid;grid-template-columns:104px 1fr;gap:8px;align-items:center;margin:7px 0;font-size:13px}
+.plan-row .bl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.plan-bars{display:grid;gap:4px}
+.plan-bar{display:grid;grid-template-columns:14px 1fr 34px;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.plan-bar .bar-track{height:9px}
+.plan-fill-p{background:var(--blue)}
+.plan-fill-d{background:var(--green)}
+.f-sep{width:1px;height:24px;background:var(--border)}
+.tf-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tf-form label{font-size:12.5px;color:var(--muted);display:block}
+.tf-form input,.tf-form select,.tf-form textarea{width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px;margin-top:4px}
+.tf-form .full{grid-column:1/-1}
+.del-btn{border-color:#7f1d1d;color:#fca5a5}
+@media (max-width:560px){.tf-form{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -74,7 +101,7 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
 
   <div class="tabs">
     <button class="tab-btn active" id="btn-temuan" onclick="showTab('temuan')">Temuan WA (6 entri • 34 temuan)</button>
-    <button class="tab-btn" id="btn-timeframe" onclick="showTab('timeframe')">Timeframe (6 baris)</button>
+    <button class="tab-btn" id="btn-timeframe" onclick="showTab('timeframe')">Timeframe (19 baris)</button>
   </div>
 
   <div class="tab-panel" id="tab-temuan">
@@ -169,37 +196,53 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
 
   <div class="tab-panel" id="tab-timeframe" hidden>
   <h2 class="sec-title">TIMEFRAME — <span>REPAIR SCHEDULE</span></h2>
-  <p class="sec-sub">Jadwal yang dibuat dari Staging. Durasi masih kosong, diisi / di-adjust di web Muse (Start sesuai tanggal temuan, Status WAIT CALL).</p>
+  <p class="sec-sub">Jadwal repair HD785-7 dari file Timeframe (Okt–Nov &amp; Des 2026) + jadwal dari Staging. Semua bisa diedit di web ini setelah buka kunci PIN — tidak perlu edit Excel lagi.</p>
 
   <div class="pin-box" id="tfPinBox">
     <input type="password" id="tfPin" inputmode="numeric" placeholder="Masukkan PIN" autocomplete="off">
-    <button onclick="unlockTf()">Buka Kunci Checklist</button>
-    <span class="pin-hint">PIN yang sama seperti update Shutdown / Inspection. Checklist terkunci sampai PIN benar.</span>
+    <button onclick="unlockTf()">Buka Kunci</button>
+    <span class="pin-hint">PIN yang sama seperti update Shutdown / Inspection. Checklist &amp; edit terkunci sampai PIN benar.</span>
     <span class="pin-err" id="tfPinErr"></span>
   </div>
   <div class="pin-box" id="tfUnlockedBox" hidden>
-    <span class="pin-hint">🔓 Checklist terbuka — klik ○ / ✓ di tabel untuk menandai selesai / belum. Centangan tersimpan di Google Sheet.</span>
+    <span class="pin-hint">🔓 Terbuka — klik ○ / ✓ untuk menandai selesai, ✎ Edit untuk mengubah baris, + Tambah Baris untuk jadwal baru. Semua tersimpan di Google Sheet.</span>
     <button onclick="lockTf()">Kunci Lagi</button>
   </div>
 
   <div class="tf-progress"><div class="tf-progress-bar" id="tfProgressBar"></div></div>
-  <p class="tf-progress-text" id="tfProgressText">Progress: <b>0 dari 6 selesai • 0%</b></p>
+  <p class="tf-progress-text" id="tfProgressText">Progress: <b>0 dari 19 selesai • 0%</b></p>
+
+  <section class="card">
+    <h2>Achievement</h2>
+    <div class="ach-grid" id="tfAchieve"></div>
+  </section>
+
+  <section class="card">
+    <h2>Progress per Unit</h2>
+    <div id="tfChartProgress"></div>
+    <h2 style="margin-top:18px">Plan vs Aktual (hari)</h2>
+    <div id="tfChartPlan"></div>
+  </section>
 
   <div class="filters">
     <button class="f-btn active" data-fstatus="all" onclick="setTfStatus('all',this)">Semua</button>
     <button class="f-btn" data-fstatus="done" onclick="setTfStatus('done',this)">✓ Sudah Selesai</button>
     <button class="f-btn" data-fstatus="todo" onclick="setTfStatus('todo',this)">○ Belum Selesai</button>
-    <select class="f-select" id="tfMonth" onchange="applyTfFilter()">
-      <option value="all">Semua bulan</option>
-    </select>
+    <span class="f-sep"></span>
+    <button class="f-btn active" data-fsection="all" onclick="setTfSection('all',this)">Semua Bagian</button>
+    <button class="f-btn" data-fsection="Staging" onclick="setTfSection('Staging',this)">Staging</button>
+    <button class="f-btn" data-fsection="Okt-Nov 2026" onclick="setTfSection('Okt-Nov 2026',this)">Okt–Nov 2026</button>
+    <button class="f-btn" data-fsection="Des 2026" onclick="setTfSection('Des 2026',this)">Des 2026</button>
   </div>
   <p class="f-count" id="tfCount"></p>
+
+  <div style="margin:0 0 10px"><button class="edit-btn" onclick="openTfForm(null)">+ Tambah Baris</button></div>
 
   <section class="card">
     <div class="table-wrap">
       <table id="tfTable">
         <thead>
-          <tr><th>✓</th><th>No</th><th>Equipment</th><th>Model</th><th>Description Action</th><th>IR</th><th>Status Part</th><th>Est Dur</th><th>Day</th><th>Status</th><th>Start Date</th><th>Finish Date</th><th>%</th><th>Aksi</th></tr>
+          <tr><th>✓</th><th>No</th><th>Equipment</th><th>Model</th><th>Description Action</th><th>IR</th><th>Status Part</th><th>Est Dur</th><th>Day</th><th>Status</th><th>Start Date</th><th>Finish Date</th><th>%</th><th>Plan</th><th>Aktual</th><th>Aksi</th></tr>
         </thead>
         <tbody>
           <tr>
@@ -207,40 +250,168 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
             <td>Seal Output differential midle Leak (On Progres); Lock Tailgate Bent (On Progres)</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>01-12-2026</td><td>—</td><td>0%</td>
-          <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button></td></tr>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2440|01-12-2026" onclick="toggleTf(this)">○</button></td><td>2</td><td>DT2440</td><td>785-7</td>
-            <td>Vessel Broken; Sensor Oil Pressure Engine Leak; Hose Cooling to Under Tank Radiator Fatigue; Hose Cylinder Steering RH Fatigue 1ea; Hose Pump Brake Leak; Hose Filter Hydraulic Fatigue; Sensor Flow Screen Leak; Bushing Suspension Rear LH Worn Out; Final Drive LH Leak; Dumping Pad RH Crack</td>
-            <td>—</td><td>—</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>01-12-2026</td><td>—</td><td>0%</td>
-          <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="HDT1145|01-12-2026" onclick="toggleTf(this)">○</button></td><td>3</td><td>HDT1145</td><td>TX480</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="HDT1145|01-12-2026" onclick="toggleTf(this)">○</button></td><td>2</td><td>HDT1145</td><td>TX480</td>
             <td>Bolt Bracket Tank Hydraulic Missing (Done)</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>01-12-2026</td><td>—</td><td>0%</td>
-          <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button></td></tr>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2367|02-12-2026" onclick="toggleTf(this)">○</button></td><td>4</td><td>DT2367</td><td>785-7</td>
-            <td>Bushing Torquerod RH Broken; Bushing Torquerod LH Worn Out; Coupling Pipe Filter Hydraulic Leak; Base Filter T/M Leak; Housing Filter Screen Damage; Pipe Pump Hoist Leak; Bushing Linkage Steering LH Worn Out; Fuel Tank Bottom Crack; Hose Oil Brake Return Leak; Coupling Pipe B/C Rear LH Leak; Cover Safety Drain Fuel Tank Missing; Front Hub Wheel RH LH Leak; Hose Slack Adjuster LH Fatigue 2ea; Regulator Window Not Fuction; Front Vessel Crack; Spring Loaded Mufler Corossion; Seal Input Differential Leak</td>
-            <td>—</td><td>—</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>02-12-2026</td><td>—</td><td>0%</td>
-          <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="HDT2054|02-12-2026" onclick="toggleTf(this)">○</button></td><td>5</td><td>HDT2054</td><td>RTH100</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="HDT2054|02-12-2026" onclick="toggleTf(this)">○</button></td><td>3</td><td>HDT2054</td><td>RTH100</td>
             <td>Output Diff Midle Leak; Cup Tank Wiper Missing; Safety Guard Drive Shaft Rear Bent</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>02-12-2026</td><td>—</td><td>0%</td>
-          <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button></td></tr>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="HDT1137|03-12-2026" onclick="toggleTf(this)">○</button></td><td>6</td><td>HDT1137</td><td>TX480</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="HDT1137|03-12-2026" onclick="toggleTf(this)">○</button></td><td>4</td><td>HDT1137</td><td>TX480</td>
             <td>Mudguar Rear LH Missing</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>03-12-2026</td><td>—</td><td>0%</td>
-          <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button></td></tr>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2355|21-10-2026" onclick="toggleTf(this)">✓</button></td><td>5</td><td>DT2355</td><td>HD785-7</td>
+            <td>Schedule Line Booring Torque Rod&amp; Welding Hinge Radius ROD</td>
+            <td>—</td><td>READY</td><td>320 jam</td><td>13.33</td>
+            <td style="color:var(--green);font-weight:700">DONE</td><td>21-10-2026</td><td>02-11-2026</td><td>89%</td>
+            <td>9</td><td>8</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2404|24-10-2026" onclick="toggleTf(this)">✓</button></td><td>6</td><td>DT2404</td><td>HD785-7</td>
+            <td>Schedule Line Booring Radius Rod</td>
+            <td>—</td><td>READY</td><td>300 jam</td><td>12.5</td>
+            <td style="color:var(--green);font-weight:700">DONE</td><td>24-10-2026</td><td>04-11-2026</td><td>100%</td>
+            <td>4</td><td>4</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2375|06-11-2026" onclick="toggleTf(this)">✓</button></td><td>7</td><td>DT2375</td><td>HD785-7</td>
+            <td>PCR REPLACE FINAL DRIVE &amp; RESEAL FRONT SUSP LH</td>
+            <td>—</td><td>READY</td><td>96 jam</td><td>4</td>
+            <td style="color:var(--green);font-weight:700">DONE</td><td>06-11-2026</td><td>09-11-2026</td><td>100%</td>
+            <td>3</td><td>3</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2344|08-11-2026" onclick="toggleTf(this)">✓</button></td><td>8</td><td>DT2344</td><td>HD785-7</td>
+            <td>PCR REPLACE FINAL DRIVE LH</td>
+            <td>—</td><td>READY</td><td>72 jam</td><td>3</td>
+            <td style="color:var(--green);font-weight:700">DONE</td><td>08-11-2026</td><td>10-11-2026</td><td>0%</td>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="GR3050|11-11-2026" onclick="toggleTf(this)">○</button></td><td>9</td><td>GR3050</td><td>14M3</td>
+            <td>RESEAL TANDEM RH LH &amp; REPLACE FINAL DRIVE LH</td>
+            <td>—</td><td>—</td><td>48 jam</td><td>2</td>
+            <td style="color:var(--amber2);font-weight:700">In Progress</td><td>11-11-2026</td><td>12-11-2026</td><td>0%</td>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2358|20-11-2026" onclick="toggleTf(this)">✓</button></td><td>10</td><td>DT2358</td><td>HD785-7</td>
+            <td>REBUSHING PIN PIVOT VESSEL
+RECONDISI VESSEL
+RESEAL &amp; REBUSHING CYLINDER STEERING LH LEAK</td>
+            <td>U00343</td><td>—</td><td>—</td><td>—</td>
+            <td style="color:var(--green);font-weight:700">DONE</td><td>20-11-2026</td><td>—</td><td>0%</td>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2375|10-11-2026" onclick="toggleTf(this)">✓</button></td><td>11</td><td>DT2375</td><td>HD785-7</td>
+            <td>REPLACE STEERING VALVE ASSY</td>
+            <td>—</td><td>—</td><td>24 jam</td><td>1</td>
+            <td style="color:var(--green);font-weight:700">DONE</td><td>10-11-2026</td><td>10-11-2026</td><td>0%</td>
+            <td>4</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2360|DES2026" onclick="toggleTf(this)">○</button></td><td>12</td><td>DT2360</td><td>HD785-7</td>
+            <td>REBUSHING TORQUE ROD RH LH &amp; REBUSHING PIN VESSEL</td>
+            <td>U00303</td><td>READY</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2338|DES2026" onclick="toggleTf(this)">○</button></td><td>13</td><td>DT2338</td><td>HD785-7</td>
+            <td>Resperical bearing ,Torque Rod RH,LH,a frame worn out
+REBEARING STEERING CYL RH LH</td>
+            <td>C00191</td><td>READY</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2371|DES2026" onclick="toggleTf(this)">○</button></td><td>14</td><td>DT2371</td><td>HD785-7</td>
+            <td>REPLACE MOUNTING CABIN WORN OUT
+RESEAL &amp; REBUSHING CYLINDER STEERING RH LH
+RESEAL INPUT DIFFERENTIAL LEAK</td>
+            <td>G00150</td><td>READY</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2367|DES2026" onclick="toggleTf(this)">○</button></td><td>15</td><td>DT2367</td><td>HD785-7</td>
+            <td>REBUSHING TORQUE ROD RH LH</td>
+            <td>L00448</td><td>READY</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2444|DES2026" onclick="toggleTf(this)">○</button></td><td>16</td><td>DT2444</td><td>HD785-7</td>
+            <td>REBUSHING TORQUE ROD RH LH</td>
+            <td>G00520</td><td>READY</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2440|DES2026" onclick="toggleTf(this)">○</button></td><td>17</td><td>DT2440</td><td>HD785-7</td>
+            <td>REBUSHING TORQUEROD LOWER RH WORN OUT</td>
+            <td>U00533</td><td>READY</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2357|DES2026" onclick="toggleTf(this)">○</button></td><td>18</td><td>DT2357</td><td>HD785-7</td>
+            <td>REBUSHING TORQUEROD WORN OUT</td>
+            <td>H00346</td><td>READY</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
+            <td>4</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2403|DES2026" onclick="toggleTf(this)">○</button></td><td>19</td><td>DT2403</td><td>HD785-7</td>
+            <td>REBUSHING TORQUEROD LOWER RH WORN OUT</td>
+            <td>C00473</td><td>READY</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
         </tbody>
       </table>
     </div>
+  </section>
+
+  <section class="card" id="tfFormCard" hidden>
+    <h2 id="tfFormTitle">Edit Baris Timeframe</h2>
+    <div class="tf-form">
+      <div><label>Equipment *</label><input id="f-equipment" type="text" placeholder="DT2367"></div>
+      <div><label>Model</label><input id="f-model" type="text" placeholder="HD785-7"></div>
+      <div class="full"><label>Description Action</label><textarea id="f-description" rows="2"></textarea></div>
+      <div><label>IR</label><input id="f-ir" type="text"></div>
+      <div><label>Status Part</label><input id="f-statusPart" type="text" placeholder="READY"></div>
+      <div><label>Est Dur (jam)</label><input id="f-estDur" type="number" min="0" step="1" placeholder="96"></div>
+      <div><label>Day (hari)</label><input id="f-day" type="number" min="0" step="0.5" placeholder="4"></div>
+      <div><label>Status</label><select id="f-status"><option>WAIT CALL</option><option>In Progress</option><option>DONE</option></select></div>
+      <div><label>Bagian</label><select id="f-section"><option>Staging</option><option>Okt-Nov 2026</option><option>Des 2026</option></select></div>
+      <div><label>Start Date</label><input id="f-startDate" type="date"></div>
+      <div><label>Finish Date</label><input id="f-finishDate" type="date"></div>
+      <div><label>Progress (%)</label><input id="f-percent" type="number" min="0" max="100" step="1" placeholder="0"></div>
+      <div><label>Plan (hari)</label><input id="f-planDays" type="number" min="0" step="1"></div>
+      <div><label>Aktual (hari)</label><input id="f-actualDays" type="number" min="0" step="1"></div>
+    </div>
+    <p class="pin-hint">Est Dur / Day / Finish saling menghitung otomatis (Day = hari inklusif Start→Finish, Est Dur = Day × 24).</p>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="edit-btn save" id="tfFormSave" onclick="saveTfForm()">💾 Simpan</button>
+      <button class="edit-btn cancel" onclick="closeTfForm()">✕ Batal</button>
+    </div>
+    <p class="pin-err" id="tfFormErr"></p>
   </section>
   </div>
 
@@ -256,69 +427,179 @@ function showTab(name){
   document.getElementById('btn-timeframe').classList.toggle('active', name === 'timeframe');
 }
 var tfStatusFilter = 'all';
-var MONTH_NAMES = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-function tfRowMonth(row){
-  var d = (row.cells[10] ? row.cells[10].textContent.trim() : '');
-  var m = d.match(/^(\d{2})-(\d{2})-(\d{4})$/);
-  if(!m) return '';
-  return m[3] + '-' + m[2];
+var tfSectionFilter = 'all';
+var tfData = [];
+var tfEditingKey = null;
+
+function escHtml(s){
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-function tfRowDone(row){
-  var st = (row.cells[9] ? row.cells[9].textContent.trim().toUpperCase() : '');
-  var pct = (row.cells[12] ? row.cells[12].textContent.trim() : '');
-  return st === 'DONE' || pct === '100%';
+function tfNum(v){
+  if(v === '' || v === null || v === undefined) return null;
+  var n = Number(v);
+  return isNaN(n) ? null : n;
 }
-function buildTfMonths(){
-  var sel = document.getElementById('tfMonth');
-  var seen = {};
-  var rows = document.querySelectorAll('#tfTable tbody tr');
-  rows.forEach(function(r){
-    var k = tfRowMonth(r);
-    if(k && !seen[k]){
-      seen[k] = true;
-      var opt = document.createElement('option');
-      opt.value = k;
-      var parts = k.split('-');
-      opt.textContent = MONTH_NAMES[parseInt(parts[1],10)-1] + ' ' + parts[0];
-      sel.appendChild(opt);
-    }
+function tfNormDate(s){
+  var t = String(s || '').trim();
+  if(!t) return '';
+  if(/^\d{2}-\d{2}-\d{4}$/.test(t)) return t;
+  var d = new Date(t);
+  if(isNaN(d.getTime())) return t;
+  return tfFmtID(d);
+}
+function tfSectionFromKey(key){
+  if(/\|OKTNOV$/.test(key)) return 'Okt-Nov 2026';
+  if(/\|DES2026$/.test(key)) return 'Des 2026';
+  return 'Staging';
+}
+/* Baca baris statis di halaman jadi data awal (fallback kalau backend belum merespon). */
+function parseStaticTf(){
+  var out = [];
+  document.querySelectorAll('#tfTable tbody tr').forEach(function(row){
+    var btn = row.querySelector('.check-btn');
+    if(!btn) return;
+    var c = row.cells;
+    var key = btn.getAttribute('data-tfkey') || '';
+    var st = c[9] ? c[9].textContent.trim() : '';
+    var pct = tfNum((c[12] ? c[12].textContent : '').replace('%', ''));
+    out.push({
+      key: key,
+      equipment: c[2] ? c[2].textContent.trim() : '',
+      model: c[3] && c[3].textContent.trim() !== '—' ? c[3].textContent.trim() : '',
+      description: c[4] ? c[4].textContent.trim() : '',
+      ir: c[5] && c[5].textContent.trim() !== '—' ? c[5].textContent.trim() : '',
+      statusPart: c[6] && c[6].textContent.trim() !== '—' ? c[6].textContent.trim() : '',
+      estDur: c[7] ? tfNum(c[7].textContent.replace(' jam', '')) : null,
+      day: c[8] ? tfNum(c[8].textContent) : null,
+      status: st,
+      startDate: c[10] ? tfNormDate(c[10].textContent) : '',
+      finishDate: c[11] ? tfNormDate(c[11].textContent) : '',
+      percent: pct === null ? 0 : pct,
+      planDays: c[13] ? tfNum(c[13].textContent) : null,
+      actualDays: c[14] ? tfNum(c[14].textContent) : null,
+      section: tfSectionFromKey(key),
+      done: st.toUpperCase() === 'DONE' || pct === 100
+    });
   });
+  return out;
+}
+function tfRowByKey(key){
+  for(var i = 0; i < tfData.length; i++) if(tfData[i].key === key) return tfData[i];
+  return null;
 }
 function setTfStatus(val, btn){
   tfStatusFilter = val;
   document.querySelectorAll('[data-fstatus]').forEach(function(b){ b.classList.toggle('active', b === btn); });
-  applyTfFilter();
+  renderTfTable();
 }
-function applyTfFilter(){
-  var month = document.getElementById('tfMonth').value;
-  var rows = document.querySelectorAll('#tfTable tbody tr');
-  var shown = 0, done = 0;
-  rows.forEach(function(r){
-    var isDone = tfRowDone(r);
-    if(isDone) done++;
-    var okStatus = tfStatusFilter === 'all' || (tfStatusFilter === 'done' ? isDone : !isDone);
-    var okMonth = month === 'all' || tfRowMonth(r) === month;
-    var show = okStatus && okMonth;
-    r.style.display = show ? '' : 'none';
-    if(show) shown++;
+function setTfSection(val, btn){
+  tfSectionFilter = val;
+  document.querySelectorAll('[data-fsection]').forEach(function(b){ b.classList.toggle('active', b === btn); });
+  renderTfTable();
+}
+function tfRowVisible(x){
+  var okStatus = tfStatusFilter === 'all' || (tfStatusFilter === 'done' ? x.done : !x.done);
+  var okSection = tfSectionFilter === 'all' || x.section === tfSectionFilter;
+  return okStatus && okSection;
+}
+function fmtDayCell(d){
+  if(d === null || d === undefined) return '—';
+  var v = Math.round(Number(d) * 100) / 100;
+  return String(v);
+}
+function fmtDurCell(d){
+  if(d === null || d === undefined) return '—';
+  var v = Math.round(Number(d) * 100) / 100;
+  return v + ' jam';
+}
+function renderTfTable(){
+  var tb = document.querySelector('#tfTable tbody');
+  var html = '';
+  var shown = 0;
+  tfData.forEach(function(x){
+    if(!tfRowVisible(x)) return;
+    shown++;
+    var check = x.done ? '✓' : '○';
+    var cls = x.done ? 'check-btn check-done' : 'check-btn check-todo';
+    if(!tfUnlocked) cls += ' locked';
+    var stCell = x.status.toUpperCase() === 'DONE'
+      ? '<td style="color:var(--green);font-weight:700">DONE</td>'
+      : (x.status === 'In Progress'
+        ? '<td style="color:var(--amber2);font-weight:700">In Progress</td>'
+        : '<td class="status-wait">WAIT CALL</td>');
+    html += '<tr>'
+      + '<td><button class="' + cls + '" data-tfkey="' + escHtml(x.key) + '" onclick="toggleTf(this)">' + check + '</button></td>'
+      + '<td>' + shown + '</td><td>' + escHtml(x.equipment) + '</td><td>' + escHtml(x.model || '—') + '</td>'
+      + '<td>' + escHtml(x.description) + '</td>'
+      + '<td>' + escHtml(x.ir || '—') + '</td><td>' + escHtml(x.statusPart || '—') + '</td>'
+      + '<td>' + fmtDurCell(x.estDur) + '</td><td>' + fmtDayCell(x.day) + '</td>'
+      + stCell
+      + '<td>' + escHtml(x.startDate || '—') + '</td><td>' + escHtml(x.finishDate || '—') + '</td>'
+      + '<td>' + (x.percent === null ? 0 : x.percent) + '%</td>'
+      + '<td>' + (x.planDays === null ? '—' : x.planDays) + '</td><td>' + (x.actualDays === null ? '—' : x.actualDays) + '</td>'
+      + '<td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>';
   });
-  document.getElementById('tfCount').textContent = 'Menampilkan ' + shown + ' dari ' + rows.length + ' baris • ' + done + ' sudah selesai';
+  tb.innerHTML = html;
+  var done = tfData.filter(function(x){ return x.done; }).length;
+  document.getElementById('tfCount').textContent = 'Menampilkan ' + shown + ' dari ' + tfData.length + ' baris • ' + done + ' sudah selesai';
 }
-buildTfMonths();
-applyTfFilter();
+function renderTfStats(){
+  var total = tfData.length;
+  var done = tfData.filter(function(x){ return x.done; }).length;
+  var pct = total ? Math.round(done / total * 100) : 0;
+  var avg = total ? Math.round(tfData.reduce(function(a, x){ return a + (x.percent || 0); }, 0) / total) : 0;
+  document.getElementById('tfProgressBar').style.width = pct + '%';
+  document.getElementById('tfProgressText').innerHTML = 'Progress: <b>' + done + ' dari ' + total + ' selesai • ' + pct + '%</b>';
+  document.getElementById('btn-timeframe').textContent = 'Timeframe (' + total + ' baris)';
+  var sections = ['Staging', 'Okt-Nov 2026', 'Des 2026'];
+  var ach = '<div class="ach-box"><div class="n">' + done + ' / ' + total + '</div><div class="l">Unit selesai (DONE)</div><div class="s">Rata-rata progress ' + avg + '%</div></div>';
+  sections.forEach(function(sec){
+    var rows = tfData.filter(function(x){ return x.section === sec; });
+    if(!rows.length) return;
+    var d = rows.filter(function(x){ return x.done; }).length;
+    var a = Math.round(rows.reduce(function(s, x){ return s + (x.percent || 0); }, 0) / rows.length);
+    ach += '<div class="ach-box"><div class="n">' + d + ' / ' + rows.length + '</div><div class="l">' + sec + '</div><div class="s">' + a + '% rata-rata • ' + rows.filter(function(x){ return x.status === 'In Progress'; }).length + ' in progress</div></div>';
+  });
+  document.getElementById('tfAchieve').innerHTML = ach;
+  /* Chart: progress per unit */
+  var order = { 'Okt-Nov 2026': 0, 'Des 2026': 1, 'Staging': 2 };
+  var sorted = tfData.slice().sort(function(a, b){ return (order[a.section] - order[b.section]) || (a.equipment < b.equipment ? -1 : 1); });
+  var ch = '';
+  sorted.forEach(function(x){
+    var p = x.percent || 0;
+    var cls = p >= 100 ? '' : (p > 0 ? ' mid' : ' low');
+    ch += '<div class="bar-row"><span class="bl">' + escHtml(x.equipment) + '</span><div class="bar-track"><div class="bar-fill' + cls + '" style="width:' + Math.min(100, p) + '%"></div></div><span class="bar-val">' + p + '%</span></div>';
+  });
+  document.getElementById('tfChartProgress').innerHTML = ch || '<p class="f-count">Belum ada data.</p>';
+  /* Chart: plan vs aktual */
+  var withPlan = sorted.filter(function(x){ return (x.planDays || 0) > 0 || (x.actualDays || 0) > 0; });
+  var maxD = 1;
+  withPlan.forEach(function(x){ maxD = Math.max(maxD, x.planDays || 0, x.actualDays || 0); });
+  var ph = '';
+  withPlan.forEach(function(x){
+    var pw = Math.round((x.planDays || 0) / maxD * 100);
+    var aw = Math.round((x.actualDays || 0) / maxD * 100);
+    ph += '<div class="plan-row"><span class="bl">' + escHtml(x.equipment) + '</span><div class="plan-bars">'
+      + '<div class="plan-bar"><span>P</span><div class="bar-track"><div class="bar-fill plan-fill-p" style="width:' + pw + '%"></div></div><span>' + (x.planDays || 0) + '</span></div>'
+      + '<div class="plan-bar"><span>A</span><div class="bar-track"><div class="bar-fill plan-fill-d" style="width:' + aw + '%"></div></div><span>' + (x.actualDays || 0) + '</span></div>'
+      + '</div></div>';
+  });
+  document.getElementById('tfChartPlan').innerHTML = ph || '<p class="f-count">Belum ada hari Plan / Aktual yang terisi.</p>';
+}
+function renderTfAll(){
+  renderTfTable();
+  renderTfStats();
+}
 
 /* Checklist Timeframe publik (PIN + Google Sheet, via Apps Script Inspection). */
 var TF_URL = (window.INSPECTION_CONFIG && window.INSPECTION_CONFIG.APPS_SCRIPT_URL) || '';
 var tfPin = '';
 var tfUnlocked = false;
 
-function tfApiUrl(){
-  return TF_URL;
-}
 function tfRowKey(btn){
   return btn.getAttribute('data-tfkey') || '';
 }
-function tfSetRow(row, done){
+function tfSetRowDom(row, done){
   var btn = row.querySelector('.check-btn');
   if(btn){
     btn.textContent = done ? '✓' : '○';
@@ -334,41 +615,32 @@ function tfSetRow(row, done){
   }
   if(pct) pct.textContent = done ? '100%' : '0%';
 }
-function updateTfProgress(){
-  var rows = document.querySelectorAll('#tfTable tbody tr');
-  var done = 0;
-  rows.forEach(function(r){ if(tfRowDone(r)) done++; });
-  var total = rows.length;
-  var pct = total ? Math.round(done / total * 100) : 0;
-  document.getElementById('tfProgressBar').style.width = pct + '%';
-  document.getElementById('tfProgressText').innerHTML = 'Progress: <b>' + done + ' dari ' + total + ' selesai • ' + pct + '%</b>';
-}
-function loadTfDone(){
-  updateTfProgress();
+function loadTfFull(){
+  renderTfAll();
   if(!TF_URL) return;
-  fetch(TF_URL + '?action=timeframe').then(function(r){ return r.json(); }).then(function(res){
-    if(!res || !res.ok || !res.done) return;
-    document.querySelectorAll('#tfTable tbody tr').forEach(function(row){
-      var btn = row.querySelector('.check-btn');
-      if(!btn) return;
-      var key = tfRowKey(btn);
-      var ov = res.rows ? res.rows[key] : null;
-      if(ov){
-        // Start Date bisa kembali sebagai string tanggal Google ("Tue Dec 01 2026...") — normalisasi ke DD-MM-YYYY.
-        var sd = String(ov.startDate || '');
-        if(sd && !/^\d{2}-\d{2}-\d{4}$/.test(sd)){
-          var d = new Date(sd);
-          if(!isNaN(d.getTime())) sd = tfFmtID(d);
-        }
-        if(sd) row.cells[10].textContent = sd;
-        if(ov.estDur != null) row.cells[7].textContent = ov.estDur + ' jam';
-        if(ov.day != null) row.cells[8].textContent = ov.day;
-        if(ov.finishDate) row.cells[11].textContent = ov.finishDate;
-      }
-      if(res.done[key]) tfSetRow(row, true);
+  fetch(TF_URL + '?action=timeframeFull').then(function(r){ return r.json(); }).then(function(res){
+    if(!res || !res.ok || !Array.isArray(res.rows)) return;
+    tfData = res.rows.map(function(v){
+      return {
+        key: v.key || '',
+        equipment: v.equipment || '',
+        model: v.model || '',
+        description: v.description || '',
+        ir: v.ir || '',
+        statusPart: v.statusPart || '',
+        estDur: tfNum(v.estDur),
+        day: tfNum(v.day),
+        status: v.status || 'WAIT CALL',
+        startDate: tfNormDate(v.startDate),
+        finishDate: tfNormDate(v.finishDate),
+        percent: v.percent === null || v.percent === undefined ? 0 : Number(v.percent),
+        planDays: tfNum(v.planDays),
+        actualDays: tfNum(v.actualDays),
+        section: v.section || tfSectionFromKey(v.key || ''),
+        done: !!v.done
+      };
     });
-    applyTfFilter();
-    updateTfProgress();
+    renderTfAll();
   }).catch(function(){ /* tetap tampil dari snapshot statis */ });
 }
 function unlockTf(){
@@ -397,13 +669,14 @@ function lockTf(){
   document.getElementById('tfPinBox').hidden = false;
   document.getElementById('tfUnlockedBox').hidden = true;
   document.querySelectorAll('.check-btn').forEach(function(b){ b.classList.add('locked'); });
+  closeTfForm();
+}
+function needPin(){
+  document.getElementById('tfPinErr').textContent = 'Buka kunci pakai PIN dulu.';
+  document.getElementById('tfPin').focus();
 }
 function toggleTf(btn){
-  if(!tfUnlocked){
-    document.getElementById('tfPinErr').textContent = 'Buka kunci pakai PIN dulu untuk checklist.';
-    document.getElementById('tfPin').focus();
-    return;
-  }
+  if(!tfUnlocked){ needPin(); return; }
   var row = btn.closest('tr');
   var key = tfRowKey(btn);
   var parts = key.split('|');
@@ -411,9 +684,11 @@ function toggleTf(btn){
   fetch(TF_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'toggleTimeframe', pin: tfPin, key: key, equipment: parts[0] || '', startDate: parts[1] || '' }) })
     .then(function(r){ return r.json(); }).then(function(res){
       if(res && res.ok){
-        tfSetRow(row, !!res.done);
-        applyTfFilter();
-        updateTfProgress();
+        var x = tfRowByKey(key);
+        if(x){ x.done = !!res.done; x.status = res.done ? 'DONE' : 'WAIT CALL'; x.percent = res.done ? 100 : 0; }
+        tfSetRowDom(row, !!res.done);
+        renderTfStats();
+        renderTfTable();
       } else if(res && res.error === 'PIN salah'){
         document.getElementById('tfPinErr').textContent = 'PIN salah.';
         lockTf();
@@ -423,11 +698,10 @@ function toggleTf(btn){
     }).catch(function(){ alert('Gagal menghubungi server, coba lagi.'); })
     .finally(function(){ btn.disabled = false; });
 }
-loadTfDone();
+tfData = parseStaticTf();
+loadTfFull();
 
-/* Edit Start/Durasi Timeframe (PIN + Google Sheet). Rumus dua arah:
-   Day = jumlah hari inklusif Start->Finish, EstDur = Day x 24,
-   Finish = Start + (Day-1) hari. */
+/* Kalkulasi durasi dua arah: Day = hari inklusif Start->Finish, EstDur = Day x 24, Finish = Start + (Day-1) hari. */
 function tfParseID(s){
   var m = String(s || '').trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
   if(!m) return null;
@@ -465,112 +739,134 @@ function tfCalcFromStartFinish(start, finish){
   var day = Math.max(1, diff);
   return { estDur: day * 24, day: day, finish: tfAddDays(start, day - 1) };
 }
-function editTfRow(btn){
-  if(!tfUnlocked){
-    document.getElementById('tfPinErr').textContent = 'Buka kunci pakai PIN dulu untuk mengedit.';
-    document.getElementById('tfPin').focus();
-    return;
-  }
-  var row = btn.closest('tr');
-  if(row.dataset.editing) return;
-  row.dataset.editing = '1';
-  row.dataset.orig = JSON.stringify({
-    estDur: row.cells[7].textContent.trim(),
-    day: row.cells[8].textContent.trim(),
-    start: row.cells[10].textContent.trim(),
-    finish: row.cells[11].textContent.trim()
-  });
-  var startD = tfParseID(row.cells[10].textContent.trim()) || new Date();
-  var finishD = tfParseID(row.cells[11].textContent.trim());
-  var estDurVal = row.cells[7].textContent.trim() === '—' ? '' : row.cells[7].textContent.trim();
-  var dayVal = row.cells[8].textContent.trim() === '—' ? '' : row.cells[8].textContent.trim();
-  row.cells[7].innerHTML = '<input class="tf-input" type="number" min="1" step="1" id="e-estDur" value="' + estDurVal + '" placeholder="jam">';
-  row.cells[8].innerHTML = '<input class="tf-input" type="number" min="1" step="1" id="e-day" value="' + dayVal + '" placeholder="hari">';
-  row.cells[10].innerHTML = '<input class="tf-input date" type="date" id="e-start" value="' + tfFmtISO(startD) + '">';
-  row.cells[11].innerHTML = '<input class="tf-input date" type="date" id="e-finish" value="' + (finishD ? tfFmtISO(finishD) : '') + '">';
-  var aksi = row.cells[13];
-  aksi.innerHTML = '<button class="edit-btn save" onclick="saveTfRow(this)">💾 Simpan</button> <button class="edit-btn cancel" onclick="cancelTfRow(this)">✕ Batal</button>';
-  var syncFromEstDur = function(){
-    var s = tfParseISO(document.getElementById('e-start').value);
-    var r = tfCalcFromStartDur(s || startD, document.getElementById('e-estDur').value);
-    document.getElementById('e-day').value = r.day;
-    document.getElementById('e-finish').value = tfFmtISO(r.finish);
-    document.getElementById('e-estDur').value = r.estDur;
-  };
-  var syncFromDay = function(){
-    var s = tfParseISO(document.getElementById('e-start').value);
-    var r = tfCalcFromStartDay(s || startD, document.getElementById('e-day').value);
-    document.getElementById('e-estDur').value = r.estDur;
-    document.getElementById('e-finish').value = tfFmtISO(r.finish);
-  };
-  var syncFromStart = function(){
-    var s = tfParseISO(document.getElementById('e-start').value);
-    if(!s) return;
-    var r = tfCalcFromStartDay(s, document.getElementById('e-day').value || 1);
-    document.getElementById('e-estDur').value = r.estDur;
-    document.getElementById('e-finish').value = tfFmtISO(r.finish);
-  };
-  var syncFromFinish = function(){
-    var s = tfParseISO(document.getElementById('e-start').value);
-    var f = tfParseISO(document.getElementById('e-finish').value);
-    if(!s || !f) return;
-    var r = tfCalcFromStartFinish(s, f);
-    document.getElementById('e-day').value = r.day;
-    document.getElementById('e-estDur').value = r.estDur;
-    document.getElementById('e-finish').value = tfFmtISO(r.finish);
-  };
-  document.getElementById('e-estDur').addEventListener('change', syncFromEstDur);
-  document.getElementById('e-day').addEventListener('change', syncFromDay);
-  document.getElementById('e-start').addEventListener('change', syncFromStart);
-  document.getElementById('e-finish').addEventListener('change', syncFromFinish);
+
+/* Form edit / tambah baris Timeframe (semua field, PIN + Google Sheet). */
+function openTfForm(key){
+  if(!tfUnlocked){ needPin(); return; }
+  tfEditingKey = key;
+  var x = key ? tfRowByKey(key) : null;
+  document.getElementById('tfFormTitle').textContent = x ? ('Edit Baris — ' + x.equipment) : 'Tambah Baris Timeframe';
+  document.getElementById('f-equipment').value = x ? x.equipment : '';
+  document.getElementById('f-model').value = x ? x.model : '';
+  document.getElementById('f-description').value = x ? x.description : '';
+  document.getElementById('f-ir').value = x ? x.ir : '';
+  document.getElementById('f-statusPart').value = x ? x.statusPart : '';
+  document.getElementById('f-estDur').value = x && x.estDur !== null ? x.estDur : '';
+  document.getElementById('f-day').value = x && x.day !== null ? x.day : '';
+  document.getElementById('f-status').value = x ? x.status : 'WAIT CALL';
+  document.getElementById('f-section').value = x ? x.section : 'Staging';
+  document.getElementById('f-startDate').value = x && x.startDate ? tfFmtISO(tfParseID(x.startDate)) : '';
+  document.getElementById('f-finishDate').value = x && x.finishDate ? tfFmtISO(tfParseID(x.finishDate)) : '';
+  document.getElementById('f-percent').value = x ? x.percent : 0;
+  document.getElementById('f-planDays').value = x && x.planDays !== null ? x.planDays : '';
+  document.getElementById('f-actualDays').value = x && x.actualDays !== null ? x.actualDays : '';
+  document.getElementById('tfFormErr').textContent = '';
+  document.getElementById('tfFormCard').hidden = false;
+  document.getElementById('tfFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-function cancelTfRow(btn){
-  var row = btn.closest('tr');
-  var orig = JSON.parse(row.dataset.orig || '{}');
-  row.cells[7].textContent = orig.estDur || '—';
-  row.cells[8].textContent = orig.day || '—';
-  row.cells[10].textContent = orig.start || '—';
-  row.cells[11].textContent = orig.finish || '—';
-  row.cells[13].innerHTML = '<button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button>';
-  delete row.dataset.editing;
-  delete row.dataset.orig;
+function closeTfForm(){
+  tfEditingKey = null;
+  document.getElementById('tfFormCard').hidden = true;
 }
-function saveTfRow(btn){
-  if(!tfUnlocked){ lockTf(); return; }
-  var row = btn.closest('tr');
-  var checkBtn = row.querySelector('.check-btn');
-  var key = checkBtn ? tfRowKey(checkBtn) : '';
-  var parts = key.split('|');
-  var startISO = document.getElementById('e-start').value;
-  var startD = tfParseISO(startISO);
-  var estDur = document.getElementById('e-estDur').value;
-  if(!startD || !estDur){
-    alert('Isi Start Date dan Est Dur dulu.');
-    return;
+function tfFormSync(from){
+  var s = tfParseISO(document.getElementById('f-startDate').value);
+  var f = tfParseISO(document.getElementById('f-finishDate').value);
+  if(!s) return;
+  if(from === 'estDur'){
+    var r = tfCalcFromStartDur(s, document.getElementById('f-estDur').value);
+    document.getElementById('f-day').value = r.day;
+    document.getElementById('f-estDur').value = r.estDur;
+    document.getElementById('f-finishDate').value = tfFmtISO(r.finish);
+  } else if(from === 'day'){
+    var r2 = tfCalcFromStartDay(s, document.getElementById('f-day').value);
+    document.getElementById('f-estDur').value = r2.estDur;
+    document.getElementById('f-finishDate').value = tfFmtISO(r2.finish);
+  } else if(from === 'start'){
+    var d = document.getElementById('f-day').value || 1;
+    var r3 = tfCalcFromStartDay(s, d);
+    document.getElementById('f-estDur').value = r3.estDur;
+    document.getElementById('f-finishDate').value = tfFmtISO(r3.finish);
+  } else if(from === 'finish' && f){
+    var r4 = tfCalcFromStartFinish(s, f);
+    document.getElementById('f-day').value = r4.day;
+    document.getElementById('f-estDur').value = r4.estDur;
+    document.getElementById('f-finishDate').value = tfFmtISO(r4.finish);
   }
+}
+document.getElementById('f-estDur').addEventListener('change', function(){ tfFormSync('estDur'); });
+document.getElementById('f-day').addEventListener('change', function(){ tfFormSync('day'); });
+document.getElementById('f-startDate').addEventListener('change', function(){ tfFormSync('start'); });
+document.getElementById('f-finishDate').addEventListener('change', function(){ tfFormSync('finish'); });
+function saveTfForm(){
+  if(!tfUnlocked){ needPin(); return; }
+  var err = document.getElementById('tfFormErr');
+  var equipment = document.getElementById('f-equipment').value.trim();
+  if(!equipment){ err.textContent = 'Equipment wajib diisi.'; return; }
+  var startISO = document.getElementById('f-startDate').value;
+  var finishISO = document.getElementById('f-finishDate').value;
+  var body = {
+    pin: tfPin,
+    equipment: equipment,
+    model: document.getElementById('f-model').value.trim(),
+    description: document.getElementById('f-description').value.trim(),
+    ir: document.getElementById('f-ir').value.trim(),
+    statusPart: document.getElementById('f-statusPart').value.trim(),
+    estDur: document.getElementById('f-estDur').value,
+    day: document.getElementById('f-day').value,
+    status: document.getElementById('f-status').value,
+    section: document.getElementById('f-section').value,
+    startDate: startISO ? tfFmtID(tfParseISO(startISO)) : '',
+    finishDate: finishISO ? tfFmtID(tfParseISO(finishISO)) : '',
+    percent: document.getElementById('f-percent').value,
+    planDays: document.getElementById('f-planDays').value,
+    actualDays: document.getElementById('f-actualDays').value
+  };
+  var btn = document.getElementById('tfFormSave');
   btn.disabled = true;
   btn.textContent = 'Menyimpan…';
-  fetch(TF_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'updateTimeframe', pin: tfPin, key: key, equipment: parts[0] || '', startDate: tfFmtID(startD), estDur: Number(estDur) }) })
+  if(tfEditingKey){
+    body.action = 'updateTimeframeRow';
+    body.key = tfEditingKey;
+  } else {
+    body.action = 'addTimeframeRow';
+  }
+  fetch(TF_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) })
     .then(function(r){ return r.json(); }).then(function(res){
       if(res && res.ok){
-        row.cells[7].textContent = res.estDur + ' jam';
-        row.cells[8].textContent = res.day;
-        row.cells[10].textContent = res.startDate;
-        row.cells[11].textContent = res.finishDate;
-        row.cells[13].innerHTML = '<button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button>';
-        delete row.dataset.editing;
-        delete row.dataset.orig;
-        applyTfFilter();
+        closeTfForm();
+        loadTfFull();
+      } else if(res && res.error === 'PIN salah'){
+        err.textContent = 'PIN salah.';
+        lockTf();
+      } else {
+        err.textContent = 'Gagal menyimpan: ' + (res && res.error ? res.error : 'coba lagi');
+      }
+    }).catch(function(){ err.textContent = 'Gagal menghubungi server, coba lagi.'; })
+    .finally(function(){ btn.disabled = false; btn.textContent = '💾 Simpan'; });
+}
+function editTfRow(btn){
+  var row = btn.closest('tr');
+  var checkBtn = row ? row.querySelector('.check-btn') : null;
+  openTfForm(checkBtn ? tfRowKey(checkBtn) : null);
+}
+function deleteTfRowBtn(btn){
+  if(!tfUnlocked){ needPin(); return; }
+  var row = btn.closest('tr');
+  var checkBtn = row ? row.querySelector('.check-btn') : null;
+  var key = checkBtn ? tfRowKey(checkBtn) : '';
+  var x = tfRowByKey(key);
+  if(!key || !confirm('Hapus baris ' + (x ? x.equipment : key) + ' dari Timeframe?')) return;
+  fetch(TF_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'deleteTimeframeRow', pin: tfPin, key: key }) })
+    .then(function(r){ return r.json(); }).then(function(res){
+      if(res && res.ok){
+        loadTfFull();
       } else if(res && res.error === 'PIN salah'){
         document.getElementById('tfPinErr').textContent = 'PIN salah.';
         lockTf();
-        cancelTfRow(btn);
       } else {
-        alert('Gagal menyimpan: ' + (res && res.error ? res.error : 'coba lagi'));
-        btn.disabled = false;
-        btn.textContent = '💾 Simpan';
+        alert('Gagal menghapus: ' + (res && res.error ? res.error : 'coba lagi'));
       }
-    }).catch(function(){ alert('Gagal menghubungi server, coba lagi.'); btn.disabled = false; btn.textContent = '💾 Simpan'; });
+    }).catch(function(){ alert('Gagal menghubungi server, coba lagi.'); });
 }
 </script>
 </body>
