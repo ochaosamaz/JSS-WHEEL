@@ -108,9 +108,18 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
 .gantt-unsched .u-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--border);border-radius:10px;margin:6px 0;font-size:13px;background:var(--card2)}
 .gantt-unsched .u-row b{white-space:nowrap}
 .gantt-unsched .u-row span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#tfTable{min-width:980px}
-#tfTable td:nth-child(4){min-width:200px}
+body{overflow-x:hidden}
+.tf-table-card{width:calc(100vw - 24px);max-width:none;margin-left:calc(50% - 50vw + 12px)}
+#tfTable{min-width:860px}
+#tfTable th,#tfTable td{padding:6px 7px}
+#tfTable td:nth-child(5){min-width:200px}
 #tfTable td:nth-child(11),#tfTable td:nth-child(12){white-space:nowrap}
+@media (max-width:640px){
+  #tfTable th:nth-child(4),#tfTable td:nth-child(4),
+  #tfTable th:nth-child(6),#tfTable td:nth-child(6),
+  #tfTable th:nth-child(14),#tfTable td:nth-child(14),
+  #tfTable th:nth-child(15),#tfTable td:nth-child(15){display:none}
+}
 
 
 .tf-group td{background:var(--card2);font-weight:800;font-size:13px;color:var(--amber2);text-transform:uppercase;letter-spacing:.03em}
@@ -281,7 +290,7 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
 
   <div style="margin:0 0 10px"><button class="edit-btn" onclick="openTfForm(null)">+ Tambah Baris</button></div>
 
-  <section class="card">
+  <section class="card tf-table-card">
     <div class="table-wrap">
       <table id="tfTable">
         <thead>
