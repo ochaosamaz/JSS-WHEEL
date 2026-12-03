@@ -418,7 +418,7 @@ function renderCharts(view) {
       // tengah donut — keduanya pakai warna teks tema, terbaca di dark dan
       // light mode. Dipilih pendekatan ini (alternatif yang diterima).
       title: {
-        text: s.coverage + "%", subtext: "PO coverage",
+        text: s.coverage + "%", subtext: "Coverage",
         left: "center", top: "36%",
         textStyle: { color: cssVar("--text"), fontSize: 20, fontWeight: 800 },
         subtextStyle: { color: cssVar("--muted"), fontSize: 10 }
