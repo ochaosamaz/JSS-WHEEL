@@ -238,7 +238,51 @@ async function loadLive() {
   renderAll();
 }
 
-/* ---------- Render ---------- */
+/* ---------- Render (atomik) ----------
+ * Satu pass render = SATU objek view yang dibangun sekali dari S.
+ * Semua seksi (KPI, kartu modul, attention, tabel sumber, chart) hanya
+ * membaca view itu — tidak ada seksi yang membaca S langsung atau
+ * menghitung ulang dari dataset lain, jadi angka snapshot dan live
+ * tidak mungkin tercampur dalam satu tampilan.
+ * Definisi findings = sama seperti halaman Inspection (app.js:640):
+ * meta.totalFinding (distinct WO keseluruhan dari MASTER) bila ada,
+ * fallback distinct WO dari lines. Diverifikasi langsung: di tiap
+ * dataset, kedua cara ini menghasilkan angka yang sama (snapshot dan
+ * live masing-masing konsisten); selisih 1 WO antara snapshot dan live
+ * adalah beda generasi data, bukan beda definisi — jadi satu pass tidak
+ * akan pernah menampilkan angka snapshot di satu seksi dan angka live
+ * di seksi lain.
+ */
+let LAST_VIEW = null;
+function buildView() {
+  const sh = S.shutdown.live || S.shutdown.snap;
+  const ins = S.inspection.live || S.inspection.snap;
+  const bse = S.bse.live || S.bse.snap;
+  const syncs = [S.shutdown.syncAt, S.inspection.syncAt, S.bse.syncAt, S.staging.syncAt].filter(Boolean);
+  const latestSync = syncs.sort().pop() || null;
+  const latestSnap = ["shutdown", "inspection", "bse", "staging"].map(snapDate).filter(Boolean).sort().pop() || "";
+  return {
+    liveCount: liveCount(),
+    latestSync, latestSnap,
+    shutdown: sh ? shutdownStats(sh) : null,
+    shutdownSrc: srcLabel("shutdown"),
+    shutdownSnap: snapDate("shutdown"),
+    shutdownLive: S.shutdown.liveOk,
+    inspection: ins ? orderStats(ins) : null,
+    inspectionSrc: srcLabel("inspection"),
+    inspectionSnap: snapDate("inspection"),
+    inspectionLive: S.inspection.liveOk,
+    bse: bse ? orderStats(bse) : null,
+    bseSrc: srcLabel("bse"),
+    bseSnap: snapDate("bse"),
+    bseLive: S.bse.liveOk,
+    staging: S.staging.entries,
+    stagingTf: S.staging.tf,
+    stagingTfOk: S.staging.tfOk,
+    stagingSrc: srcLabel("staging"),
+    stagingSnap: snapDate("staging"),
+  };
+}
 const MOD_URL = { shutdown: "./shutdown/", inspection: "./inspection/", staging: "./staging/", bse: "./bse/" };
 function srcLabel(mod) {
   const st = S[mod];
@@ -253,41 +297,37 @@ function snapDate(mod) {
   return "";
 }
 function renderAll() {
-  renderSyncUI();
-  renderKPIs();
-  renderShutdownCard();
-  renderInspectionCard();
-  renderStagingCard();
-  renderBseCard();
-  renderAttention();
-  renderSources();
-  renderCharts();
+  LAST_VIEW = buildView();
+  const v = LAST_VIEW;
+  renderSyncUI(v);
+  renderKPIs(v);
+  renderShutdownCard(v);
+  renderInspectionCard(v);
+  renderStagingCard(v);
+  renderBseCard(v);
+  renderAttention(v);
+  renderSources(v);
+  renderCharts(v);
 }
-function renderSyncUI() {
-  const n = liveCount();
+function renderSyncUI(v) {
+  const n = v.liveCount;
   const dot = $("#syncDot"), txt = $("#syncText"), lu = $("#lastUpdate"), mini = $("#syncMini");
-  const syncs = [S.shutdown.syncAt, S.inspection.syncAt, S.bse.syncAt, S.staging.syncAt].filter(Boolean);
-  const latestSync = syncs.sort().pop();
-  const latestSnap = ["shutdown", "inspection", "bse", "staging"].map(snapDate).filter(Boolean).sort().pop() || "";
   if (dot) dot.className = "sync-dot " + (n === 4 ? "live" : n > 0 ? "part" : "");
   if (txt) txt.textContent = n === 4 ? "Live: 4/4 modul" : n > 0 ? `Live ${n}/4 modul • sisanya snapshot` : "Snapshot lokal";
-  if (lu) lu.textContent = "Update terakhir: " + (latestSync ? fmtDateTime(latestSync) : (latestSnap ? fmtDate(latestSnap) + " (snapshot)" : "—"));
-  if (mini) mini.textContent = (n ? `Live ${n}/4 modul` : "Snapshot lokal") + " • snapshot terbaru " + (latestSnap ? fmtDate(latestSnap) : "—");
+  if (lu) lu.textContent = "Update terakhir: " + (v.latestSync ? fmtDateTime(v.latestSync) : (v.latestSnap ? fmtDate(v.latestSnap) + " (snapshot)" : "—"));
+  if (mini) mini.textContent = (n ? `Live ${n}/4 modul` : "Snapshot lokal") + " • snapshot terbaru " + (v.latestSnap ? fmtDate(v.latestSnap) : "—");
   const d = $("#todayDate"); if (d) d.textContent = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const f = $("#freshInfo"); if (f) f.textContent = latestSync ? "Sinkronisasi live aktif • " + fmtDateTime(latestSync) : "Menampilkan snapshot • terakhir " + (latestSnap ? fmtDate(latestSnap) : "—");
+  const f = $("#freshInfo"); if (f) f.textContent = v.latestSync ? "Sinkronisasi live aktif • " + fmtDateTime(v.latestSync) : "Menampilkan snapshot • terakhir " + (v.latestSnap ? fmtDate(v.latestSnap) : "—");
 }
 function kpiCard(label, value, sub, src, color, icon, href) {
   return `<a class="kpi" href="${href}" style="--kc:${color}"><span class="ic">${icon}</span><div class="l">${esc(label)}</div><div class="v">${value}</div><div class="s">${sub}</div><div class="src">${esc(src)}</div></a>`;
 }
-function renderKPIs() {
+function renderKPIs(v) {
   const el = $("#kpiGrid"); if (!el) return;
-  const sh = S.shutdown.live || S.shutdown.snap;
-  const ins = S.inspection.live || S.inspection.snap;
-  const bse = S.bse.live || S.bse.snap;
-  const shS = sh ? shutdownStats(sh) : null;
-  const inS = ins ? orderStats(ins) : null;
-  const bsS = bse ? orderStats(bse) : null;
-  const st = S.staging.entries;
+  const shS = v.shutdown;
+  const inS = v.inspection;
+  const bsS = v.bse;
+  const st = v.staging;
   el.innerHTML =
     kpiCard("Active Shutdown Projects", shS ? fmtNum(shS.projects) : "—", shS ? shS.units.map(u => u.key).join(" • ") : "tidak tersedia", "JSS Shutdown", "#3B82F6", ICON.wrench, "./shutdown/") +
     kpiCard("Total Shutdown Jobs", shS ? fmtNum(shS.jobs) : "—", shS ? `${fmtNum(shS.done)} selesai (${shS.pct}%)` : "tidak tersedia", "JSS Shutdown", "#3B82F6", ICON.wrench, "./shutdown/") +
@@ -299,11 +339,10 @@ function renderKPIs() {
 function modFoot(mod, updText) {
   return `<div class="mod-foot"><span class="upd">${updText}</span><span class="open-btn">Open Module ${ICON.arrow}</span></div>`;
 }
-function renderShutdownCard() {
+function renderShutdownCard(v) {
   const card = $("#modShutdown"); if (!card) return;
-  const data = S.shutdown.live || S.shutdown.snap;
-  if (!data) { card.querySelector(".mod-body").innerHTML = `<div class="empty">Data shutdown tidak tersedia.</div>`; return; }
-  const s = shutdownStats(data);
+  const s = v.shutdown;
+  if (!s) { card.querySelector(".mod-body").innerHTML = `<div class="empty">Data shutdown tidak tersedia.</div>`; return; }
   card.querySelector(".mod-body").innerHTML =
     `<div class="mod-stats">
       <div class="mstat"><div class="l">Proyek aktif</div><div class="v">${fmtNum(s.projects)}</div><div class="s">shutdown</div></div>
@@ -314,13 +353,12 @@ function renderShutdownCard() {
       <div class="mstat"><div class="l">Est. Finish</div><div class="v" style="font-size:14px">${s.units.length ? fmtDate(s.units.map(u => u.estFinish).filter(Boolean).sort().pop() || "") : "—"}</div><div class="s">paling akhir</div></div>
     </div>` +
     s.units.map(u => `<div class="unit-row"><div class="ur-top"><span><b>${esc(u.key)}</b> • ${esc(u.model)} • ${u.done}/${u.jobs} job</span><b>${u.pct}%</b></div><div class="progress"><i style="width:${u.pct}%"></i></div>${u.problem ? `<div class="note" style="margin-top:4px;color:var(--accent2)">Problem/Pending: ${esc(u.problem)}</div>` : ""}</div>`).join("");
-  card.querySelector(".mod-foot").outerHTML = modFoot("shutdown", `${srcLabel("shutdown")} • ${s.latestReport ? "laporan " + fmtDate(s.latestReport) : ""}`);
+  card.querySelector(".mod-foot").outerHTML = modFoot("shutdown", `${v.shutdownSrc} • ${s.latestReport ? "laporan " + fmtDate(s.latestReport) : ""}`);
 }
-function renderInspectionCard() {
+function renderInspectionCard(v) {
   const card = $("#modInspection"); if (!card) return;
-  const data = S.inspection.live || S.inspection.snap;
-  if (!data) { card.querySelector(".mod-body").innerHTML = `<div class="empty">Data inspection tidak tersedia.</div>`; return; }
-  const s = orderStats(data);
+  const s = v.inspection;
+  if (!s) { card.querySelector(".mod-body").innerHTML = `<div class="empty">Data inspection tidak tersedia.</div>`; return; }
   card.querySelector(".mod-body").innerHTML =
     `<div class="mod-stats">
       <div class="mstat"><div class="l">Total order</div><div class="v">${fmtNum(s.orders)}</div><div class="s">${fmtNum(s.ir)} IR</div></div>
@@ -330,26 +368,25 @@ function renderInspectionCard() {
       <div class="mstat"><div class="l">Belum PO</div><div class="v">${fmtNum(s.withoutPO)}</div><div class="s">order</div></div>
       <div class="mstat"><div class="l">Outstanding</div><div class="v">${fmtM(s.outstanding)}</div><div class="s">dari ${fmtM(s.totalValue)}</div></div>
     </div><div class="chart" id="chInspDonut"></div>`;
-  card.querySelector(".mod-foot").outerHTML = modFoot("inspection", `${srcLabel("inspection")} • snapshot ${fmtDate(s.snapshot)}`);
+  card.querySelector(".mod-foot").outerHTML = modFoot("inspection", `${v.inspectionSrc} • snapshot ${fmtDate(v.inspectionSnap)}`);
 }
-function renderStagingCard() {
+function renderStagingCard(v) {
   const card = $("#modStaging"); if (!card) return;
-  const st = S.staging.entries;
+  const st = v.staging;
   if (!st) { card.querySelector(".mod-body").innerHTML = `<div class="empty">Data staging tidak tersedia.</div>`; return; }
-  const tfWaiting = S.staging.tf ? S.staging.tf.filter(r => r.section === "Staging" && r.status !== "DONE").length : null;
+  const tfWaiting = v.stagingTf ? v.stagingTf.filter(r => r.section === "Staging" && r.status !== "DONE").length : null;
   card.querySelector(".mod-body").innerHTML =
     `<div class="mod-stats">
       <div class="mstat"><div class="l">Entri staging</div><div class="v">${fmtNum(st.entries)}</div><div class="s">unit</div></div>
       <div class="mstat"><div class="l">Total temuan</div><div class="v">${fmtNum(st.findings)}</div><div class="s">temuan WA</div></div>
       <div class="mstat"><div class="l">Menunggu proses</div><div class="v">${tfWaiting === null ? "—" : fmtNum(tfWaiting)}</div><div class="s">${tfWaiting === null ? "status Timeframe tidak tersedia" : "draft Timeframe WAIT CALL"}</div></div>
     </div><div class="chart" id="chStagingTop"></div>`;
-  card.querySelector(".mod-foot").outerHTML = modFoot("staging", `${srcLabel("staging")} • update terakhir ${fmtDate(st.latest)}`);
+  card.querySelector(".mod-foot").outerHTML = modFoot("staging", `${v.stagingSrc} • update terakhir ${fmtDate(st.latest)}`);
 }
-function renderBseCard() {
+function renderBseCard(v) {
   const card = $("#modBse"); if (!card) return;
-  const data = S.bse.live || S.bse.snap;
-  if (!data) { card.querySelector(".mod-body").innerHTML = `<div class="empty">Data BSE tidak tersedia.</div>`; return; }
-  const s = orderStats(data);
+  const s = v.bse;
+  if (!s) { card.querySelector(".mod-body").innerHTML = `<div class="empty">Data BSE tidak tersedia.</div>`; return; }
   card.querySelector(".mod-body").innerHTML =
     `<div class="mod-stats">
       <div class="mstat"><div class="l">Total order</div><div class="v">${fmtNum(s.orders)}</div><div class="s">${fmtNum(s.ir)} IR</div></div>
@@ -359,19 +396,26 @@ function renderBseCard() {
       <div class="mstat"><div class="l">Outstanding</div><div class="v">${fmtM(s.outstanding)}</div><div class="s">dari ${fmtM(s.totalValue)}</div></div>
       <div class="mstat"><div class="l">Baris diterima</div><div class="v">${fmtNum(s.done)}</div><div class="s">baris Done Supply</div></div>
     </div><div class="chart" id="chBseStack"></div>`;
-  card.querySelector(".mod-foot").outerHTML = modFoot("bse", `${srcLabel("bse")} • snapshot ${fmtDate(s.snapshot)}`);
+  card.querySelector(".mod-foot").outerHTML = modFoot("bse", `${v.bseSrc} • snapshot ${fmtDate(v.bseSnap)}`);
 }
-function renderCharts() {
+function renderCharts(view) {
+  // Chart memakai view yang sama dengan seksi teks (LAST_VIEW bila dipanggil
+  // dari toggle tema) — angka chart tidak boleh berasal dari dataset lain.
+  const v = view || LAST_VIEW || buildView();
   // Inspection PO donut
-  const ins = S.inspection.live || S.inspection.snap;
+  const ins = v.inspection;
   if (ins) {
-    const s = orderStats(ins);
+    const s = ins;
     renderChart("chInspDonut", {
       tooltip: { trigger: "item", formatter: p => `${p.name}: ${fmtNum(p.value)} order (${p.percent}%)` },
       legend: { bottom: 0, icon: "circle", itemWidth: 8, itemHeight: 8, itemGap: 10, textStyle: { fontSize: 10 } },
       series: [{
-        type: "pie", radius: ["50%", "70%"], center: ["50%", "46%"],
-        label: { color: "#fff", fontSize: 11, position: "inside", formatter: "{d}%" },
+        type: "pie", radius: ["42%", "70%"], center: ["50%", "46%"],
+        // Label persen bulat (bukan "62.04%") + ring lebih tebal: teks muat
+        // sepenuhnya di dalam slice berwarna, jadi putih-di-warna selalu
+        // terbaca di dark maupun light mode (sebelumnya ujung teks keluar
+        // dari ring tipis dan hilang di latar putih light mode).
+        label: { color: "#fff", fontSize: 12, fontWeight: 700, position: "inside", formatter: p => Math.round(p.percent) + "%" },
         itemStyle: { borderColor: cssVar("--card"), borderWidth: 2 },
         data: [
           { value: s.withPO, name: "Sudah PO", itemStyle: { color: "#22C55E" } },
@@ -381,7 +425,7 @@ function renderCharts() {
     });
   }
   // Staging top 5 units
-  const st = S.staging.entries;
+  const st = v.staging;
   if (st) {
     const top = st.top.slice(0, 5);
     renderChart("chStagingTop", {
@@ -397,9 +441,9 @@ function renderCharts() {
     });
   }
   // BSE stacked status bar
-  const bse = S.bse.live || S.bse.snap;
+  const bse = v.bse;
   if (bse) {
-    const s = orderStats(bse);
+    const s = bse;
     const STAGES = [
       { k: "No Status", color: "#64748B" }, { k: "Waiting RO", color: "#38BDF8" },
       { k: "Waiting Supply", color: "#F59E0B" }, { k: "Partial Received", color: "#2DD4BF" },
@@ -421,32 +465,31 @@ function renderCharts() {
     });
   }
 }
-function renderAttention() {
+function renderAttention(v) {
   const el = $("#attList"); if (!el) return;
   const items = [];
-  const sh = S.shutdown.live || S.shutdown.snap;
-  const ins = S.inspection.live || S.inspection.snap;
-  const bse = S.bse.live || S.bse.snap;
+  const sh = v.shutdown;
+  const ins = v.inspection;
+  const bse = v.bse;
   if (sh) {
-    const s = shutdownStats(sh);
-    s.problems.forEach(p => items.push({ sev: "red", icon: ICON.warn, html: `<b>${esc(p.key)}</b> — Problem/Pending: ${esc(p.problem)}`, href: "./shutdown/" }));
+    sh.problems.forEach(p => items.push({ sev: "red", icon: ICON.warn, html: `<b>${esc(p.key)}</b> — Problem/Pending: ${esc(p.problem)}`, href: "./shutdown/" }));
   }
   if (ins) {
-    const s = orderStats(ins);
+    const s = ins;
     if (s.withoutPO) items.push({ sev: "amber", icon: ICON.warn, html: `<b>${fmtNum(s.withoutPO)} order Inspection</b> belum punya PO`, href: "./inspection/" });
     if (s.waitingSupply) items.push({ sev: "amber", icon: ICON.clock, html: `<b>${fmtNum(s.waitingSupply)} order Inspection</b> menunggu supply (PO sudah ada, belum diterima)`, href: "./inspection/" });
     if (s.overdueLines) items.push({ sev: "red", icon: ICON.warn, html: `<b>${fmtNum(s.overdueLines)} baris Inspection (${fmtNum(s.overduePOs)} PO)</b> ETA sudah lewat dan belum diterima`, href: "./inspection/" });
     if (s.noIR) items.push({ sev: "blue", icon: ICON.clip, html: `<b>${fmtNum(s.noIR)} order Inspection</b> belum punya IR`, href: "./inspection/" });
   }
   if (bse) {
-    const s = orderStats(bse);
+    const s = bse;
     if (s.withoutPO) items.push({ sev: "amber", icon: ICON.warn, html: `<b>${fmtNum(s.withoutPO)} order BSE</b> belum punya PO`, href: "./bse/" });
     if (s.waitingSupply) items.push({ sev: "amber", icon: ICON.clock, html: `<b>${fmtNum(s.waitingSupply)} order BSE</b> menunggu supply`, href: "./bse/" });
     if (s.overdueLines) items.push({ sev: "red", icon: ICON.warn, html: `<b>${fmtNum(s.overdueLines)} baris BSE (${fmtNum(s.overduePOs)} PO)</b> ETA sudah lewat dan belum diterima`, href: "./bse/" });
     if (s.snapshot && s.snapshot < todayStr()) items.push({ sev: "blue", icon: ICON.db, html: `<b>Data BSE kedaluwarsa</b> — snapshot ${fmtDate(s.snapshot)}; belum ada upload terbaru`, href: "./bse/" });
   }
-  if (S.staging.entries) {
-    const st = S.staging.entries;
+  if (v.staging) {
+    const st = v.staging;
     items.push({ sev: "amber", icon: ICON.msg, html: `<b>${fmtNum(st.entries)} entri staging (${fmtNum(st.findings)} temuan)</b> menunggu diproses jadi IR / Master Data`, href: "./staging/" });
   }
   if (!items.length) { el.innerHTML = `<div class="empty">Tidak ada perhatian khusus — semua modul normal.</div>`; return; }
@@ -458,28 +501,28 @@ function renderAttention() {
 function srcRow(name, source, snap, records, status, statusCls) {
   return `<tr><td><b>${esc(name)}</b><div class="sub">${esc(source)}</div></td><td>${esc(snap)}</td><td class="num">${records}</td><td><span class="pill ${statusCls}">${esc(status)}</span></td></tr>`;
 }
-function renderSources() {
+function renderSources(v) {
   const el = $("#srcBody"); if (!el) return;
   const rows = [];
-  const sh = S.shutdown.live || S.shutdown.snap;
+  const sh = v.shutdown;
   if (sh) {
-    const s = shutdownStats(sh);
-    rows.push(srcRow("JSS Shutdown", S.shutdown.liveOk ? "Google Sheet: Shutdown DT2445" : "data.json (snapshot)", s.latestReport ? fmtDate(s.latestReport) : "—", `${fmtNum(s.projects)} shutdown • ${fmtNum(s.jobs)} jobs`, S.shutdown.liveOk ? "Live" : "Snapshot", S.shutdown.liveOk ? "live" : "snap"));
+    const s = sh;
+    rows.push(srcRow("JSS Shutdown", v.shutdownLive ? "Google Sheet: Shutdown DT2445" : "data.json (snapshot)", s.latestReport ? fmtDate(s.latestReport) : "—", `${fmtNum(s.projects)} shutdown • ${fmtNum(s.jobs)} jobs`, v.shutdownLive ? "Live" : "Snapshot", v.shutdownLive ? "live" : "snap"));
   } else rows.push(srcRow("JSS Shutdown", "data.json", "—", "—", "Tidak tersedia", "na"));
-  const ins = S.inspection.live || S.inspection.snap;
+  const ins = v.inspection;
   if (ins) {
-    const s = orderStats(ins);
-    rows.push(srcRow("Daily Inspection", s.source || "MASTER_INSPECTION_WHEEL.xlsx", fmtDate(s.snapshot), `${fmtNum(s.orders)} order • ${fmtNum(s.lines)} baris`, S.inspection.liveOk ? "Live" : "Snapshot", S.inspection.liveOk ? "live" : "snap"));
+    const s = ins;
+    rows.push(srcRow("Daily Inspection", s.source || "MASTER_INSPECTION_WHEEL.xlsx", fmtDate(s.snapshot), `${fmtNum(s.orders)} order • ${fmtNum(s.lines)} baris`, v.inspectionLive ? "Live" : "Snapshot", v.inspectionLive ? "live" : "snap"));
   } else rows.push(srcRow("Daily Inspection", "data.json", "—", "—", "Tidak tersedia", "na"));
-  if (S.staging.entries) {
-    const st = S.staging.entries;
-    rows.push(srcRow("Staging Temuan WA", S.staging.tfOk ? "Timeframe Sheet (live) + staging/index.html" : "staging/index.html (statis)", fmtDate(st.latest), `${fmtNum(st.entries)} entri • ${fmtNum(st.findings)} temuan`, S.staging.tfOk ? "Live" : "Snapshot", S.staging.tfOk ? "live" : "snap"));
+  if (v.staging) {
+    const st = v.staging;
+    rows.push(srcRow("Staging Temuan WA", v.stagingTfOk ? "Timeframe Sheet (live) + staging/index.html" : "staging/index.html (statis)", fmtDate(st.latest), `${fmtNum(st.entries)} entri • ${fmtNum(st.findings)} temuan`, v.stagingTfOk ? "Live" : "Snapshot", v.stagingTfOk ? "live" : "snap"));
   } else rows.push(srcRow("Staging Temuan WA", "staging/index.html", "—", "—", "Tidak tersedia", "na"));
-  const bse = S.bse.live || S.bse.snap;
+  const bse = v.bse;
   if (bse) {
-    const s = orderStats(bse);
+    const s = bse;
     const stale = s.snapshot && s.snapshot < todayStr();
-    rows.push(srcRow("Daily Order BSE", s.source || "DAILY_MASTER.xlsx", fmtDate(s.snapshot), `${fmtNum(s.orders)} order • ${fmtNum(s.lines)} baris`, S.bse.liveOk ? "Live" : (stale ? "Snapshot (kedaluwarsa)" : "Snapshot"), S.bse.liveOk ? "live" : "snap"));
+    rows.push(srcRow("Daily Order BSE", s.source || "DAILY_MASTER.xlsx", fmtDate(s.snapshot), `${fmtNum(s.orders)} order • ${fmtNum(s.lines)} baris`, v.bseLive ? "Live" : (stale ? "Snapshot (kedaluwarsa)" : "Snapshot"), v.bseLive ? "live" : "snap"));
   } else rows.push(srcRow("Daily Order BSE", "data.json", "—", "—", "Tidak tersedia", "na"));
   el.innerHTML = rows.join("");
   const lu = $("#srcUpdated"); if (lu) lu.textContent = "Diperbarui: " + new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
