@@ -11,13 +11,13 @@ Main menu hub for ecielbot.my.id (GitHub Pages, repo ochaosamaz/JSS-WHEEL, branc
 - `CNAME` — `ecielbot.my.id`
 - `shutdown/` — copy of the shutdown site (index.html, app.js, style.css, config.js, data.json, README.md). NOTE: logo.png is NOT included in this snapshot (binary, cannot be pushed via the snapshot push tool) — `shutdown/index.html` references `logo.png` twice, so the logo will 404 in /shutdown/ until logo.png is uploaded separately by another method.
 - `inspection/` — verbatim copy of the public Monitoring Daily Inspection site (index.html, app.js, style.css, data.json, README.md).
-- `staging/` — Staging Temuan WA (index.html, inline CSS): 6 entries, 34 temuan, from Catatan_Temuan_WA.md.
+- `staging/` — Staging Temuan WA (index.html, inline CSS): 7 entries, 35 temuan, from Catatan_Temuan_WA.md.
 
 ## Data snapshots (as built, 1 Dec 2026)
 
 - Shutdown: 2 shutdown, 46 jobs — DT2445 56% (26 jobs), GR3050 35% (20 jobs), from shutdown data.json.
 - Inspection: 594 order, 370 IR, Finding 407, snapshot Excel 30 Nov 2026.
-- Staging: HDT1137 (03-12-2026, 1 temuan), HDT2054 (02-12-2026, 3 temuan), DT2367 (02-12-2026, 17 temuan), HDT1145 (01-12-2026, 1 temuan), HDT2043 (30-11-2026, 2 temuan), DT2440 (29-11-2026, 10 temuan).
+- Staging: HDT2023 (03-12-2026, 1 temuan), HDT1137 (03-12-2026, 1 temuan), HDT2054 (02-12-2026, 3 temuan), DT2367 (02-12-2026, 17 temuan), HDT1145 (01-12-2026, 1 temuan), HDT2043 (30-11-2026, 2 temuan), DT2440 (29-11-2026, 10 temuan).
 
 ## Notes
 

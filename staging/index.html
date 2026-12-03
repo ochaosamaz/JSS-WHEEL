@@ -100,11 +100,21 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
   <a class="back" href="../">← Kembali ke Panel Utama</a>
 
   <div class="tabs">
-    <button class="tab-btn active" id="btn-temuan" onclick="showTab('temuan')">Temuan WA (6 entri • 34 temuan)</button>
-    <button class="tab-btn" id="btn-timeframe" onclick="showTab('timeframe')">Timeframe (19 baris)</button>
+    <button class="tab-btn active" id="btn-temuan" onclick="showTab('temuan')">Temuan WA (7 entri • 35 temuan)</button>
+    <button class="tab-btn" id="btn-timeframe" onclick="showTab('timeframe')">Timeframe (20 baris)</button>
   </div>
 
   <div class="tab-panel" id="tab-temuan">
+  <section class="card">
+    <span class="badge">Status: Staging</span>
+    <h2>03-12-2026 — HDT2023</h2>
+    <div class="meta">Model: RTH100 • Jenis: Inspection &amp; PM 1000H • HM: 1019 • Jumlah temuan: 1</div>
+    <div class="meta">Status: Staging (belum diproses, belum masuk KPI Dashboard / Master Data)</div>
+    <ol>
+      <li>Clamp Hose Cooling TMS Corossion</li>
+    </ol>
+  </section>
+
   <section class="card">
     <span class="badge">Status: Staging</span>
     <h2>03-12-2026 — HDT1137</h2>
@@ -210,7 +220,7 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
   </div>
 
   <div class="tf-progress"><div class="tf-progress-bar" id="tfProgressBar"></div></div>
-  <p class="tf-progress-text" id="tfProgressText">Progress: <b>0 dari 19 selesai • 0%</b></p>
+  <p class="tf-progress-text" id="tfProgressText">Progress: <b>6 dari 20 selesai • 30%</b></p>
 
   <section class="card">
     <h2>Achievement</h2>
@@ -274,42 +284,49 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
             <td>—</td><td>—</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2355|21-10-2026" onclick="toggleTf(this)">✓</button></td><td>5</td><td>DT2355</td><td>HD785-7</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="HDT2023|03-12-2026" onclick="toggleTf(this)">○</button></td><td>5</td><td>HDT2023</td><td>RTH100</td>
+            <td>Clamp Hose Cooling TMS Corossion</td>
+            <td>—</td><td>—</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>03-12-2026</td><td>—</td><td>0%</td>
+            <td>—</td><td>—</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2355|21-10-2026" onclick="toggleTf(this)">✓</button></td><td>6</td><td>DT2355</td><td>HD785-7</td>
             <td>Schedule Line Booring Torque Rod&amp; Welding Hinge Radius ROD</td>
             <td>—</td><td>READY</td><td>320 jam</td><td>13.33</td>
             <td style="color:var(--green);font-weight:700">DONE</td><td>21-10-2026</td><td>02-11-2026</td><td>89%</td>
             <td>9</td><td>8</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2404|24-10-2026" onclick="toggleTf(this)">✓</button></td><td>6</td><td>DT2404</td><td>HD785-7</td>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2404|24-10-2026" onclick="toggleTf(this)">✓</button></td><td>7</td><td>DT2404</td><td>HD785-7</td>
             <td>Schedule Line Booring Radius Rod</td>
             <td>—</td><td>READY</td><td>300 jam</td><td>12.5</td>
             <td style="color:var(--green);font-weight:700">DONE</td><td>24-10-2026</td><td>04-11-2026</td><td>100%</td>
             <td>4</td><td>4</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2375|06-11-2026" onclick="toggleTf(this)">✓</button></td><td>7</td><td>DT2375</td><td>HD785-7</td>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2375|06-11-2026" onclick="toggleTf(this)">✓</button></td><td>8</td><td>DT2375</td><td>HD785-7</td>
             <td>PCR REPLACE FINAL DRIVE &amp; RESEAL FRONT SUSP LH</td>
             <td>—</td><td>READY</td><td>96 jam</td><td>4</td>
             <td style="color:var(--green);font-weight:700">DONE</td><td>06-11-2026</td><td>09-11-2026</td><td>100%</td>
             <td>3</td><td>3</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2344|08-11-2026" onclick="toggleTf(this)">✓</button></td><td>8</td><td>DT2344</td><td>HD785-7</td>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2344|08-11-2026" onclick="toggleTf(this)">✓</button></td><td>9</td><td>DT2344</td><td>HD785-7</td>
             <td>PCR REPLACE FINAL DRIVE LH</td>
             <td>—</td><td>READY</td><td>72 jam</td><td>3</td>
             <td style="color:var(--green);font-weight:700">DONE</td><td>08-11-2026</td><td>10-11-2026</td><td>0%</td>
             <td>—</td><td>—</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="GR3050|11-11-2026" onclick="toggleTf(this)">○</button></td><td>9</td><td>GR3050</td><td>14M3</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="GR3050|11-11-2026" onclick="toggleTf(this)">○</button></td><td>10</td><td>GR3050</td><td>14M3</td>
             <td>RESEAL TANDEM RH LH &amp; REPLACE FINAL DRIVE LH</td>
             <td>—</td><td>—</td><td>48 jam</td><td>2</td>
             <td style="color:var(--amber2);font-weight:700">In Progress</td><td>11-11-2026</td><td>12-11-2026</td><td>0%</td>
             <td>—</td><td>—</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2358|20-11-2026" onclick="toggleTf(this)">✓</button></td><td>10</td><td>DT2358</td><td>HD785-7</td>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2358|20-11-2026" onclick="toggleTf(this)">✓</button></td><td>11</td><td>DT2358</td><td>HD785-7</td>
             <td>REBUSHING PIN PIVOT VESSEL
 RECONDISI VESSEL
 RESEAL &amp; REBUSHING CYLINDER STEERING LH LEAK</td>
@@ -318,21 +335,21 @@ RESEAL &amp; REBUSHING CYLINDER STEERING LH LEAK</td>
             <td>—</td><td>—</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2375|10-11-2026" onclick="toggleTf(this)">✓</button></td><td>11</td><td>DT2375</td><td>HD785-7</td>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2375|10-11-2026" onclick="toggleTf(this)">✓</button></td><td>12</td><td>DT2375</td><td>HD785-7</td>
             <td>REPLACE STEERING VALVE ASSY</td>
             <td>—</td><td>—</td><td>24 jam</td><td>1</td>
             <td style="color:var(--green);font-weight:700">DONE</td><td>10-11-2026</td><td>10-11-2026</td><td>0%</td>
             <td>4</td><td>—</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2360|DES2026" onclick="toggleTf(this)">○</button></td><td>12</td><td>DT2360</td><td>HD785-7</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2360|DES2026" onclick="toggleTf(this)">○</button></td><td>13</td><td>DT2360</td><td>HD785-7</td>
             <td>REBUSHING TORQUE ROD RH LH &amp; REBUSHING PIN VESSEL</td>
             <td>U00303</td><td>READY</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
             <td>—</td><td>—</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2338|DES2026" onclick="toggleTf(this)">○</button></td><td>13</td><td>DT2338</td><td>HD785-7</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2338|DES2026" onclick="toggleTf(this)">○</button></td><td>14</td><td>DT2338</td><td>HD785-7</td>
             <td>Resperical bearing ,Torque Rod RH,LH,a frame worn out
 REBEARING STEERING CYL RH LH</td>
             <td>C00191</td><td>READY</td><td>—</td><td>—</td>
@@ -340,7 +357,7 @@ REBEARING STEERING CYL RH LH</td>
             <td>—</td><td>—</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2371|DES2026" onclick="toggleTf(this)">○</button></td><td>14</td><td>DT2371</td><td>HD785-7</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2371|DES2026" onclick="toggleTf(this)">○</button></td><td>15</td><td>DT2371</td><td>HD785-7</td>
             <td>REPLACE MOUNTING CABIN WORN OUT
 RESEAL &amp; REBUSHING CYLINDER STEERING RH LH
 RESEAL INPUT DIFFERENTIAL LEAK</td>
@@ -349,35 +366,35 @@ RESEAL INPUT DIFFERENTIAL LEAK</td>
             <td>—</td><td>—</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2367|DES2026" onclick="toggleTf(this)">○</button></td><td>15</td><td>DT2367</td><td>HD785-7</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2367|DES2026" onclick="toggleTf(this)">○</button></td><td>16</td><td>DT2367</td><td>HD785-7</td>
             <td>REBUSHING TORQUE ROD RH LH</td>
             <td>L00448</td><td>READY</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
             <td>—</td><td>—</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2444|DES2026" onclick="toggleTf(this)">○</button></td><td>16</td><td>DT2444</td><td>HD785-7</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2444|DES2026" onclick="toggleTf(this)">○</button></td><td>17</td><td>DT2444</td><td>HD785-7</td>
             <td>REBUSHING TORQUE ROD RH LH</td>
             <td>G00520</td><td>READY</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
             <td>—</td><td>—</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2440|DES2026" onclick="toggleTf(this)">○</button></td><td>17</td><td>DT2440</td><td>HD785-7</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2440|DES2026" onclick="toggleTf(this)">○</button></td><td>18</td><td>DT2440</td><td>HD785-7</td>
             <td>REBUSHING TORQUEROD LOWER RH WORN OUT</td>
             <td>U00533</td><td>READY</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
             <td>—</td><td>—</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2357|DES2026" onclick="toggleTf(this)">○</button></td><td>18</td><td>DT2357</td><td>HD785-7</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2357|DES2026" onclick="toggleTf(this)">○</button></td><td>19</td><td>DT2357</td><td>HD785-7</td>
             <td>REBUSHING TORQUEROD WORN OUT</td>
             <td>H00346</td><td>READY</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
             <td>4</td><td>—</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2403|DES2026" onclick="toggleTf(this)">○</button></td><td>19</td><td>DT2403</td><td>HD785-7</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2403|DES2026" onclick="toggleTf(this)">○</button></td><td>20</td><td>DT2403</td><td>HD785-7</td>
             <td>REBUSHING TORQUEROD LOWER RH WORN OUT</td>
             <td>C00473</td><td>READY</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
