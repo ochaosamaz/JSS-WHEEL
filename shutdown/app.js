@@ -93,7 +93,7 @@ function fmtHours(h) {
 }
 
 /* ---------- Tema (mekanisme sama dengan hub) ---------- */
-function getTheme() { try { return localStorage.getItem("hub-theme") || "dark"; } catch (e) { return "dark"; } }
+function getTheme() { try { const t = localStorage.getItem("hub-theme"); return (t === "light" || t === "dark") ? t : "dark"; } catch (e) { return "dark"; } }
 function applyTheme(t) {
   document.documentElement.setAttribute("data-theme", t);
   try { localStorage.setItem("hub-theme", t); } catch (e) {}
@@ -111,7 +111,7 @@ function showTab(name) {
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".tab-panel").forEach(p => { p.hidden = (p.id !== "tab-" + name); });
   try { history.replaceState(null, "", "#/" + name); } catch (e) {}
-  if (name === "report") renderReportPreview(current(), reportOpts());
+  if (name === "report") { renderReportPreview(current(), reportOpts()); updateReportNote(); }
 }
 function tabFromHash() {
   const m = (location.hash || "").match(/^#\/(\w+)/);
@@ -268,6 +268,19 @@ function reportOpts() {
     liveNote: lastSyncLive ? "Live dari Google Sheet" : "Snapshot data.json"
   };
 }
+/* Label header preview Report Center — selalu ikut mode + shutdown
+ * terpilih. Dipanggil dari render() DAN saat Mode Report diganti,
+ * supaya label tidak basi (sebelumnya hanya di-render(), jadi ganti
+ * Mode A/B tidak mengubah label). */
+function updateReportNote() {
+  const el = document.getElementById("reportPreviewNote");
+  if (!el) return;
+  const cur = current();
+  if (!cur) { el.textContent = ""; return; }
+  el.textContent =
+    (reportOpts().mode === "summary" ? "Mode A — Executive Summary" : "Mode B — Full Shutdown Report") +
+    " · " + cur.unit.unit_number + " · " + avg(cur.jobs || []) + "%";
+}
 
 function render() {
   const cur = current();
@@ -318,6 +331,7 @@ function render() {
     document.getElementById("ovToday").innerHTML = '<p class="note">Belum ada shutdown.</p>';
     document.getElementById("ovScope").innerHTML = "";
     renderReportPreview(null, reportOpts());
+    updateReportNote();
     setShotTitleDefault();
     refreshAddUI();
     return;
@@ -340,7 +354,7 @@ function render() {
   document.getElementById("scopeTitle").textContent = "Scope of Job " + u.unit_code;
   document.getElementById("pageFooter").textContent =
     "Shutdown " + cur.key + " · Date Report " + fmtDateOnly(s.date_report) +
-    " · Sumber data utama: Google Sheet “Shutdown DT2445”";
+    " · Sumber data utama: Google Sheet “Shutdown DT2445” · Unit: " + u.unit_number;
 
   // Project meta chips (semua dari data — tidak ada yang hardcode)
   const projStatus = total >= 100 ? "Selesai" : done > 0 || part > 0 ? "Berjalan" : "Belum mulai";
@@ -496,8 +510,7 @@ function render() {
     }
   }
   renderReportPreview(cur, reportOpts());
-  document.getElementById("reportPreviewNote").textContent =
-    (reportOpts().mode === "summary" ? "Mode A — Executive Summary" : "Mode B — Full Shutdown Report") + " · " + u.unit_number + " · " + total + "%";
+  updateReportNote();
   setShotTitleDefault();
   refreshAddUI();
 }
@@ -1003,7 +1016,7 @@ document.getElementById("scopeSearch").addEventListener("input", renderJobs);
 document.getElementById("scopeFilter").addEventListener("change", renderJobs);
 document.getElementById("scopeSort").addEventListener("change", renderJobs);
 ["colIr", "colKind", "colBar"].forEach(id => document.getElementById(id).addEventListener("change", renderJobs));
-document.getElementById("reportMode").addEventListener("change", () => renderReportPreview(current(), reportOpts()));
+document.getElementById("reportMode").addEventListener("change", () => { renderReportPreview(current(), reportOpts()); updateReportNote(); });
 document.getElementById("reportDateInput").addEventListener("change", () => renderReportPreview(current(), reportOpts()));
 document.getElementById("shotTitle").addEventListener("input", (ev) => { shotTitleDirty = ev.target.value.trim() !== ""; renderReportPreview(current(), reportOpts()); });
 document.getElementById("shotBtn").addEventListener("click", () => saveReportPng(current(), reportOpts()));

@@ -61,7 +61,7 @@ function renderReportHtml(cur, opts) {
     const half = Math.ceil(jobs.length / 2);
     scopeHtml = `<h2 class="rpt-sec">Scope of Job — ${jobs.length} job (urutan asli)</h2>
       <div class="rpt-scope-cols">${scopeTable(jobs.slice(0, half))}${scopeTable(jobs.slice(half))}</div>
-      <p class="rpt-muted" style="margin-top:8px">Total (rata-rata): <b>${total}%</b> · Selesai ${done} · Berjalan ${part} · Belum mulai ${none}. Warna: 100% hijau, 1–99% amber, 0% abu-abu.</p>`;
+      <p class="rpt-muted" style="margin-top:8px">Total (rata-rata): <b>${total}%</b> · Selesai ${done} · Berjalan ${part} · Belum mulai ${none}. Warna: 100% hijau, 1–99% amber, 0% merah.</p>`;
   }
 
   return `<div class="rpt">
@@ -142,7 +142,7 @@ function renderReportHtml(cur, opts) {
       </div>
     </div>
     ${scopeHtml}
-    <div class="rpt-foot"><span>Sumber data utama: Google Sheet “Shutdown DT2445”${opts.liveNote ? " · " + escHtml(opts.liveNote) : ""}</span><span>Diekspor ${escHtml(new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" }))} · Akses via http — sertifikat https masih dalam perbaikan</span></div>
+    <div class="rpt-foot"><span>Sumber data utama: Google Sheet “Shutdown DT2445” · Unit ${escHtml(u.unit_number)}${opts.liveNote ? " · " + escHtml(opts.liveNote) : ""}</span><span>Diekspor ${escHtml(new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" }))} · Akses via http — sertifikat https masih dalam perbaikan</span></div>
   </div>`;
 }
 /* Render preview report ke dalam #reportPreview. */

@@ -7,7 +7,7 @@
 <script>
 /* Tema: mekanisme yang sama dengan hub (jss-wheel-root/hub.js):
    localStorage "hub-theme", default dark, disimpan di <html data-theme>. */
-(function(){try{var t=localStorage.getItem("hub-theme")||"dark";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
+(function(){try{var t=localStorage.getItem("hub-theme");t=(t==="light"||t==="dark")?t:"dark";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,6 +31,7 @@
       </a>
       <button class="icon-btn sidebar-collapse" id="collapseBtn" type="button" title="Ciutkan sidebar">«</button>
     </div>
+    <a class="back-home" href="../" title="Kembali ke Panel Utama">← Panel Utama</a>
     <nav class="nav" id="mainNav">
       <div class="nav-section">WORKSPACE</div>
       <a class="nav-item" href="../"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span><span class="nav-label">Operations Overview</span></a>
@@ -125,7 +126,7 @@
                 <ul class="legend">
                   <li><span class="dot green"></span><span id="legDone"></span></li>
                   <li><span class="dot amber"></span><span id="legPart"></span></li>
-                  <li><span class="dot grey"></span><span id="legNone"></span></li>
+                  <li><span class="dot red"></span><span id="legNone"></span></li>
                 </ul>
                 <p class="note">Donut ini menunjukkan <b>jumlah job</b> per status, bukan rata-rata %.</p>
               </div>
@@ -177,7 +178,7 @@
       <section class="tab-panel" id="tab-scope" role="tabpanel" hidden>
         <article class="card">
           <div class="card-head"><h3 id="scopeTitle">Scope of Job</h3><span class="note" id="scopeCount"></span></div>
-          <p class="note" id="scopeHelp" style="margin-top:0">Setiap bar = satu job, urutan asli dari Sheet. Hijau 100%, amber 1–99%, abu-abu 0%. Klik Buka Kunci Update dulu untuk mengubah status, tambah job, atau buat shutdown baru. Klik baris job untuk melihat detail (IR, jenis, nomor urut).</p>
+          <p class="note" id="scopeHelp" style="margin-top:0">Setiap bar = satu job, urutan asli dari Sheet. Hijau 100%, amber 1–99%, merah 0%. Klik Buka Kunci Update dulu untuk mengubah status, tambah job, atau buat shutdown baru. Klik baris job untuk melihat detail (IR, jenis, nomor urut).</p>
           <div class="scope-toolbar">
             <input id="scopeSearch" type="search" placeholder="Cari nama job / IR…" aria-label="Cari job" autocomplete="off">
             <select id="scopeFilter" aria-label="Filter status">
@@ -343,7 +344,7 @@
         </article>
       </section>
 
-      <p class="foot-note" id="pageFooter">Shutdown DT2445 &amp; GR3050 · Sumber data utama: Google Sheet “Shutdown DT2445”</p>
+      <p class="foot-note" id="pageFooter">Sumber data utama: Google Sheet “Shutdown DT2445”</p>
     </main>
   </div>
 </div>
