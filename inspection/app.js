@@ -668,10 +668,10 @@ function renderDashboard() {
   const ms = matStats();
   renderChart("chMatDash", {
     tooltip: { trigger: "item", formatter: p => `${p.name}: ${fmtNum(p.value)} baris (${p.percent}%)` },
-    legend: { bottom: 0 },
+    legend: { bottom: 0, icon: "circle", itemWidth: 8, itemHeight: 8, itemGap: 10, textStyle: { fontSize: 10 } },
     series: [{
-      type: "pie", radius: ["52%", "78%"], avoidLabelOverlap: true,
-      label: { color: cssVar("--text"), fontSize: 11, formatter: "{b}\n{d}%" },
+      type: "pie", radius: ["50%", "70%"], center: ["50%", "46%"], avoidLabelOverlap: true,
+      label: { color: "#fff", fontSize: 11, position: "inside", formatter: "{d}%" },
       itemStyle: { borderColor: cssVar("--card"), borderWidth: 2 },
       data: [
         { value: ms.mat, name: "Material", itemStyle: { color: "#38BDF8" } },
@@ -692,7 +692,7 @@ function renderDashboard() {
     series: [{
       name: "Temuan", type: "line", smooth: true, areaStyle: { opacity: .12, color: "#F59E0B" },
       lineStyle: { color: "#F59E0B" }, itemStyle: { color: "#F59E0B" }, data: recent.map(d => d.n),
-      markLine: { silent: true, symbol: "none", lineStyle: { color: "#22C55E", type: "dashed" }, label: { color: "#22C55E", fontSize: 10, formatter: "target 13" }, data: [{ yAxis: 13 }] }
+      markLine: { silent: true, symbol: "none", lineStyle: { color: "#22C55E", type: "dashed" }, label: { color: "#22C55E", fontSize: 10, position: "insideStartTop", formatter: "target 13" }, data: [{ yAxis: 13 }] }
     }]
   });
   const lastD = ds.last;
@@ -786,7 +786,7 @@ function renderAchievement() {
     series: [{
       name: "Temuan", type: "bar", barWidth: 20,
       data: weeks.map(w => ({ value: w.findings, itemStyle: { color: w.findings >= targetW ? "#22C55E" : "#F59E0B" } })),
-      markLine: { silent: true, symbol: "none", lineStyle: { color: "#22C55E", type: "dashed" }, label: { color: "#22C55E", fontSize: 10, formatter: "target " + targetW }, data: [{ yAxis: targetW }] }
+      markLine: { silent: true, symbol: "none", lineStyle: { color: "#22C55E", type: "dashed" }, label: { color: "#22C55E", fontSize: 10, position: "insideStartTop", formatter: "target " + targetW }, data: [{ yAxis: targetW }] }
     }]
   });
   // Daily trend + cumulative
@@ -804,7 +804,7 @@ function renderAchievement() {
     series: [{
       name: "Temuan harian", type: "line", smooth: true, areaStyle: { opacity: .1, color: "#F59E0B" },
       lineStyle: { color: "#F59E0B" }, itemStyle: { color: "#F59E0B" }, data: days.map(d => d.n),
-      markLine: { silent: true, symbol: "none", lineStyle: { color: "#22C55E", type: "dashed" }, label: { color: "#22C55E", fontSize: 10, formatter: "target " + targetD }, data: [{ yAxis: targetD }] }
+      markLine: { silent: true, symbol: "none", lineStyle: { color: "#22C55E", type: "dashed" }, label: { color: "#22C55E", fontSize: 10, position: "insideStartTop", formatter: "target " + targetD }, data: [{ yAxis: targetD }] }
     }]
   });
   let cumA = 0;
@@ -844,10 +844,10 @@ function renderProcurement() {
     `<div class="kpi" style="cursor:default"><div class="l">Baris PO Diterima Penuh</div><div class="v">${fmtNum(full)}</div><div class="s">dari ${fmtNum(lines.filter(l => l.po).length)} baris ber-PO</div></div>`;
   renderChart("chPoDonut", {
     tooltip: { trigger: "item", formatter: p => `${p.name}: ${fmtNum(p.value)} order (${p.percent}%)` },
-    legend: { bottom: 0 },
+    legend: { bottom: 0, icon: "circle", itemWidth: 8, itemHeight: 8, itemGap: 10, textStyle: { fontSize: 10 } },
     series: [{
-      type: "pie", radius: ["52%", "78%"],
-      label: { color: cssVar("--text"), fontSize: 11, formatter: "{b}\n{d}%" },
+      type: "pie", radius: ["50%", "70%"], center: ["50%", "46%"],
+      label: { color: "#fff", fontSize: 11, position: "inside", formatter: "{d}%" },
       itemStyle: { borderColor: cssVar("--card"), borderWidth: 2 },
       data: [
         { value: sudah, name: "Sudah PO", itemStyle: { color: "#22C55E" } },
