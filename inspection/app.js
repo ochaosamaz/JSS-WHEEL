@@ -35,12 +35,16 @@ function lastUpdateText(){
 }
 function rerenderAll(){
   $("#lastUpdate").textContent=lastUpdateText();
-  renderKpis(); renderPipe(); renderAchievement(); renderPoSummary(); fillUnitSel(); renderUnits();
+  renderKpis(); renderPipe(); renderAchievement(); renderPoSummary(); renderBrands(); fillUnitSel(); renderUnits();
 }
 
 function init(){
   $("#lastUpdate").textContent=lastUpdateText();
-  renderKpis(); renderPipe(); renderAchievement(); renderPoSummary(); fillUnitSel();
+  renderKpis(); renderPipe(); renderAchievement(); renderPoSummary(); renderBrands(); fillUnitSel();
+  const pb=$("#partBtn"); if(pb) pb.addEventListener("click",checkPart);
+  const pi=$("#partInput"); if(pi) pi.addEventListener("keydown",e=>{if(e.key==="Enter") checkPart();});
+  const sb=$("#stockBtn"); if(sb) sb.addEventListener("click",checkStock);
+  const si=$("#stockInput"); if(si) si.addEventListener("keydown",e=>{if(e.key==="Enter") checkStock();});
   ["q","unitSel","poSel","statusSel","classSel"].forEach(id=>$("#"+id).addEventListener("input",renderUnits));
   $("#backBtn").addEventListener("click",showList);
   const ub=$("#unlockUploadBtn"); if(ub) ub.addEventListener("click",unlockUpload);
@@ -106,6 +110,65 @@ function renderPoSummary(){
   const full=lines.filter(l=>l.poOrderQty&&l.poReceivedQty>=l.poOrderQty).length;
   const nAct=lines.filter(l=>l.class==="ACTIVE").length, nPur=lines.filter(l=>l.class==="PURCHASE AS").length;
   $("#poSummary").innerHTML=`Coverage PO: <b>${pct(sudah,os.length)}%</b> (${sudah} dari ${os.length} order sudah PO, ${belum} belum PO) • PO Selesai: <b>${selesai}</b> order • PO Sebagian: <b>${sebagian}</b> order • Baris PO diterima penuh: <b>${full}</b> • Classification: ACTIVE <b>${nAct}</b> baris • PURCHASE AS <b>${nPur}</b> baris • ETA ditampilkan dari PO ETA (BL), fallback PO Promise Date (BK), dilabeli ETA / Promise. SOH ditampilkan dari WHS.`;
+}
+// Brand terbanyak (dihitung per baris part) + Cek Status Part (SOH acuan WHS).
+function renderBrands(){
+  const el=$("#brandTop"); if(!el) return;
+  const lines=orders().flatMap(o=>o.lines);
+  const by={};
+  lines.forEach(l=>{
+    const b=(l.brand||"").trim()||"—";
+    (by[b]=by[b]||{lines:0,orders:new Set(),done:0}).lines++;
+    by[b].orders.add(l.ir||l.unit);
+    if(l.status==="Done Supply"||l.status==="Executed") by[b].done++;
+  });
+  const top=Object.entries(by).sort((a,b)=>b[1].lines-a[1].lines).slice(0,5);
+  const max=top.length?top[0][1].lines:1;
+  el.innerHTML=top.map(([b,v])=>`<div class="brand-row"><div class="brand-name">${esc(b)}</div><div class="progress brand-bar"><i style="width:${Math.round(v.lines/max*100)}%"></i></div><div class="brand-num"><b>${v.lines.toLocaleString("id-ID")}</b> baris • ${v.orders.size} order • ${pct(v.done,v.lines)}% Done</div></div>`).join("")
+    ||`<div class="note">Belum ada data brand.</div>`;
+}
+function normPn(s){return String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");}
+function checkPart(){
+  const box=$("#partResult"); if(!box) return;
+  const q=normPn($("#partInput").value);
+  if(q.length<3){box.innerHTML=`<div class="note">Ketik minimal 3 karakter nomor part, contoh: 569-54-82310</div>`;return;}
+  const lines=orders().flatMap(o=>o.lines).filter(l=>normPn(l.pn).includes(q));
+  if(!lines.length){box.innerHTML=`<div class="note">Part <b>${esc($("#partInput").value.trim())}</b> tidak ditemukan di data terakhir (${esc(lastUpdateText())}). Coba nomor part lain atau cek ejaannya.</div>`;return;}
+  // Satu nomor part bisa muncul di banyak IR/unit — kelompokkan per PN.
+  const byPn={};
+  lines.forEach(l=>{(byPn[l.pn]=byPn[l.pn]||[]).push(l);});
+  box.innerHTML=Object.entries(byPn).map(([pn,ls])=>{
+    const f=ls[0];
+    const soh=ls[0].soh??0;
+    const need=ls.reduce((a,l)=>a+(l.qty||0),0);
+    const done=ls.filter(l=>l.status==="Done Supply"||l.status==="Executed").length;
+    const stockOk=soh>=need;
+    const rows=ls.map(l=>`<div class="part-line"><span><b>${esc(l.ir||"—")}</b> • ${esc(l.unit||"—")} • ${esc(l.desc||"")}</span><span>${pill(l.status)}</span><span class="part-meta">Qty ${l.qty} • ${l.po?("PO "+esc(l.po)+" "+(l.poReceivedQty??"—")+"/"+(l.poOrderQty??"—")+" • "+(l.etaDate?((l.etaLabel||"ETA")+" "+fmtDate(l.etaDate)):"tanpa ETA")):("Belum PO • RO: "+esc(l.ro||"—"))}</span></div>`).join("");
+    return `<div class="part-card"><div class="part-head"><div><div class="part-pn">${esc(pn)}</div><div class="part-desc">${esc(f.pnDesc||f.desc||"")}</div></div><span class="soh ${stockOk?"ok":"low"}">SOH WHS: <b>${soh}</b></span></div>
+    <div class="note">Butuh total <b>${need}</b> • stok ${stockOk?"cukup":"kurang"} untuk semua order ini • ${done}/${ls.length} baris Done Supply • ${esc(f.class||"—")}</div>${rows}</div>`;
+  }).join("");
+}
+// Cek Stok Gudang — data langsung dari sheet WHS (Total SOH). Cocokkan nomor
+// part ATAU stock code, lalu bandingkan dengan kebutuhan di order berjalan.
+function checkStock(){
+  const box=$("#stockResult"); if(!box) return;
+  const q=normPn($("#stockInput").value);
+  if(q.length<2){box.innerHTML=`<div class="note">Ketik minimal 2 karakter, contoh: HP427</div>`;return;}
+  const list=DATA.whs||[];
+  if(!list.length){box.innerHTML=`<div class="note">Data WHS belum ada di data yang dimuat — upload ulang file Excel terbaru supaya stok gudang ikut tersimpan, lalu coba lagi.</div>`;return;}
+  const hits=list.filter(w=>normPn(w.pn).includes(q)||normPn(w.code).includes(q)).slice(0,10);
+  if(!hits.length){box.innerHTML=`<div class="note">Kode <b>${esc($("#stockInput").value.trim())}</b> tidak ditemukan di sheet WHS. Coba nomor part / stock code lain.</div>`;return;}
+  const lines=orders().flatMap(o=>o.lines);
+  box.innerHTML=hits.map(w=>{
+    const used=lines.filter(l=>normPn(l.pn)===normPn(w.pn)||(w.code&&l.stock===w.code));
+    const need=used.reduce((a,l)=>a+(l.qty||0),0);
+    const done=used.filter(l=>l.status==="Done Supply"||l.status==="Executed").length;
+    const stockOk=w.soh>=need;
+    const useText=used.length?`Dipakai di <b>${used.length}</b> baris / <b>${new Set(used.map(l=>l.ir)).size}</b> order • total butuh <b>${need}</b> • ${done} baris sudah Done Supply • stok ${stockOk?"cukup":"kurang"}`:`Tidak dipakai di order manapun di data terakhir.`;
+    return `<div class="part-card"><div class="part-head"><div><div class="part-pn">${esc(w.pn||w.code)}</div><div class="part-desc">${esc(w.name||"")}${w.desc?(" — "+esc(w.desc)):""}</div></div><span class="soh ${stockOk?"ok":"low"}">Total SOH: <b>${w.soh}</b></span></div>
+    <div class="note">Stock Code: <b>${esc(w.code||"—")}</b> • ${esc(w.type||"—")} • ${esc(w.mfr||"—")} • ${esc(w.cls||"—")}${w.loc?(" • Lokasi: "+esc(w.loc)):""}<br>IN ${w.inQty} • ISSUED ${w.issued} • OUT ${w.outQty}</div>
+    <div class="note" style="margin-top:6px">${useText}</div></div>`;
+  }).join("")+(hits.length===10?`<div class="note">Menampilkan 10 hasil pertama — persempit kata kuncinya kalau terlalu banyak.</div>`:"");
 }
 function fillUnitSel(){
   const units=[...new Set(orders().map(o=>o.unit).filter(Boolean))].sort();
@@ -324,9 +387,15 @@ function parseInspectionWorkbook(XLSX,wb,filename){
     if(strVal(r[0])==="Daily Target")meta.targetDaily=numOr(r[1],meta.targetDaily);
     if(strVal(r[0])==="Weekly Target")meta.targetWeekly=numOr(r[1],meta.targetWeekly);
     if(strVal(r[0])==="Monthly Target")meta.targetMonthly=numOr(r[1],meta.targetMonthly);});
-  // WHS: Stock Code (kol C) -> Total SOH (kol N)
-  const whs={};
-  sheetRows(wb,"WHS",1).forEach(r=>{if(!r||r[1]===null||r[1]==="")return;whs[strVal(r[2])]=r[13];});
+  // WHS: Stock Code (kol C) -> Total SOH (kol N). Sekalian simpan daftar WHS
+  // lengkap untuk Cek Stok Gudang: Part Number ada di kol D, Stock Code kol C.
+  const whs={};const whsList=[];
+  sheetRows(wb,"WHS",1).forEach(r=>{if(!r||r[1]===null||r[1]==="")return;
+    whs[strVal(r[2])]=r[13];
+    whsList.push({code:strVal(r[2]),pn:strVal(r[3]),name:strVal(r[4]),desc:strVal(r[5]),
+      type:strVal(r[6]),mfr:strVal(r[7]),cls:strVal(r[8]),loc:strVal(r[9]),
+      inQty:numOr(r[10],0),issued:numOr(r[11],0),outQty:numOr(r[12],0),soh:numOr(r[13],0)});
+  });
   // 14V: join (IR, Stock Code), match pertama menang — kolom dicari dari
   // nama header, dan BARIS header dicari dinamis (bukan indeks tetap),
   // karena posisi baris header bisa berubah antar file.
@@ -458,7 +527,7 @@ function parseInspectionWorkbook(XLSX,wb,filename){
   meta.generated=new Date().toISOString().slice(0,10);
   if(!meta.totalFinding)meta.totalFinding=new Set(master.map(r=>strVal(r[8])).filter(Boolean)).size;
   if(!meta.totalIR)meta.totalIR=meta.irOrders;
-  return{meta:meta,months:months,weeks:weeks,orders:orders};
+  return{meta:meta,months:months,weeks:weeks,orders:orders,whs:whsList};
 }
 
 /* --- Live sync + upload panel --- */
