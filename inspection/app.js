@@ -70,7 +70,16 @@ function renderChart(elId, option) {
     if (_charts[elId]) _charts[elId].dispose();
     const c = echarts.init(el);
     _charts[elId] = c;
-    c.setOption(Object.assign(chartBase(), option));
+    // Deep-merge legend + tooltip: Object.assign dangkal menimpa legend/tooltip
+    // chartBase sepenuhnya kalau chart memberi legend/tooltip sendiri, sehingga
+    // warna teks tema (terang di dark mode) hilang dan legend jadi hitam-di-hitam.
+    const base = chartBase();
+    const merged = Object.assign({}, base, option);
+    merged.legend = Object.assign({}, base.legend, option.legend || {});
+    merged.legend.textStyle = Object.assign({}, base.legend.textStyle, (option.legend || {}).textStyle || {});
+    merged.tooltip = Object.assign({}, base.tooltip, option.tooltip || {});
+    merged.tooltip.textStyle = Object.assign({}, base.tooltip.textStyle, (option.tooltip || {}).textStyle || {});
+    c.setOption(merged);
   }).catch(() => {
     el.innerHTML = '<div class="chart-empty">Chart tidak dapat dimuat (CDN tidak terjangkau). Data tetap tersedia di tabel &amp; kartu di halaman ini.</div>';
   });
