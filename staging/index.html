@@ -68,11 +68,21 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
   <a class="back" href="../">← Kembali ke Panel Utama</a>
 
   <div class="tabs">
-    <button class="tab-btn active" id="btn-temuan" onclick="showTab('temuan')">Temuan WA (5 entri • 33 temuan)</button>
-    <button class="tab-btn" id="btn-timeframe" onclick="showTab('timeframe')">Timeframe (5 baris)</button>
+    <button class="tab-btn active" id="btn-temuan" onclick="showTab('temuan')">Temuan WA (6 entri • 34 temuan)</button>
+    <button class="tab-btn" id="btn-timeframe" onclick="showTab('timeframe')">Timeframe (6 baris)</button>
   </div>
 
   <div class="tab-panel" id="tab-temuan">
+  <section class="card">
+    <span class="badge">Status: Staging</span>
+    <h2>03-12-2026 — HDT1137</h2>
+    <div class="meta">Model: TX480 • Jenis: Inspection &amp; PM 250H • HM: 763.3 • Jumlah temuan: 1</div>
+    <div class="meta">Status: Staging (belum diproses, belum masuk KPI Dashboard / Master Data)</div>
+    <ol>
+      <li>Mudguar Rear LH Missing</li>
+    </ol>
+  </section>
+
   <section class="card">
     <span class="badge">Status: Staging</span>
     <h2>02-12-2026 — HDT2054</h2>
@@ -168,7 +178,7 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
   </div>
 
   <div class="tf-progress"><div class="tf-progress-bar" id="tfProgressBar"></div></div>
-  <p class="tf-progress-text" id="tfProgressText">Progress: <b>0 dari 5 selesai • 0%</b></p>
+  <p class="tf-progress-text" id="tfProgressText">Progress: <b>0 dari 6 selesai • 0%</b></p>
 
   <div class="filters">
     <button class="f-btn active" data-fstatus="all" onclick="setTfStatus('all',this)">Semua</button>
@@ -216,6 +226,12 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
             <td>Output Diff Midle Leak; Cup Tank Wiper Missing; Safety Guard Drive Shaft Rear Bent</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>02-12-2026</td><td>—</td><td>0%</td>
+          </tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="HDT1137|03-12-2026" onclick="toggleTf(this)">○</button></td><td>6</td><td>HDT1137</td><td>TX480</td>
+            <td>Mudguar Rear LH Missing</td>
+            <td>—</td><td>—</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>03-12-2026</td><td>—</td><td>0%</td>
           </tr>
         </tbody>
       </table>
