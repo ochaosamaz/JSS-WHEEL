@@ -71,11 +71,12 @@ h1,h2,h3{margin:0}
 .page-head h1{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .crumbs{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top-spacer{flex:1;min-width:0}
-.top-status{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);white-space:nowrap;flex:0 1 auto;min-width:0}
+.top-status{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);white-space:nowrap;flex:0 0 auto;min-width:0}
 .sync-dot{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:0 0 9px}
 .sync-dot.live{background:var(--green)}
 .sync-dot.part{background:var(--accent)}
 .sync-text{overflow:hidden;text-overflow:ellipsis;max-width:300px}
+#lastUpdate{max-width:none}
 .icon-btn{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;width:34px;height:34px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
 .icon-btn:hover{border-color:var(--accent)}
 .icon-btn svg{width:17px;height:17px}
@@ -96,7 +97,7 @@ h1,h2,h3{margin:0}
 .hero-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--border);background:var(--elev);font-size:12px;color:var(--text)}
 .notice{margin-top:12px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);border-radius:10px;padding:9px 12px;color:var(--accent2);font-size:12.5px}
-.foot-note{font-size:12px;color:var(--dim);margin:14px 2px 0;text-align:center}
+.foot-note{font-size:12px;color:var(--dim);margin:14px 2px 0;padding:0 16px;text-align:center}
 
 /* ---- Tabs ---- */
 .tabs{display:flex;gap:8px;margin:14px 0}
@@ -248,6 +249,7 @@ tr.zebra td{background:color-mix(in srgb, var(--elev) 45%, transparent)}
 .gantt-bar.progress{background:var(--accent)}
 .gantt-bar.wait{background:transparent;border:2px dashed var(--accent2);color:var(--accent2);top:2px;height:18px}
 .gantt-today{position:absolute;top:0;bottom:0;width:2px;background:#f87171;opacity:.9}
+.gantt-days span.gantt-today-num{color:#f87171;font-weight:800}
 .gantt-unsched{margin-top:12px}
 .gantt-unsched .u-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--border);border-radius:10px;margin:6px 0;font-size:13px;background:var(--elev)}
 .gantt-unsched .u-row b{white-space:nowrap}
@@ -258,6 +260,9 @@ tr.zebra td{background:color-mix(in srgb, var(--elev) 45%, transparent)}
 .tf-form label{font-size:12.5px;color:var(--muted);display:block}
 .tf-form input,.tf-form select,.tf-form textarea{width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px;margin-top:4px}
 .tf-form .full{grid-column:1/-1}
+.pct-row{display:flex;gap:10px;align-items:center}
+.pct-row #f-percent{flex:0 0 120px;width:120px}
+.pct-row .note{flex:1;min-width:0}
 
 /* ---- Drawer (detail Timeframe) ---- */
 .drawer-scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50}
@@ -777,7 +782,7 @@ RESEAL INPUT DIFFERENTIAL LEAK</td>
         </div>
       </div>
 
-      <p class="foot-note">ECIEL OPS — Staging Temuan WA • Temuan WA: view-only • Timeframe: edit pakai PIN • Data: Google Sheet (Timeframe) &amp; catatan WA (Staging)</p>
+      <p class="foot-note">ECIEL OPS — Staging Temuan WA • Temuan WA: view-only • Timeframe: edit pakai PIN • Data: Google Sheet (Timeframe) &amp; catatan WA</p>
     </main>
   </div>
 </div>
@@ -818,11 +823,11 @@ RESEAL INPUT DIFFERENTIAL LEAK</td>
         <div><label>Bagian / Bulan</label><input id="f-section" list="tfSectionList" value="Staging"><datalist id="tfSectionList"><option value="Staging"></option><option value="Okt-Nov 2026"></option><option value="Des 2026"></option></datalist></div>
         <div><label>Start Date</label><input id="f-startDate" type="date"></div>
         <div><label>Finish Date</label><input id="f-finishDate" type="date"></div>
-        <div><label>Progress (%)</label><input id="f-percent" type="number" min="0" max="100" step="1" placeholder="0"></div>
-        <div><label>Rencana (hari)</label><input id="f-planDays" type="number" min="0" step="1"></div>
-        <div><label>Dikerjakan (hari)</label><input id="f-actualDays" type="number" min="0" step="1"></div>
+        <div><label>Plan (hari)</label><input id="f-planDays" type="number" min="0" step="1"></div>
+        <div><label>Actual (hari)</label><input id="f-actualDays" type="number" min="0" step="1"></div>
+        <div class="full"><label>Progress (%)</label><div class="pct-row"><input id="f-percent" type="number" min="0" max="100" step="1" placeholder="0"><span id="f-percentText" class="note"></span></div></div>
       </div>
-      <p class="pin-hint" style="color:var(--muted);font-size:13px">Est Dur / Day / Finish saling menghitung otomatis (Day = hari inklusif Start→Finish, Est Dur = Day × 24).</p>
+      <p class="pin-hint" style="color:var(--muted);font-size:13px">Est Dur / Day / Finish saling menghitung otomatis (Day = hari inklusif Start→Finish, Est Dur = Day × 24). Progress = Actual ÷ Plan otomatis bila Plan &gt; 0; bila Plan 0, isi Progress manual.</p>
       <div style="display:flex;gap:8px;margin-top:12px">
         <button class="edit-btn save" id="tfFormSave" onclick="saveTfForm()">💾 Simpan</button>
         <button class="edit-btn cancel" onclick="closeTfForm()">✕ Batal</button>
@@ -910,10 +915,11 @@ function renderCharts(){ renderTemuanCharts(); }
 /* ============ Shell (sidebar / topbar, pola hub) ============ */
 function setSyncUI(mode, detail){
   var dot = $('#syncDot'), txt = $('#syncText'), mini = $('#syncMini'), lu = $('#lastUpdate');
+  var label = mode === 'live' ? 'Live: Timeframe Sheet' : mode === 'part' ? 'Live sebagian' : 'Snapshot statis';
   if (dot) dot.className = 'sync-dot ' + (mode === 'live' ? 'live' : mode === 'part' ? 'part' : '');
-  if (txt) txt.textContent = mode === 'live' ? 'Live: Timeframe Sheet' : mode === 'part' ? 'Live sebagian' : 'Snapshot statis';
-  if (mini) mini.textContent = (mode === 'live' ? 'Live: Timeframe Sheet' : 'Snapshot statis') + (detail ? ' • ' + detail : '');
-  if (lu) lu.textContent = 'Update terakhir: ' + (detail || '—');
+  if (txt) txt.textContent = label;
+  if (mini) mini.textContent = label + (detail ? ' • ' + detail : '');
+  if (lu) lu.textContent = mode === 'live' ? 'Update terakhir: ' + (detail || '—') : (detail || '—');
 }
 function initShell(){
   applyTheme(getTheme());
@@ -1150,7 +1156,7 @@ function renderTemuanCharts(){
   TEMUAN.forEach(function(t){ byModel[t.model] = (byModel[t.model] || 0) + t.count; });
   var models = Object.keys(byModel).sort(function(a, b){ return byModel[b] - byModel[a]; });
   renderChart('chByModel', {
-    grid: { left: 8, right: 12, top: 8, bottom: 8, containLabel: true },
+    grid: { left: 8, right: 12, top: 26, bottom: 8, containLabel: true },
     xAxis: { type: 'category', data: models, axisLabel: { fontSize: 11 } },
     yAxis: { type: 'value', axisLabel: { fontSize: 10 } },
     tooltip: { trigger: 'axis', formatter: function(ps){ return ps[0].name + '<br/>Temuan: <b>' + ps[0].value + '</b>'; } },
@@ -1169,7 +1175,7 @@ function renderTemuanCharts(){
   TEMUAN.forEach(function(t){ byDate[t.date] = (byDate[t.date] || 0) + t.count; });
   var dates = Object.keys(byDate).sort(function(a, b){ return temuanISO(a) < temuanISO(b) ? -1 : 1; });
   renderChart('chTrend', {
-    grid: { left: 8, right: 12, top: 8, bottom: 8, containLabel: true },
+    grid: { left: 8, right: 12, top: 26, bottom: 8, containLabel: true },
     xAxis: { type: 'category', data: dates, axisLabel: { fontSize: 10 } },
     yAxis: { type: 'value', axisLabel: { fontSize: 10 } },
     tooltip: { trigger: 'axis', formatter: function(ps){ return ps[0].name + '<br/>Temuan: <b>' + ps[0].value + '</b>'; } },
@@ -1616,12 +1622,13 @@ function renderTfGantt(){
     if (da !== db) return da < db ? -1 : 1;
     return a.equipment < b.equipment ? -1 : 1;
   });
-  var days = '';
-  for (var d = winStart; d <= winEnd; d++) days += '<span>' + d + '</span>';
-  var html = '<div class="gantt-head"><span class="gantt-label">Unit / Pekerjaan</span><span class="gantt-days">' + days + '</span></div>';
   var now = new Date();
   var todayMark = (now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0')) === tfGanttMonth ? now.getDate() : null;
   var todayInWin = todayMark && todayMark >= winStart && todayMark <= winEnd;
+  var todayLeft = todayInWin ? ((todayMark - winStart + 0.5) / winDays * 100) + '%' : null;
+  var days = '';
+  for (var d = winStart; d <= winEnd; d++) days += '<span' + (d === todayMark ? ' class="gantt-today-num"' : '') + '>' + d + '</span>';
+  var html = '<div class="gantt-head"><span class="gantt-label">Unit / Pekerjaan</span><span class="gantt-days">' + days + '</span></div>';
   var shownRows = 0;
   rows.forEach(function(x){
     var sm = tfMonthOf(x.startDate), fm = tfMonthOf(x.finishDate || x.startDate);
@@ -1642,6 +1649,11 @@ function renderTfGantt(){
       + '<div class="gantt-track' + (tfGanttZoom === 'week' ? ' week' : '') + '">' + today
       + '<span class="gantt-bar ' + cls + '" data-tfkey="' + escHtml(x.key) + '" title="' + escHtml(tip) + '" style="left:' + left + '%;width:' + width + '%">' + barLabel + '</span></div></div>';
   });
+  if (todayInWin && !shownRows){
+    var mParts = tfGanttMonth.split('-');
+    html += '<div class="gantt-row"><span class="gantt-label">Hari ini <small>' + todayMark + ' ' + MONTH_NAMES[parseInt(mParts[1], 10) - 1] + ' ' + mParts[0] + '</small></span>'
+      + '<div class="gantt-track"><span class="gantt-today" style="left:' + todayLeft + '"></span></div></div>';
+  }
   if (!shownRows) html += '<p class="f-count">Tidak ada pekerjaan bertanggal di ' + (tfGanttZoom === 'week' ? 'minggu ini' : 'bulan ini') + '.</p>';
   box.innerHTML = html;
   var unsched = tfData.filter(function(x){
@@ -1755,7 +1767,7 @@ function loadTfFull(){
       dl.innerHTML = secs.map(function(sec){ return '<option value="' + escHtml(sec) + '"></option>'; }).join('');
     }
     var nowStr = new Date().toLocaleString('id-ID');
-    setSyncUI('live', 'Timeframe Sheet • ' + nowStr);
+    setSyncUI('live', nowStr);
     var sd = document.getElementById('srcTfDetail');
     if (sd) sd.textContent = tfData.length + ' baris • sinkron ' + nowStr;
     var ss = document.getElementById('srcTfStatus');
@@ -1907,6 +1919,7 @@ function openTfForm(key){
   document.getElementById('f-percent').value = x ? x.percent : 0;
   document.getElementById('f-planDays').value = x && x.planDays !== null ? x.planDays : '';
   document.getElementById('f-actualDays').value = x && x.actualDays !== null ? x.actualDays : '';
+  tfFormSyncPct();
   document.getElementById('tfFormErr').textContent = '';
   document.getElementById('tfFormModal').hidden = false;
   document.getElementById('f-equipment').focus();
@@ -1949,6 +1962,23 @@ document.getElementById('f-estDur').addEventListener('change', function(){ tfFor
 document.getElementById('f-day').addEventListener('change', function(){ tfFormSync('day'); });
 document.getElementById('f-startDate').addEventListener('change', function(){ tfFormSync('start'); });
 document.getElementById('f-finishDate').addEventListener('change', function(){ tfFormSync('finish'); });
+function tfFormSyncPct(){
+  var plan = Number(document.getElementById('f-planDays').value) || 0;
+  var act = Number(document.getElementById('f-actualDays').value) || 0;
+  var pctEl = document.getElementById('f-percent');
+  var txtEl = document.getElementById('f-percentText');
+  if (plan > 0){
+    var pct = Math.max(0, Math.min(100, Math.round(act / plan * 100)));
+    pctEl.value = pct;
+    pctEl.disabled = true;
+    if (txtEl) txtEl.textContent = pct + '% — ' + act + ' dari ' + plan + ' hari (otomatis)';
+  } else {
+    pctEl.disabled = false;
+    if (txtEl) txtEl.textContent = 'Plan 0 — isi Progress manual (0–100).';
+  }
+}
+document.getElementById('f-planDays').addEventListener('input', tfFormSyncPct);
+document.getElementById('f-actualDays').addEventListener('input', tfFormSyncPct);
 function saveTfForm(){
   if (!tfUnlocked){ needPin(); return; }
   var err = document.getElementById('tfFormErr');
@@ -2035,7 +2065,7 @@ tfData = parseStaticTf();
 renderTemuanKpis();
 filterTemuan();
 updateTabLabels();
-setSyncUI('snap', 'snapshot statis • ' + tfData.length + ' baris');
+setSyncUI('snap', tfData.length + ' baris');
 var _sd = document.getElementById('srcTfDetail');
 if (_sd) _sd.textContent = tfData.length + ' baris (snapshot statis — backend belum merespons)';
 var _st = document.getElementById('srcTfStatus');
