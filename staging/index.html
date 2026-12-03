@@ -55,6 +55,11 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
 .tf-progress-bar{height:100%;width:0%;background:var(--green);border-radius:999px;transition:width .3s}
 .tf-progress-text{color:var(--muted);font-size:13px;margin:0 0 10px}
 .tf-progress-text b{color:var(--text)}
+.edit-btn{padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap}
+.edit-btn.save{background:var(--green);border-color:var(--green);color:#052e16}
+.edit-btn.cancel{background:var(--card);color:var(--muted)}
+.tf-input{width:74px;padding:6px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:13px}
+.tf-input.date{width:132px}
 </style>
 </head>
 <body>
@@ -194,7 +199,7 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
     <div class="table-wrap">
       <table id="tfTable">
         <thead>
-          <tr><th>✓</th><th>No</th><th>Equipment</th><th>Model</th><th>Description Action</th><th>IR</th><th>Status Part</th><th>Est Dur</th><th>Day</th><th>Status</th><th>Start Date</th><th>Finish Date</th><th>%</th></tr>
+          <tr><th>✓</th><th>No</th><th>Equipment</th><th>Model</th><th>Description Action</th><th>IR</th><th>Status Part</th><th>Est Dur</th><th>Day</th><th>Status</th><th>Start Date</th><th>Finish Date</th><th>%</th><th>Aksi</th></tr>
         </thead>
         <tbody>
           <tr>
@@ -202,37 +207,37 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
             <td>Seal Output differential midle Leak (On Progres); Lock Tailgate Bent (On Progres)</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>01-12-2026</td><td>—</td><td>0%</td>
-          </tr>
+          <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button></td></tr>
           <tr>
             <td><button class="check-btn check-todo locked" data-tfkey="DT2440|01-12-2026" onclick="toggleTf(this)">○</button></td><td>2</td><td>DT2440</td><td>785-7</td>
             <td>Vessel Broken; Sensor Oil Pressure Engine Leak; Hose Cooling to Under Tank Radiator Fatigue; Hose Cylinder Steering RH Fatigue 1ea; Hose Pump Brake Leak; Hose Filter Hydraulic Fatigue; Sensor Flow Screen Leak; Bushing Suspension Rear LH Worn Out; Final Drive LH Leak; Dumping Pad RH Crack</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>01-12-2026</td><td>—</td><td>0%</td>
-          </tr>
+          <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button></td></tr>
           <tr>
             <td><button class="check-btn check-todo locked" data-tfkey="HDT1145|01-12-2026" onclick="toggleTf(this)">○</button></td><td>3</td><td>HDT1145</td><td>TX480</td>
             <td>Bolt Bracket Tank Hydraulic Missing (Done)</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>01-12-2026</td><td>—</td><td>0%</td>
-          </tr>
+          <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button></td></tr>
           <tr>
             <td><button class="check-btn check-todo locked" data-tfkey="DT2367|02-12-2026" onclick="toggleTf(this)">○</button></td><td>4</td><td>DT2367</td><td>785-7</td>
             <td>Bushing Torquerod RH Broken; Bushing Torquerod LH Worn Out; Coupling Pipe Filter Hydraulic Leak; Base Filter T/M Leak; Housing Filter Screen Damage; Pipe Pump Hoist Leak; Bushing Linkage Steering LH Worn Out; Fuel Tank Bottom Crack; Hose Oil Brake Return Leak; Coupling Pipe B/C Rear LH Leak; Cover Safety Drain Fuel Tank Missing; Front Hub Wheel RH LH Leak; Hose Slack Adjuster LH Fatigue 2ea; Regulator Window Not Fuction; Front Vessel Crack; Spring Loaded Mufler Corossion; Seal Input Differential Leak</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>02-12-2026</td><td>—</td><td>0%</td>
-          </tr>
+          <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button></td></tr>
           <tr>
             <td><button class="check-btn check-todo locked" data-tfkey="HDT2054|02-12-2026" onclick="toggleTf(this)">○</button></td><td>5</td><td>HDT2054</td><td>RTH100</td>
             <td>Output Diff Midle Leak; Cup Tank Wiper Missing; Safety Guard Drive Shaft Rear Bent</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>02-12-2026</td><td>—</td><td>0%</td>
-          </tr>
+          <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button></td></tr>
           <tr>
             <td><button class="check-btn check-todo locked" data-tfkey="HDT1137|03-12-2026" onclick="toggleTf(this)">○</button></td><td>6</td><td>HDT1137</td><td>TX480</td>
             <td>Mudguar Rear LH Missing</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>03-12-2026</td><td>—</td><td>0%</td>
-          </tr>
+          <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button></td></tr>
         </tbody>
       </table>
     </div>
@@ -347,6 +352,19 @@ function loadTfDone(){
       var btn = row.querySelector('.check-btn');
       if(!btn) return;
       var key = tfRowKey(btn);
+      var ov = res.rows ? res.rows[key] : null;
+      if(ov){
+        // Start Date bisa kembali sebagai string tanggal Google ("Tue Dec 01 2026...") — normalisasi ke DD-MM-YYYY.
+        var sd = String(ov.startDate || '');
+        if(sd && !/^\d{2}-\d{2}-\d{4}$/.test(sd)){
+          var d = new Date(sd);
+          if(!isNaN(d.getTime())) sd = tfFmtID(d);
+        }
+        if(sd) row.cells[10].textContent = sd;
+        if(ov.estDur != null) row.cells[7].textContent = ov.estDur + ' jam';
+        if(ov.day != null) row.cells[8].textContent = ov.day;
+        if(ov.finishDate) row.cells[11].textContent = ov.finishDate;
+      }
       if(res.done[key]) tfSetRow(row, true);
     });
     applyTfFilter();
@@ -406,6 +424,154 @@ function toggleTf(btn){
     .finally(function(){ btn.disabled = false; });
 }
 loadTfDone();
+
+/* Edit Start/Durasi Timeframe (PIN + Google Sheet). Rumus dua arah:
+   Day = jumlah hari inklusif Start->Finish, EstDur = Day x 24,
+   Finish = Start + (Day-1) hari. */
+function tfParseID(s){
+  var m = String(s || '').trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if(!m) return null;
+  return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+}
+function tfFmtID(d){
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + d.getFullYear();
+}
+function tfFmtISO(d){
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function tfParseISO(s){
+  var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+function tfAddDays(d, n){
+  var r = new Date(d.getTime());
+  r.setDate(r.getDate() + n);
+  return r;
+}
+function tfCalcFromStartDur(start, estDur){
+  var dur = Math.max(1, Math.round(Number(estDur) || 0));
+  var day = Math.max(1, Math.ceil(dur / 24));
+  return { estDur: day * 24, day: day, finish: tfAddDays(start, day - 1) };
+}
+function tfCalcFromStartDay(start, day){
+  var d = Math.max(1, Math.round(Number(day) || 0));
+  return { estDur: d * 24, day: d, finish: tfAddDays(start, d - 1) };
+}
+function tfCalcFromStartFinish(start, finish){
+  var diff = Math.round((finish.getTime() - start.getTime()) / 86400000) + 1;
+  var day = Math.max(1, diff);
+  return { estDur: day * 24, day: day, finish: tfAddDays(start, day - 1) };
+}
+function editTfRow(btn){
+  if(!tfUnlocked){
+    document.getElementById('tfPinErr').textContent = 'Buka kunci pakai PIN dulu untuk mengedit.';
+    document.getElementById('tfPin').focus();
+    return;
+  }
+  var row = btn.closest('tr');
+  if(row.dataset.editing) return;
+  row.dataset.editing = '1';
+  row.dataset.orig = JSON.stringify({
+    estDur: row.cells[7].textContent.trim(),
+    day: row.cells[8].textContent.trim(),
+    start: row.cells[10].textContent.trim(),
+    finish: row.cells[11].textContent.trim()
+  });
+  var startD = tfParseID(row.cells[10].textContent.trim()) || new Date();
+  var finishD = tfParseID(row.cells[11].textContent.trim());
+  var estDurVal = row.cells[7].textContent.trim() === '—' ? '' : row.cells[7].textContent.trim();
+  var dayVal = row.cells[8].textContent.trim() === '—' ? '' : row.cells[8].textContent.trim();
+  row.cells[7].innerHTML = '<input class="tf-input" type="number" min="1" step="1" id="e-estDur" value="' + estDurVal + '" placeholder="jam">';
+  row.cells[8].innerHTML = '<input class="tf-input" type="number" min="1" step="1" id="e-day" value="' + dayVal + '" placeholder="hari">';
+  row.cells[10].innerHTML = '<input class="tf-input date" type="date" id="e-start" value="' + tfFmtISO(startD) + '">';
+  row.cells[11].innerHTML = '<input class="tf-input date" type="date" id="e-finish" value="' + (finishD ? tfFmtISO(finishD) : '') + '">';
+  var aksi = row.cells[13];
+  aksi.innerHTML = '<button class="edit-btn save" onclick="saveTfRow(this)">💾 Simpan</button> <button class="edit-btn cancel" onclick="cancelTfRow(this)">✕ Batal</button>';
+  var syncFromEstDur = function(){
+    var s = tfParseISO(document.getElementById('e-start').value);
+    var r = tfCalcFromStartDur(s || startD, document.getElementById('e-estDur').value);
+    document.getElementById('e-day').value = r.day;
+    document.getElementById('e-finish').value = tfFmtISO(r.finish);
+    document.getElementById('e-estDur').value = r.estDur;
+  };
+  var syncFromDay = function(){
+    var s = tfParseISO(document.getElementById('e-start').value);
+    var r = tfCalcFromStartDay(s || startD, document.getElementById('e-day').value);
+    document.getElementById('e-estDur').value = r.estDur;
+    document.getElementById('e-finish').value = tfFmtISO(r.finish);
+  };
+  var syncFromStart = function(){
+    var s = tfParseISO(document.getElementById('e-start').value);
+    if(!s) return;
+    var r = tfCalcFromStartDay(s, document.getElementById('e-day').value || 1);
+    document.getElementById('e-estDur').value = r.estDur;
+    document.getElementById('e-finish').value = tfFmtISO(r.finish);
+  };
+  var syncFromFinish = function(){
+    var s = tfParseISO(document.getElementById('e-start').value);
+    var f = tfParseISO(document.getElementById('e-finish').value);
+    if(!s || !f) return;
+    var r = tfCalcFromStartFinish(s, f);
+    document.getElementById('e-day').value = r.day;
+    document.getElementById('e-estDur').value = r.estDur;
+    document.getElementById('e-finish').value = tfFmtISO(r.finish);
+  };
+  document.getElementById('e-estDur').addEventListener('change', syncFromEstDur);
+  document.getElementById('e-day').addEventListener('change', syncFromDay);
+  document.getElementById('e-start').addEventListener('change', syncFromStart);
+  document.getElementById('e-finish').addEventListener('change', syncFromFinish);
+}
+function cancelTfRow(btn){
+  var row = btn.closest('tr');
+  var orig = JSON.parse(row.dataset.orig || '{}');
+  row.cells[7].textContent = orig.estDur || '—';
+  row.cells[8].textContent = orig.day || '—';
+  row.cells[10].textContent = orig.start || '—';
+  row.cells[11].textContent = orig.finish || '—';
+  row.cells[13].innerHTML = '<button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button>';
+  delete row.dataset.editing;
+  delete row.dataset.orig;
+}
+function saveTfRow(btn){
+  if(!tfUnlocked){ lockTf(); return; }
+  var row = btn.closest('tr');
+  var checkBtn = row.querySelector('.check-btn');
+  var key = checkBtn ? tfRowKey(checkBtn) : '';
+  var parts = key.split('|');
+  var startISO = document.getElementById('e-start').value;
+  var startD = tfParseISO(startISO);
+  var estDur = document.getElementById('e-estDur').value;
+  if(!startD || !estDur){
+    alert('Isi Start Date dan Est Dur dulu.');
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'Menyimpan…';
+  fetch(TF_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'updateTimeframe', pin: tfPin, key: key, equipment: parts[0] || '', startDate: tfFmtID(startD), estDur: Number(estDur) }) })
+    .then(function(r){ return r.json(); }).then(function(res){
+      if(res && res.ok){
+        row.cells[7].textContent = res.estDur + ' jam';
+        row.cells[8].textContent = res.day;
+        row.cells[10].textContent = res.startDate;
+        row.cells[11].textContent = res.finishDate;
+        row.cells[13].innerHTML = '<button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button>';
+        delete row.dataset.editing;
+        delete row.dataset.orig;
+        applyTfFilter();
+      } else if(res && res.error === 'PIN salah'){
+        document.getElementById('tfPinErr').textContent = 'PIN salah.';
+        lockTf();
+        cancelTfRow(btn);
+      } else {
+        alert('Gagal menyimpan: ' + (res && res.error ? res.error : 'coba lagi'));
+        btn.disabled = false;
+        btn.textContent = '💾 Simpan';
+      }
+    }).catch(function(){ alert('Gagal menghubungi server, coba lagi.'); btn.disabled = false; btn.textContent = '💾 Simpan'; });
+}
 </script>
 </body>
 </html>
