@@ -1,154 +1,447 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Staging Temuan WA — ecielbot.my.id</title>
+<title>Inspection Staging &amp; Maintenance Planning — ecielbot.my.id</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0b1220;--card:#111827;--card2:#1e293b;--border:#26314a;--text:#f1f5f9;--muted:#94a3b8;--dim:#64748b;--amber:#f59e0b;--amber2:#fbbf24;--green:#22c55e;--blue:#38bdf8}
+/* Token disalin dari hub.css (ECIEL OPS Panel Utama) — file ini tetap self-contained. */
+:root{
+  --bg:#0B1120; --sidebar:#0F172A; --card:#151E2D; --elev:#1E293B;
+  --border:#263244; --text:#F1F5F9; --muted:#94A3B8; --dim:#64748B;
+  --accent:#F59E0B; --accent2:#FBBF24; --info:#38BDF8; --green:#22C55E;
+  --red:#EF4444; --purple:#A78BFA; --teal:#2DD4BF; --yellow:#EAB308;
+  --blue:#3B82F6; --teal2:#14B8A6; --violet:#8B5CF6;
+  --sidebar-w:240px; --sidebar-w-collapsed:64px;
+  --radius:12px; --topbar-h:60px;
+  font-size:15px;
+}
+[data-theme="light"]{
+  --bg:#F1F5F9; --sidebar:#FFFFFF; --card:#FFFFFF; --elev:#F8FAFC;
+  --border:#E2E8F0; --text:#0F172A; --muted:#64748B; --dim:#94A3B8;
+  --accent:#D97706; --accent2:#B45309; --info:#0284C7; --green:#16A34A;
+  --red:#DC2626; --purple:#7C3AED; --teal:#0D9488; --yellow:#CA8A04;
+  --blue:#2563EB; --teal2:#0D9488; --violet:#7C3AED;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.45}
-a{color:var(--amber2)}
-.wrap{max-width:900px;margin:0 auto;padding:0 14px}
-header{border-bottom:1px solid var(--border);background:#0b1220f2}
-.head{padding:14px 0}
-.head h1{font-size:19px;margin:0}
-.head h1 span{color:var(--amber2)}
-.head .sub{color:var(--muted);font-size:12.5px;margin-top:2px}
-main{padding:16px 0 60px}
-.back{display:inline-block;margin-bottom:12px;text-decoration:none;font-weight:700}
-.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:14px}
-.card h2{font-size:17px;margin:0 0 4px}
-.meta{color:var(--muted);font-size:13px}
-.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid #92400e;background:#78350f33;color:var(--amber2)}
-ol{margin:10px 0 0;padding-left:20px}
-li{margin:4px 0}
-.note{color:var(--muted);font-size:13px;margin-top:14px}
-footer{color:var(--dim);font-size:12px;text-align:center;padding:18px 14px 28px;border-top:1px solid var(--border)}
-.sec-title{font-size:18px;font-weight:800;margin:22px 0 4px}
-.sec-title span{color:var(--amber2)}
-.sec-sub{color:var(--muted);font-size:13px;margin:0 0 12px}
-.table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
-th,td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}
-th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacing:.03em}
-.status-wait{color:var(--amber2);font-weight:700}
-.tabs{display:flex;gap:8px;margin:4px 0 14px}
-.tab-btn{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--muted);font-weight:700;font-size:14px;cursor:pointer}
-.tab-btn.active{background:var(--amber);border-color:var(--amber);color:#111827}
+[hidden]{display:none !important}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.45;font-feature-settings:"tnum" 1;overflow-x:hidden}
+a{color:var(--accent2);text-decoration:none}
+button{font-family:inherit}
+h1,h2,h3{margin:0}
+.note{font-size:12.5px;color:var(--muted)}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+.hidden{display:none !important}
+
+/* ---- App shell (sama seperti hub) ---- */
+.app{display:flex;min-height:100vh}
+.sidebar{position:fixed;inset:0 auto 0 0;width:var(--sidebar-w);background:var(--sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:40;transition:width .18s ease,transform .2s ease}
+.main{flex:1;margin-left:var(--sidebar-w);min-width:0;display:flex;flex-direction:column;transition:margin .18s ease}
+.app.collapsed .sidebar{width:var(--sidebar-w-collapsed)}
+.app.collapsed .main{margin-left:var(--sidebar-w-collapsed)}
+.app.collapsed .brand-text,.app.collapsed .nav-label,.app.collapsed .nav-section,.app.collapsed .sidebar-foot{display:none}
+.app.collapsed .nav-item{justify-content:center;padding:10px 0}
+.app.collapsed .brand{justify-content:center}
+.app.collapsed .sidebar-collapse{transform:rotate(180deg)}
+.brand{display:flex;align-items:flex-start;gap:10px;padding:14px 14px;border-bottom:1px solid var(--border)}
+.brand-link{display:flex;align-items:flex-start;gap:10px;color:var(--text);flex:1;min-width:0}
+.brand-mark{width:36px;height:36px;flex:0 0 36px;border-radius:9px;background:var(--accent);color:#111827;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px}
+.brand-text{flex:1;min-width:0}
+.brand-name{font-weight:800;font-size:13px;letter-spacing:.6px;white-space:nowrap}
+.brand-sub{font-size:10.5px;color:var(--muted);line-height:1.35}
+.sidebar-collapse{margin-left:auto;flex:0 0 auto;margin-top:1px}
+.nav{flex:1;overflow-y:auto;padding:10px 10px 16px}
+.nav-section{font-size:10.5px;letter-spacing:.8px;color:var(--dim);font-weight:700;padding:14px 8px 6px;white-space:nowrap}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;color:var(--text);font-size:13.5px;font-weight:500;margin-bottom:2px;white-space:nowrap;width:100%;background:none;border:none;cursor:pointer;text-align:left}
+.nav-item:hover{background:var(--elev)}
+.nav-item.active{background:var(--elev);color:var(--accent2);box-shadow:inset 2px 0 0 var(--accent)}
+.nav-ico{width:20px;flex:0 0 20px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
+.nav-item.active .nav-ico{color:var(--accent2)}
+.nav-ico svg{width:17px;height:17px}
+.sidebar-foot{border-top:1px solid var(--border);padding:12px 14px;font-size:11.5px;color:var(--muted)}
+.scrim{display:none}
+
+/* ---- Topbar ---- */
+.topbar{position:sticky;top:0;z-index:30;height:var(--topbar-h);display:flex;align-items:center;gap:12px;padding:0 18px;background:var(--bg);border-bottom:1px solid var(--border);overflow:hidden}
+.page-head{flex:0 1 auto;min-width:0;overflow:hidden}
+.page-head h1{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumbs{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-spacer{flex:1;min-width:0}
+.top-status{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);white-space:nowrap;flex:0 1 auto;min-width:0}
+.sync-dot{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:0 0 9px}
+.sync-dot.live{background:var(--green)}
+.sync-dot.part{background:var(--accent)}
+.sync-text{overflow:hidden;text-overflow:ellipsis;max-width:300px}
+.icon-btn{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;width:34px;height:34px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.icon-btn:hover{border-color:var(--accent)}
+.icon-btn svg{width:17px;height:17px}
+.icon-btn:disabled{opacity:.5;cursor:default}
+.badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid var(--border);white-space:nowrap;flex:0 0 auto}
+.badge.view{background:rgba(245,158,11,.12);color:var(--accent2);border-color:#92400e}
+.badge.closed{border-color:#14532d;background:rgba(34,197,94,.14);color:var(--green)}
+#menuBtn{display:none}
+
+/* ---- Content ---- */
+.content{padding:18px 20px 30px;max-width:1720px;width:100%;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;min-width:0}
+.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.card-head h3{font-size:14px}
+.hero{margin:2px 0 0}
+.hero h2{font-size:20px;font-weight:800}
+.hero p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+.hero-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--border);background:var(--elev);font-size:12px;color:var(--text)}
+.notice{margin-top:12px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);border-radius:10px;padding:9px 12px;color:var(--accent2);font-size:12.5px}
+.foot-note{font-size:12px;color:var(--dim);margin:14px 2px 0;text-align:center}
+
+/* ---- Tabs ---- */
+.tabs{display:flex;gap:8px;margin:14px 0}
+.tab-btn{flex:1;padding:11px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--muted);font-weight:700;font-size:14px;cursor:pointer}
+.tab-btn.active{background:var(--accent);border-color:var(--accent);color:#111827}
 .tab-panel[hidden]{display:none}
+
+/* ---- KPI ---- */
+.kpi-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:12px 0}
+.kpi-grid.cols7{grid-template-columns:repeat(7,1fr)}
+.kpi-grid.cols8{grid-template-columns:repeat(4,1fr)}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:13px 14px;color:var(--text);min-width:0;display:block;width:100%;position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--kc,var(--accent))}
+.kpi .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.kpi .v{font-size:24px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .s{font-size:12px;color:var(--muted);margin-top:2px}
+.kpi .src{font-size:10.5px;color:var(--dim);margin-top:5px;text-transform:uppercase;letter-spacing:.5px}
+button.kpi{cursor:pointer;text-align:left}
+button.kpi:hover{border-color:var(--accent)}
+
+/* ---- Filters / inputs ---- */
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
 .f-btn{padding:7px 12px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--muted);font-weight:700;font-size:13px;cursor:pointer}
-.f-btn.active{background:var(--amber);border-color:var(--amber);color:#111827}
-.f-select{padding:7px 10px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:13px}
+.f-btn.active{background:var(--accent);border-color:var(--accent);color:#111827}
+.f-select,.f-input{padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:13px}
+.f-search{flex:1;min-width:200px;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px}
 .f-count{color:var(--muted);font-size:13px;margin:0 0 10px}
-.check-done{color:var(--green);font-weight:700}
-.check-todo{color:var(--amber2);font-weight:700}
-.check-btn{background:none;border:none;font-size:18px;cursor:pointer;padding:2px 6px;line-height:1}
-.check-btn.locked{cursor:not-allowed;opacity:.85}
+.f-sep{width:1px;height:24px;background:var(--border)}
+.f-label{font-size:12px;color:var(--muted);font-weight:700}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.seg button{padding:8px 14px;border:none;background:var(--card);color:var(--muted);font-weight:700;font-size:13px;cursor:pointer}
+.seg button.active{background:var(--accent);color:#111827}
+
+/* ---- Temuan WA: master-detail ---- */
+.master-detail{display:grid;grid-template-columns:minmax(320px,38%) 1fr;gap:12px;align-items:start}
+.temuan-list{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 220px);overflow-y:auto;padding-right:2px}
+.t-item{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:11px 12px;cursor:pointer;color:var(--text)}
+.t-item:hover{border-color:var(--accent)}
+.t-item.sel{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);background:var(--elev)}
+.t-item .ti-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.t-item .ti-unit{font-weight:800;font-size:14px}
+.t-item .ti-date{font-size:12px;color:var(--muted);white-space:nowrap}
+.t-item .ti-meta{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.t-item .ti-foot{display:flex;justify-content:space-between;gap:8px;margin-top:6px;align-items:center}
+.t-item .ti-count{font-size:12px;font-weight:700;color:var(--accent2)}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1.35}
+.pill.staging{background:rgba(245,158,11,.14);color:var(--accent2)}
+.pill.closed{background:rgba(34,197,94,.14);color:var(--green)}
+.temuan-detail{min-width:0}
+.temuan-detail section.card{margin-bottom:12px}
+.temuan-detail section.card h2{font-size:17px;margin:6px 0 4px}
+.temuan-detail .meta{color:var(--muted);font-size:13px}
+.temuan-detail ol{margin:10px 0 0;padding-left:20px}
+.temuan-detail li{margin:4px 0}
+.staging-note{margin-top:12px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);border-radius:10px;padding:9px 12px;color:var(--accent2);font-size:12.5px}
+#temuanBackBtn{display:none;margin-bottom:10px}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chart-box{background:var(--elev);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.chart-box h4{margin:0 0 6px;font-size:13px}
+.chart{width:100%;height:210px;min-height:180px}
+.chart-empty{display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted);font-size:13px;text-align:center;padding:20px}
+.analytics-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
+/* ---- Tabel umum ---- */
+.table-scroll{overflow:auto;border:1px solid var(--border);border-radius:10px;max-height:72vh}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th,.tbl td{padding:7px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+.tbl th{background:var(--elev);font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);position:sticky;top:0;z-index:2}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover{background:var(--elev)}
+.tbl .num{text-align:right;font-variant-numeric:tabular-nums}
+.tbl .sub{font-size:11.5px;color:var(--muted)}
+
+/* ---- Timeframe ---- */
+.sec-title{font-size:18px;font-weight:800;margin:6px 0 4px}
+.sec-title span{color:var(--accent2)}
+.sec-sub{color:var(--muted);font-size:13px;margin:0 0 12px}
 .pin-box{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
 .pin-box input{padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px;min-width:160px}
-.pin-box button{padding:9px 14px;border-radius:10px;border:1px solid var(--amber);background:var(--amber);color:#111827;font-weight:700;font-size:14px;cursor:pointer}
+.pin-box button{padding:9px 14px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:#111827;font-weight:700;font-size:14px;cursor:pointer}
 .pin-box .pin-hint{color:var(--muted);font-size:13px}
-.pin-box .pin-err{color:#f87171;font-size:13px;font-weight:700}
-.tf-progress{height:10px;border-radius:999px;background:var(--card2);overflow:hidden;margin:0 0 6px}
+.pin-err{color:#f87171;font-size:13px;font-weight:700}
+.tf-progress{height:10px;border-radius:999px;background:var(--elev);overflow:hidden;margin:0 0 6px}
 .tf-progress-bar{height:100%;width:0%;background:var(--green);border-radius:999px;transition:width .3s}
 .tf-progress-text{color:var(--muted);font-size:13px;margin:0 0 10px}
 .tf-progress-text b{color:var(--text)}
-.edit-btn{padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap}
-.edit-btn.save{background:var(--green);border-color:var(--green);color:#052e16}
-.edit-btn.cancel{background:var(--card);color:var(--muted)}
-.tf-input{width:74px;padding:6px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:13px}
-.tf-input.date{width:132px}
-
+.month-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}
+.month-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:13px 14px;cursor:pointer;text-align:left;color:var(--text);position:relative;overflow:hidden}
+.month-card:hover{border-color:var(--accent)}
+.month-card.active{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.month-card .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.month-card .v{font-size:22px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+.month-card .s{font-size:12px;color:var(--muted);margin-top:2px}
+.month-card .bar{height:8px;background:var(--elev);border-radius:999px;overflow:hidden;margin-top:8px}
+.month-card .bar i{display:block;height:100%;background:var(--green)}
 .ach-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.ach-box{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:12px}
+.ach-box{background:var(--elev);border:1px solid var(--border);border-radius:12px;padding:12px}
 .ach-box .n{font-size:22px;font-weight:800}
 .ach-box .l{color:var(--muted);font-size:12.5px;margin-top:2px}
 .ach-box .s{color:var(--muted);font-size:12px;margin-top:4px}
 .bar-row{display:grid;grid-template-columns:104px 1fr 40px;gap:8px;align-items:center;margin:7px 0;font-size:13px}
 .bar-row .bl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
-.bar-track{height:12px;background:var(--card2);border-radius:999px;overflow:hidden}
+.bar-track{height:12px;background:var(--elev);border-radius:999px;overflow:hidden}
 .bar-fill{height:100%;background:var(--green);border-radius:999px}
-.bar-fill.mid{background:var(--amber)}
-.bar-fill.low{background:#475569}
 .bar-val{text-align:right;color:var(--muted)}
 .plan-row{display:grid;grid-template-columns:104px 1fr;gap:8px;align-items:center;margin:7px 0;font-size:13px}
 .plan-row .bl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
 .plan-bars{display:grid;gap:4px}
 .plan-bar{display:grid;grid-template-columns:72px 1fr 34px;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
 .plan-bar .bar-track{height:9px}
-.plan-fill-p{background:var(--blue)}
+.plan-fill-p{background:var(--info)}
 .plan-fill-d{background:var(--green)}
-.f-sep{width:1px;height:24px;background:var(--border)}
-.tf-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.tf-form label{font-size:12.5px;color:var(--muted);display:block}
-.tf-form input,.tf-form select,.tf-form textarea{width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px;margin-top:4px}
-.tf-form .full{grid-column:1/-1}
+.status-wait{color:var(--accent2);font-weight:700}
+.check-done{color:var(--green);font-weight:700}
+.check-todo{color:var(--accent2);font-weight:700}
+.check-btn{background:none;border:none;font-size:18px;cursor:pointer;padding:2px 6px;line-height:1;color:inherit}
+.check-btn.locked{cursor:not-allowed;opacity:.85}
+.edit-btn{padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--elev);color:var(--text);font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap}
+.edit-btn.save{background:var(--green);border-color:var(--green);color:#052e16}
+.edit-btn.cancel{background:var(--card);color:var(--muted)}
+.edit-btn.primary{background:var(--accent);border-color:var(--accent);color:#111827}
 .del-btn{border-color:#7f1d1d;color:#fca5a5}
-@media (max-width:560px){.tf-form{grid-template-columns:1fr}}
+.pct-main{font-weight:700}
+.pct-sub{display:block;font-size:11px;color:var(--muted);font-weight:400;white-space:nowrap}
+#tfTable{min-width:860px}
+#tfTable th,#tfTable td{padding:6px 7px}
+#tfTable td:nth-child(5){min-width:200px;white-space:pre-line}
+#tfTable td:nth-child(11),#tfTable td:nth-child(12){white-space:nowrap}
+#tfTable tbody tr{cursor:pointer}
+#tfTable tbody tr.tf-group{cursor:pointer}
+.tf-group td{background:var(--elev);font-weight:800;font-size:13px;color:var(--accent2);text-transform:uppercase;letter-spacing:.03em}
+.tf-group td .grp-toggle{float:right;color:var(--muted);font-weight:700}
+tr.zebra td{background:color-mix(in srgb, var(--elev) 45%, transparent)}
 
-/* Gantt bulanan */
+/* ---- Gantt ---- */
 .gantt-wrap{overflow-x:auto}
 .gantt-inner{min-width:680px}
-.gantt-head,.gantt-row{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center}
+.gantt-head,.gantt-row{display:grid;grid-template-columns:170px 1fr;gap:8px;align-items:center}
 .gantt-head{font-size:11px;color:var(--muted);margin-bottom:4px}
 .gantt-days{display:flex}
 .gantt-days span{flex:1;text-align:center;font-size:10px}
 .gantt-label{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gantt-label small{display:block;color:var(--muted);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gantt-row{margin:6px 0}
-.gantt-track{position:relative;height:22px;background:var(--card2);border-radius:6px;background-image:repeating-linear-gradient(to right,transparent 0,transparent calc(100%/31 - 1px),var(--border) calc(100%/31 - 1px),var(--border) calc(100%/31))}
-.gantt-bar{position:absolute;top:3px;height:16px;border-radius:999px;font-size:11px;font-weight:700;color:#052e16;display:flex;align-items:center;justify-content:center;min-width:22px;overflow:hidden;white-space:nowrap}
+.gantt-track{position:relative;height:22px;background:var(--elev);border-radius:6px;background-image:repeating-linear-gradient(to right,transparent 0,transparent calc(100%/31 - 1px),var(--border) calc(100%/31 - 1px),var(--border) calc(100%/31))}
+.gantt-track.week{background-image:repeating-linear-gradient(to right,transparent 0,transparent calc(100%/7 - 1px),var(--border) calc(100%/7 - 1px),var(--border) calc(100%/7))}
+.gantt-bar{position:absolute;top:3px;height:16px;border-radius:999px;font-size:11px;font-weight:700;color:#052e16;display:flex;align-items:center;justify-content:center;min-width:22px;overflow:hidden;white-space:nowrap;cursor:pointer}
 .gantt-bar.done{background:var(--green)}
-.gantt-bar.progress{background:var(--amber)}
-.gantt-bar.wait{background:transparent;border:2px dashed var(--amber2);color:var(--amber2);top:2px;height:18px}
+.gantt-bar.progress{background:var(--accent)}
+.gantt-bar.wait{background:transparent;border:2px dashed var(--accent2);color:var(--accent2);top:2px;height:18px}
 .gantt-today{position:absolute;top:0;bottom:0;width:2px;background:#f87171;opacity:.9}
 .gantt-unsched{margin-top:12px}
-.gantt-unsched .u-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--border);border-radius:10px;margin:6px 0;font-size:13px;background:var(--card2)}
+.gantt-unsched .u-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--border);border-radius:10px;margin:6px 0;font-size:13px;background:var(--elev)}
 .gantt-unsched .u-row b{white-space:nowrap}
 .gantt-unsched .u-row span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-body{overflow-x:hidden}
-.tf-table-card{width:calc(100vw - 24px);max-width:none;margin-left:calc(50% - 50vw + 12px)}
-#tfTable{min-width:860px}
-#tfTable th,#tfTable td{padding:6px 7px}
-#tfTable td:nth-child(5){min-width:200px}
-#tfTable td:nth-child(11),#tfTable td:nth-child(12){white-space:nowrap}
-@media (max-width:640px){
+
+/* ---- Form ---- */
+.tf-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tf-form label{font-size:12.5px;color:var(--muted);display:block}
+.tf-form input,.tf-form select,.tf-form textarea{width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px;margin-top:4px}
+.tf-form .full{grid-column:1/-1}
+
+/* ---- Drawer (detail Timeframe) ---- */
+.drawer-scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,94vw);background:var(--card);border-left:1px solid var(--border);z-index:51;display:flex;flex-direction:column;box-shadow:-12px 0 32px rgba(0,0,0,.35)}
+.drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px;border-bottom:1px solid var(--border)}
+.drawer-head h3{font-size:16px}
+.drawer-head .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.drawer-body{flex:1;overflow-y:auto;padding:16px}
+.drawer-foot{display:flex;gap:8px;padding:14px 16px;border-top:1px solid var(--border)}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;font-size:13.5px;margin:4px 0}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;white-space:pre-line}
+.drawer[hidden],.drawer-scrim[hidden]{display:none}
+
+/* ---- Modal (form edit/tambah) ---- */
+.modal{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;background:rgba(0,0,0,.6);overflow-y:auto}
+.modal[hidden]{display:none}
+.modal-box{width:min(720px,100%);background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;margin:auto 0}
+.modal-box h2{font-size:17px;margin-bottom:12px}
+
+/* ---- Theme popover ---- */
+.theme-pop{position:fixed;left:250px;bottom:20px;z-index:70;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:8px;box-shadow:0 12px 32px rgba(0,0,0,.45);min-width:190px}
+.theme-pop[hidden]{display:none}
+.theme-pop h4{margin:4px 8px 8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.theme-opt{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border-radius:9px;border:1px solid transparent;background:none;color:var(--text);cursor:pointer;font-size:13.5px;text-align:left}
+.theme-opt:hover{background:var(--elev)}
+.theme-opt.active{border-color:var(--accent);background:var(--elev)}
+.theme-opt svg{width:16px;height:16px;color:var(--muted)}
+
+/* ---- Responsive ---- */
+@media(max-width:1500px){.kpi-grid{grid-template-columns:repeat(3,1fr)}.kpi-grid.cols7{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:1200px){.master-detail{grid-template-columns:minmax(280px,42%) 1fr}.chart-grid{grid-template-columns:1fr}}
+@media(max-width:900px){
+  .sidebar{transform:translateX(-100%)}
+  .app.nav-open .sidebar{transform:translateX(0)}
+  .app.nav-open .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:35}
+  .main{margin-left:0}
+  .app.collapsed .main{margin-left:0}
+  #menuBtn{display:inline-flex}
+  .kpi-grid,.kpi-grid.cols7,.kpi-grid.cols8{grid-template-columns:repeat(2,1fr)}
+  .content{padding:14px 12px 24px}
+  .theme-pop{left:12px;bottom:12px}
+  .master-detail{grid-template-columns:1fr}
+  .temuan-list{max-height:none}
+  .temuan-detail{display:none}
+  .master-detail.show-detail .temuan-list{display:none}
+  .master-detail.show-detail .temuan-detail{display:block}
+  #temuanBackBtn{display:inline-block}
+  .master-detail:not(.show-detail) #temuanBackBtn{display:none}
+  .month-grid{grid-template-columns:1fr}
+}
+@media(max-width:640px){
   #tfTable th:nth-child(4),#tfTable td:nth-child(4),
   #tfTable th:nth-child(6),#tfTable td:nth-child(6){display:none}
+  #temuanTable th:nth-child(3),#temuanTable td:nth-child(3),
+  #temuanTable th:nth-child(4),#temuanTable td:nth-child(4){display:none}
+  .kpi-grid,.kpi-grid.cols7,.kpi-grid.cols8{grid-template-columns:1fr 1fr}
+  .top-status .sync-text{display:none}
 }
-
-
-.tf-group td{background:var(--card2);font-weight:800;font-size:13px;color:var(--amber2);text-transform:uppercase;letter-spacing:.03em}
-.f-search{flex:1;min-width:200px;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px}
-.badge.closed{border-color:#14532d;background:#052e16;color:var(--green)}
-
-.pct-main{font-weight:700}
-.pct-sub{display:block;font-size:11px;color:var(--muted);font-weight:400;white-space:nowrap}
+@media(max-width:560px){.tf-form{grid-template-columns:1fr}.kv{grid-template-columns:110px 1fr}}
 </style>
 </head>
 <body>
-<header>
-  <div class="wrap head">
-    <h1>STAGING <span>TEMUAN WA</span></h1>
-    <div class="sub">Temuan inspeksi dari grup WA — dicatat dulu sebelum diproses jadi IR / masuk Master Data</div>
-  </div>
-</header>
-<main class="wrap">
-  <a class="back" href="../">← Kembali ke Panel Utama</a>
+<div class="app" id="app">
+  <div class="scrim" id="scrim"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <a class="brand-link" href="../" title="ECIEL OPS — Panel Utama">
+        <div class="brand-mark">E</div>
+        <div class="brand-text">
+          <div class="brand-name">ECIEL OPS</div>
+          <div class="brand-sub">Integrated Maintenance &amp; Operations Control</div>
+        </div>
+      </a>
+      <button class="icon-btn sidebar-collapse" id="collapseBtn" type="button" title="Ciutkan sidebar">«</button>
+    </div>
+    <nav class="nav" id="mainNav">
+      <div class="nav-section">WORKSPACE</div>
+      <a class="nav-item" href="../"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span><span class="nav-label">Operations Overview</span></a>
+      <a class="nav-item" href="../shutdown/"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span><span class="nav-label">JSS Shutdown</span></a>
+      <a class="nav-item" href="../inspection/"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span><span class="nav-label">Daily Inspection</span></a>
+      <a class="nav-item active" href="./"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span class="nav-label">Staging Temuan WA</span></a>
+      <a class="nav-item" href="../bse/"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span><span class="nav-label">Monitoring Daily Order BSE</span></a>
+      <div class="nav-section">SYSTEM</div>
+      <a class="nav-item" href="#sources"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg></span><span class="nav-label">Data Source Status</span></a>
+      <button class="nav-item" id="themeSettingsBtn" type="button"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></span><span class="nav-label">Theme Settings</span></button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="sync-mini" id="syncMini">Memuat data…</div>
+    </div>
+  </aside>
 
-  <div class="tabs">
-    <button class="tab-btn active" id="btn-temuan" onclick="showTab('temuan')">Temuan WA (7 entri • 35 temuan)</button>
-    <button class="tab-btn" id="btn-timeframe" onclick="showTab('timeframe')">Timeframe (15 baris)</button>
-  </div>
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn" id="menuBtn" type="button" title="Menu">☰</button>
+      <div class="page-head">
+        <h1 id="pageTitle">Inspection Staging &amp; Maintenance Planning</h1>
+        <div class="crumbs" id="todayDate">Operations Overview / Staging &amp; Timeframe</div>
+      </div>
+      <div class="top-spacer"></div>
+      <div class="top-status">
+        <span class="sync-dot" id="syncDot" title="Status sinkronisasi"></span>
+        <span id="syncText" class="sync-text">Memuat data…</span>
+        <span class="sync-sep">•</span>
+        <span id="lastUpdate" class="sync-text">—</span>
+      </div>
+      <button class="icon-btn" id="refreshBtn" type="button" title="Refresh data">↻</button>
+      <button class="icon-btn" id="themeBtn" type="button" title="Ganti tema">◐</button>
+      <span class="badge view">ECIEL OPS</span>
+    </header>
 
-  <div class="tab-panel" id="tab-temuan">
-  <div class="filters">
-    <input class="f-search" id="temuanSearch" type="search" placeholder="Cari unit / model / jenis / HM / temuan…" oninput="filterTemuan()">
-    <button class="f-btn" onclick="resetTemuanSearch()">Reset</button>
-  </div>
-  <p class="f-count" id="temuanCount"></p>
+    <main class="content" id="content">
+      <section class="hero">
+        <h2>Staging Temuan WA &amp; Timeframe</h2>
+        <p>Incoming inspection findings, maintenance scheduling, and work execution monitoring.</p>
+        <div class="hero-chips">
+          <span class="chip" id="heroChip">Memuat data…</span>
+          <span class="chip">Temuan WA: view-only</span>
+          <span class="chip">Timeframe: edit pakai PIN</span>
+        </div>
+        <div class="notice">Sertifikat https masih dalam perbaikan — untuk sementara akses lewat http.</div>
+      </section>
+
+      <div class="tabs">
+        <button class="tab-btn active" id="btn-temuan" onclick="showTab('temuan')">Temuan WA</button>
+        <button class="tab-btn" id="btn-timeframe" onclick="showTab('timeframe')">Timeframe</button>
+      </div>
+
+      <div class="tab-panel" id="tab-temuan">
+        <div class="kpi-grid cols7" id="temuanKpis">
+          <div class="kpi" style="--kc:#F59E0B"><div class="l">Total Entries</div><div class="v" id="kTotalEntries">—</div><div class="s">entri temuan WA</div><div class="src">Temuan WA</div></div>
+          <div class="kpi" style="--kc:#F59E0B"><div class="l">Total Findings</div><div class="v" id="kTotalFindings">—</div><div class="s">temuan inspeksi</div><div class="src">Temuan WA</div></div>
+          <div class="kpi" style="--kc:#F59E0B"><div class="l">Staging Entries</div><div class="v" id="kStagingEntries">—</div><div class="s">belum diproses</div><div class="src">Temuan WA</div></div>
+          <div class="kpi" style="--kc:#22C55E"><div class="l">Closed Entries</div><div class="v" id="kClosedEntries">—</div><div class="s">semua Timeframe DONE</div><div class="src">Temuan WA</div></div>
+          <div class="kpi" style="--kc:#38BDF8"><div class="l">Distinct Units</div><div class="v" id="kDistinctUnits">—</div><div class="s">unit berbeda</div><div class="src">Temuan WA</div></div>
+          <div class="kpi" style="--kc:#A78BFA"><div class="l">Findings Received Today</div><div class="v" id="kTodayFindings">—</div><div class="s" id="kTodayFindingsSub">temuan hari ini</div><div class="src">Temuan WA</div></div>
+          <div class="kpi" style="--kc:#EF4444"><div class="l">Oldest Pending Entry</div><div class="v" id="kOldestPending" style="font-size:18px">—</div><div class="s" id="kOldestPendingSub">menunggu paling lama</div><div class="src">Temuan WA</div></div>
+        </div>
+
+        <div class="card" style="margin-bottom:12px">
+          <div class="analytics-head">
+            <h3 style="font-size:14px">Analitik Temuan</h3>
+            <button class="f-btn" id="temuanAnalyticsToggle" type="button" onclick="toggleTemuanAnalytics()">Tampilkan analitik</button>
+          </div>
+          <div id="temuanAnalyticsBody" hidden style="margin-top:12px">
+            <div class="chart-grid">
+              <div class="chart-box"><h4>Top Units by Finding Count</h4><div class="chart" id="chTopUnits"></div></div>
+              <div class="chart-box"><h4>Findings by Model</h4><div class="chart" id="chByModel"></div></div>
+              <div class="chart-box"><h4>Staging vs Closed</h4><div class="chart" id="chStagingClosed"></div></div>
+              <div class="chart-box"><h4>Findings per Hari</h4><div class="chart" id="chTrend"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="filters">
+          <input class="f-search" id="temuanSearch" type="search" placeholder="Cari unit / model / jenis / HM / temuan…" oninput="filterTemuan()">
+          <input class="f-input" id="temuanFrom" type="date" title="Dari tanggal" onchange="filterTemuan()">
+          <input class="f-input" id="temuanTo" type="date" title="Sampai tanggal" onchange="filterTemuan()">
+          <select class="f-select" id="temuanModelSel" onchange="filterTemuan()"><option value="all">Semua Model</option></select>
+          <select class="f-select" id="temuanUnitSel" onchange="filterTemuan()"><option value="all">Semua Unit</option></select>
+          <select class="f-select" id="temuanTypeSel" onchange="filterTemuan()"><option value="all">Semua Jenis</option></select>
+          <select class="f-select" id="temuanStatusSel" onchange="filterTemuan()">
+            <option value="all">Semua Status</option>
+            <option value="staging">Staging</option>
+            <option value="closed">Closed</option>
+          </select>
+          <select class="f-select" id="temuanSortSel" onchange="filterTemuan()" title="Urutkan">
+            <option value="latest">Terbaru dulu</option>
+            <option value="oldest">Terlama dulu</option>
+            <option value="most">Temuan terbanyak</option>
+          </select>
+          <button class="f-btn" onclick="resetTemuanSearch()">Reset</button>
+          <span class="f-sep"></span>
+          <span class="seg">
+            <button id="temuanViewListBtn" class="active" type="button" onclick="setTemuanView('list')">List</button>
+            <button id="temuanViewTableBtn" type="button" onclick="setTemuanView('table')">Tabel</button>
+          </span>
+        </div>
+        <p class="f-count" id="temuanCount"></p>
+
+        <div class="master-detail" id="temuanMasterDetail">
+          <div class="temuan-list" id="temuanList"></div>
+          <div class="temuan-detail" id="temuanDetail">
+            <button class="f-btn" id="temuanBackBtn" type="button" onclick="temuanBackToList()">← Daftar entri</button>
   <section class="card">
     <span class="badge">Status: Staging</span>
     <h2>03-12-2026 — HDT2023</h2>
@@ -246,224 +539,682 @@ body{overflow-x:hidden}
       <li>Dumping Pad RH Crack</li>
     </ol>
   </section>
-  </div>
+            <div class="staging-note" id="temuanStagingNote">Belum diproses menjadi IR / belum masuk KPI Dashboard dan Master Data. Temuan baru dari WA akan ditambahkan di sini setelah di-forward. Sumber: Catatan_Temuan_WA.md (Staging).</div>
+          </div>
+        </div>
 
-  <div class="tab-panel" id="tab-timeframe" hidden>
-  <h2 class="sec-title">TIMEFRAME — <span>REPAIR SCHEDULE</span></h2>
-  <p class="sec-sub">Dikelompokkan per bulan (Oktober, November, Desember 2026). Semua bisa diedit di web ini setelah buka kunci PIN — tambah jadwal baru lewat + Tambah Baris, tidak perlu edit Excel lagi.</p>
+        <div id="temuanTableWrap" hidden>
+          <div class="table-scroll">
+            <table class="tbl" id="temuanTable">
+              <thead><tr><th>Tanggal</th><th>Equipment</th><th>Model</th><th>Inspection Type</th><th class="num">HM</th><th class="num">Finding Count</th><th>Status</th><th>View Details</th></tr></thead>
+              <tbody id="temuanTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
 
-  <div class="pin-box" id="tfPinBox">
-    <input type="password" id="tfPin" inputmode="numeric" placeholder="Masukkan PIN" autocomplete="off">
-    <button onclick="unlockTf()">Buka Kunci</button>
-    <span class="pin-hint">PIN yang sama seperti update Shutdown / Inspection. Checklist &amp; edit terkunci sampai PIN benar.</span>
-    <span class="pin-err" id="tfPinErr"></span>
-  </div>
-  <div class="pin-box" id="tfUnlockedBox" hidden>
-    <span class="pin-hint">🔓 Terbuka — klik ○ / ✓ untuk menandai selesai, ✎ Edit untuk mengubah baris, + Tambah Baris untuk jadwal baru. Semua tersimpan di Google Sheet.</span>
-    <button onclick="lockTf()">Kunci Lagi</button>
-  </div>
+      <div class="tab-panel" id="tab-timeframe" hidden>
+        <h2 class="sec-title">TIMEFRAME — <span>REPAIR SCHEDULE</span></h2>
+        <p class="sec-sub">Dikelompokkan per bulan (Oktober, November, Desember 2026). Semua bisa diedit di web ini setelah buka kunci PIN — tambah jadwal baru lewat + Tambah Baris, tidak perlu edit Excel lagi.</p>
 
-  <div class="tf-progress"><div class="tf-progress-bar" id="tfProgressBar"></div></div>
-  <p class="tf-progress-text" id="tfProgressText">Progress: <b>6 dari 20 selesai • 30%</b></p>
+        <div class="pin-box" id="tfPinBox">
+          <input type="password" id="tfPin" inputmode="numeric" placeholder="Masukkan PIN" autocomplete="off">
+          <button onclick="unlockTf()">Buka Kunci</button>
+          <span class="pin-hint">PIN yang sama seperti update Shutdown / Inspection. Checklist &amp; edit terkunci sampai PIN benar.</span>
+          <span class="pin-err" id="tfPinErr"></span>
+        </div>
+        <div class="pin-box" id="tfUnlockedBox" hidden>
+          <span class="pin-hint">🔓 Terbuka — klik ○ / ✓ untuk menandai selesai, ✎ Edit untuk mengubah baris, + Tambah Baris untuk jadwal baru. Semua tersimpan di Google Sheet.</span>
+          <button onclick="lockTf()">Kunci Lagi</button>
+        </div>
 
-  <section class="card">
-    <h2>Achievement</h2>
-    <div class="ach-grid" id="tfAchieve"></div>
-  </section>
+        <div class="tf-progress"><div class="tf-progress-bar" id="tfProgressBar" style="width:40%"></div></div>
+        <p class="tf-progress-text" id="tfProgressText">Progress: <b>6 dari 15 selesai • 40%</b></p>
 
-  <section class="card">
-    <h2>Timeframe Bulanan</h2>
-    <div class="filters" id="tfGanttMonths" style="margin-bottom:8px"></div>
-    <div class="gantt-wrap"><div class="gantt-inner" id="tfGantt"></div></div>
-    <div class="gantt-unsched" id="tfGanttUnscheduled"></div>
-    <h2 style="margin-top:18px">Rencana vs Dikerjakan (hari)</h2>
-    <div id="tfChartPlan"></div>
-  </section>
+        <div class="kpi-grid cols8" id="tfKpis">
+          <div class="kpi" style="--kc:#F59E0B"><div class="l">Total Jobs</div><div class="v" id="tfTotalJobs">—</div><div class="s">baris Timeframe</div><div class="src">Timeframe</div></div>
+          <div class="kpi" style="--kc:#22C55E"><div class="l">Completed</div><div class="v" id="tfCompleted">—</div><div class="s">status DONE</div><div class="src">Timeframe</div></div>
+          <div class="kpi" style="--kc:#38BDF8"><div class="l">In Progress</div><div class="v" id="tfInProgress">—</div><div class="s">sedang dikerjakan</div><div class="src">Timeframe</div></div>
+          <div class="kpi" style="--kc:#F59E0B"><div class="l">Wait Call</div><div class="v" id="tfWaitCall">—</div><div class="s">menunggu panggilan</div><div class="src">Timeframe</div></div>
+          <div class="kpi" style="--kc:#EF4444"><div class="l">Outstanding</div><div class="v" id="tfOutstanding">—</div><div class="s">belum selesai</div><div class="src">Timeframe</div></div>
+          <div class="kpi" style="--kc:#2DD4BF"><div class="l">Part Ready</div><div class="v" id="tfPartReady">—</div><div class="s">Status Part READY</div><div class="src">Timeframe</div></div>
+          <div class="kpi" style="--kc:#22C55E"><div class="l">Job Completion Rate</div><div class="v" id="tfCompletionRate">—</div><div class="s">DONE ÷ total job</div><div class="src">Timeframe</div></div>
+          <div class="kpi" style="--kc:#A78BFA"><div class="l">Rata-rata Progress Harian</div><div class="v" id="tfAvgDaily">—</div><div class="s">% tersimpan (actual ÷ plan)</div><div class="src">Timeframe</div></div>
+        </div>
 
-  <div class="filters">
-    <button class="f-btn active" data-fstatus="all" onclick="setTfStatus('all',this)">Semua</button>
-    <button class="f-btn" data-fstatus="done" onclick="setTfStatus('done',this)">✓ Sudah Selesai</button>
-    <button class="f-btn" data-fstatus="todo" onclick="setTfStatus('todo',this)">○ Belum Selesai</button>
-    <span class="f-sep"></span>
-    <span id="tfSectionChips" style="display:contents"></span>
-  </div>
-  <p class="f-count" id="tfCount"></p>
+        <div class="month-grid" id="tfMonths"></div>
 
-  <div style="margin:0 0 10px"><button class="edit-btn" onclick="openTfForm(null)">+ Tambah Baris</button></div>
-  <p class="f-count" style="margin-bottom:10px">Cara baca: <b>Rencana</b> = hari kerja yang direncanakan • <b>Dikerjakan</b> = hari kerja yang sudah dikerjakan • <b>%</b> = Dikerjakan ÷ Rencana • <b>Day</b> = Est Dur ÷ 24 (hari kalender)</p>
+        <div class="card" style="margin-bottom:12px">
+          <div class="card-head"><h3>Achievement</h3><span class="note">Per bagian • rata-rata % = rata-rata nilai % tersimpan</span></div>
+          <div class="ach-grid" id="tfAchieve"></div>
+        </div>
 
-  <section class="card tf-table-card">
-    <div class="table-wrap">
-      <table id="tfTable">
-        <thead>
-          <tr><th>✓</th><th>No</th><th>Equipment</th><th>Model</th><th>Description Action</th><th>IR</th><th>Status Part</th><th title="Total jam yang diperkirakan">Est Dur</th><th title="Est Dur ÷ 24 (hari kalender)">Day</th><th>Status</th><th>Start Date</th><th>Finish Date</th><th title="Progress = Dikerjakan ÷ Rencana">%</th><th>Aksi</th></tr>
-        </thead>
-        <tbody>
-          <tr class="tf-group"><td colspan="14">Oktober 2026 • 2 baris • 2 selesai</td></tr>
-          <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2355|21-10-2026" onclick="toggleTf(this)">✓</button></td><td>1</td><td>DT2355</td><td>HD785-7</td>
-            <td>Schedule Line Booring Torque Rod&amp; Welding Hinge Radius ROD</td>
-            <td>—</td><td>READY</td><td>336 jam</td><td>14</td>
-            <td style="color:var(--green);font-weight:700">DONE</td><td>21-10-2026</td><td>03-11-2026</td><td><span class="pct-main">100%</span><span class="pct-sub">8 dari 9 hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2404|24-10-2026" onclick="toggleTf(this)">✓</button></td><td>2</td><td>DT2404</td><td>HD785-7</td>
-            <td>Schedule Line Booring Radius Rod</td>
-            <td>—</td><td>READY</td><td>300 jam</td><td>12.5</td>
-            <td style="color:var(--green);font-weight:700">DONE</td><td>24-10-2026</td><td>04-11-2026</td><td><span class="pct-main">100%</span><span class="pct-sub">4 dari 4 hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr class="tf-group"><td colspan="14">November 2026 • 5 baris • 4 selesai</td></tr>
-          <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2375|06-11-2026" onclick="toggleTf(this)">✓</button></td><td>3</td><td>DT2375</td><td>HD785-7</td>
-            <td>PCR REPLACE FINAL DRIVE &amp; RESEAL FRONT SUSP LH</td>
-            <td>—</td><td>READY</td><td>96 jam</td><td>4</td>
-            <td style="color:var(--green);font-weight:700">DONE</td><td>06-11-2026</td><td>09-11-2026</td><td><span class="pct-main">100%</span><span class="pct-sub">3 dari 3 hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2344|08-11-2026" onclick="toggleTf(this)">✓</button></td><td>4</td><td>DT2344</td><td>HD785-7</td>
-            <td>PCR REPLACE FINAL DRIVE LH</td>
-            <td>—</td><td>READY</td><td>72 jam</td><td>3</td>
-            <td style="color:var(--green);font-weight:700">DONE</td><td>08-11-2026</td><td>10-11-2026</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2375|10-11-2026" onclick="toggleTf(this)">✓</button></td><td>5</td><td>DT2375</td><td>HD785-7</td>
-            <td>REPLACE STEERING VALVE ASSY</td>
-            <td>—</td><td>—</td><td>24 jam</td><td>1</td>
-            <td style="color:var(--green);font-weight:700">DONE</td><td>10-11-2026</td><td>10-11-2026</td><td><span class="pct-main">0%</span><span class="pct-sub">0 dari 4 hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="GR3050|11-11-2026" onclick="toggleTf(this)">○</button></td><td>6</td><td>GR3050</td><td>14M3</td>
-            <td>RESEAL TANDEM RH LH &amp; REPLACE FINAL DRIVE LH</td>
-            <td>—</td><td>—</td><td>48 jam</td><td>2</td>
-            <td style="color:var(--amber2);font-weight:700">In Progress</td><td>11-11-2026</td><td>12-11-2026</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2358|20-11-2026" onclick="toggleTf(this)">✓</button></td><td>7</td><td>DT2358</td><td>HD785-7</td>
-            <td>REBUSHING PIN PIVOT VESSEL
+        <div class="filters">
+          <span class="seg">
+            <button id="tfViewTableBtn" class="active" type="button" onclick="setTfView('table')">Tabel</button>
+            <button id="tfViewGanttBtn" type="button" onclick="setTfView('gantt')">Gantt</button>
+          </span>
+          <span class="f-sep"></span>
+          <span class="f-label">Zoom Gantt:</span>
+          <select class="f-select" id="tfGanttZoom" onchange="setTfGanttZoom(this.value)">
+            <option value="month">Bulanan</option>
+            <option value="week">Mingguan</option>
+          </select>
+          <span id="tfWeekNav" hidden>
+            <button class="f-btn" type="button" onclick="shiftTfGanttWeek(-1)">‹ Minggu lalu</button>
+            <span class="f-count" id="tfWeekLabel" style="margin:0 6px"></span>
+            <button class="f-btn" type="button" onclick="shiftTfGanttWeek(1)">Minggu depan ›</button>
+          </span>
+        </div>
+
+        <div class="card" id="tfGanttCard" hidden style="margin-bottom:12px">
+          <div class="card-head"><h3>Timeframe Bulanan</h3><span class="note">Klik bar untuk detail • garis merah = hari ini</span></div>
+          <div class="filters" id="tfGanttMonths" style="margin-bottom:8px"></div>
+          <div class="gantt-wrap"><div class="gantt-inner" id="tfGantt"></div></div>
+          <div class="gantt-unsched" id="tfGanttUnscheduled"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:12px">
+          <div class="card-head"><h3>Rencana vs Dikerjakan (hari)</h3><span class="note">Hanya baris dengan Rencana / Dikerjakan terisi</span></div>
+          <div id="tfChartPlan"></div>
+        </div>
+
+        <div class="filters">
+          <input class="f-search" id="tfSearch" type="search" placeholder="Cari equipment / description / IR…" oninput="renderTfTable()">
+          <select class="f-select" id="tfMonthSel" onchange="renderTfTable()"><option value="all">Semua Bulan</option></select>
+          <select class="f-select" id="tfModelSel" onchange="renderTfTable()"><option value="all">Semua Model</option></select>
+          <select class="f-select" id="tfJobStatusSel" onchange="renderTfTable()">
+            <option value="all">Semua Job Status</option>
+            <option value="DONE">DONE</option>
+            <option value="In Progress">In Progress</option>
+            <option value="WAIT CALL">WAIT CALL</option>
+          </select>
+          <select class="f-select" id="tfPartStatusSel" onchange="renderTfTable()"><option value="all">Semua Part Status</option></select>
+          <input class="f-input" id="tfStartFrom" type="date" title="Start dari" onchange="renderTfTable()">
+          <input class="f-input" id="tfStartTo" type="date" title="Start sampai" onchange="renderTfTable()">
+          <button class="f-btn" onclick="resetTfFilters()">Reset</button>
+        </div>
+        <div class="filters">
+          <button class="f-btn active" data-fquick="all" onclick="setTfQuick('all',this)">Semua</button>
+          <button class="f-btn" data-fquick="outstanding" onclick="setTfQuick('outstanding',this)">Outstanding</button>
+          <button class="f-btn" data-fquick="done" onclick="setTfQuick('done',this)">✓ Done</button>
+          <button class="f-btn" data-fquick="progress" onclick="setTfQuick('progress',this)">In Progress</button>
+          <button class="f-btn" data-fquick="wait" onclick="setTfQuick('wait',this)">Wait Call</button>
+          <button class="f-btn" data-fquick="unsched" onclick="setTfQuick('unsched',this)">Belum Terjadwal</button>
+          <span class="f-sep"></span>
+          <button class="f-btn active" data-fstatus="all" onclick="setTfStatus('all',this)">Semua</button>
+          <button class="f-btn" data-fstatus="done" onclick="setTfStatus('done',this)">✓ Sudah Selesai</button>
+          <button class="f-btn" data-fstatus="todo" onclick="setTfStatus('todo',this)">○ Belum Selesai</button>
+          <span class="f-sep"></span>
+          <span id="tfSectionChips" style="display:contents"></span>
+        </div>
+        <p class="f-count" id="tfCount"></p>
+
+        <div style="margin:0 0 10px"><button class="edit-btn primary" onclick="openTfForm(null)">+ Tambah Baris</button></div>
+        <p class="f-count" style="margin-bottom:10px">Cara baca: <b>Rencana</b> = hari kerja yang direncanakan • <b>Dikerjakan</b> = hari kerja yang sudah dikerjakan • <b>%</b> = Dikerjakan ÷ Rencana (nilai tersimpan, bukan hasil hitung) • <b>Day</b> = Est Dur ÷ 24 (hari kalender) • Status <b>DONE</b> = pekerjaan selesai; <b>%</b> harian bisa tetap 0% bila tidak ada rencana hari.</p>
+
+        <div class="card" id="tfTableView" style="margin-bottom:12px">
+          <div class="table-scroll">
+            <table id="tfTable" class="tbl" style="min-width:860px">
+              <thead>
+                <tr><th>✓</th><th>No</th><th>Equipment</th><th>Model</th><th>Description Action</th><th>IR</th><th>Status Part</th><th title="Total jam yang diperkirakan">Est Dur</th><th title="Est Dur ÷ 24 (hari kalender)">Day</th><th>Status</th><th>Start Date</th><th>Finish Date</th><th title="Progress = Dikerjakan ÷ Rencana">%</th><th>Aksi</th></tr>
+              </thead>
+              <tbody>
+                <tr class="tf-group"><td colspan="14">Oktober 2026 • 2 baris • 2 selesai</td></tr>
+                <tr>
+                  <td><button class="check-btn check-done locked" data-tfkey="DT2355|21-10-2026" onclick="toggleTf(this)">✓</button></td><td>1</td><td>DT2355</td><td>HD785-7</td>
+                  <td>Schedule Line Booring Torque Rod&amp; Welding Hinge Radius ROD</td>
+                  <td>—</td><td>READY</td><td>336 jam</td><td>14</td>
+                  <td style="color:var(--green);font-weight:700">DONE</td><td>21-10-2026</td><td>03-11-2026</td><td><span class="pct-main">100%</span><span class="pct-sub">8 dari 9 hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+                <tr>
+                  <td><button class="check-btn check-done locked" data-tfkey="DT2404|24-10-2026" onclick="toggleTf(this)">✓</button></td><td>2</td><td>DT2404</td><td>HD785-7</td>
+                  <td>Schedule Line Booring Radius Rod</td>
+                  <td>—</td><td>READY</td><td>300 jam</td><td>12.5</td>
+                  <td style="color:var(--green);font-weight:700">DONE</td><td>24-10-2026</td><td>04-11-2026</td><td><span class="pct-main">100%</span><span class="pct-sub">4 dari 4 hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+                <tr class="tf-group"><td colspan="14">November 2026 • 5 baris • 4 selesai</td></tr>
+                <tr>
+                  <td><button class="check-btn check-done locked" data-tfkey="DT2375|06-11-2026" onclick="toggleTf(this)">✓</button></td><td>3</td><td>DT2375</td><td>HD785-7</td>
+                  <td>PCR REPLACE FINAL DRIVE &amp; RESEAL FRONT SUSP LH</td>
+                  <td>—</td><td>READY</td><td>96 jam</td><td>4</td>
+                  <td style="color:var(--green);font-weight:700">DONE</td><td>06-11-2026</td><td>09-11-2026</td><td><span class="pct-main">100%</span><span class="pct-sub">3 dari 3 hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+                <tr>
+                  <td><button class="check-btn check-done locked" data-tfkey="DT2344|08-11-2026" onclick="toggleTf(this)">✓</button></td><td>4</td><td>DT2344</td><td>HD785-7</td>
+                  <td>PCR REPLACE FINAL DRIVE LH</td>
+                  <td>—</td><td>READY</td><td>72 jam</td><td>3</td>
+                  <td style="color:var(--green);font-weight:700">DONE</td><td>08-11-2026</td><td>10-11-2026</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+                <tr>
+                  <td><button class="check-btn check-done locked" data-tfkey="DT2375|10-11-2026" onclick="toggleTf(this)">✓</button></td><td>5</td><td>DT2375</td><td>HD785-7</td>
+                  <td>REPLACE STEERING VALVE ASSY</td>
+                  <td>—</td><td>—</td><td>24 jam</td><td>1</td>
+                  <td style="color:var(--green);font-weight:700">DONE</td><td>10-11-2026</td><td>10-11-2026</td><td><span class="pct-main">0%</span><span class="pct-sub">0 dari 4 hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+                <tr>
+                  <td><button class="check-btn check-todo locked" data-tfkey="GR3050|11-11-2026" onclick="toggleTf(this)">○</button></td><td>6</td><td>GR3050</td><td>14M3</td>
+                  <td>RESEAL TANDEM RH LH &amp; REPLACE FINAL DRIVE LH</td>
+                  <td>—</td><td>—</td><td>48 jam</td><td>2</td>
+                  <td style="color:var(--amber2);font-weight:700">In Progress</td><td>11-11-2026</td><td>12-11-2026</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+                <tr>
+                  <td><button class="check-btn check-done locked" data-tfkey="DT2358|20-11-2026" onclick="toggleTf(this)">✓</button></td><td>7</td><td>DT2358</td><td>HD785-7</td>
+                  <td>REBUSHING PIN PIVOT VESSEL
 RECONDISI VESSEL
 RESEAL &amp; REBUSHING CYLINDER STEERING LH LEAK</td>
-            <td>U00343</td><td>—</td><td>—</td><td>—</td>
-            <td style="color:var(--green);font-weight:700">DONE</td><td>20-11-2026</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr class="tf-group"><td colspan="14">Desember 2026 • 8 baris • 0 selesai</td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2338|DES2026" onclick="toggleTf(this)">○</button></td><td>8</td><td>DT2338</td><td>HD785-7</td>
-            <td>Resperical bearing ,Torque Rod RH,LH,a frame worn out
+                  <td>U00343</td><td>—</td><td>—</td><td>—</td>
+                  <td style="color:var(--green);font-weight:700">DONE</td><td>20-11-2026</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+                <tr class="tf-group"><td colspan="14">Desember 2026 • 8 baris • 0 selesai</td></tr>
+                <tr>
+                  <td><button class="check-btn check-todo locked" data-tfkey="DT2338|DES2026" onclick="toggleTf(this)">○</button></td><td>8</td><td>DT2338</td><td>HD785-7</td>
+                  <td>Resperical bearing ,Torque Rod RH,LH,a frame worn out
 REBEARING STEERING CYL RH LH</td>
-            <td>C00191</td><td>READY</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2357|DES2026" onclick="toggleTf(this)">○</button></td><td>9</td><td>DT2357</td><td>HD785-7</td>
-            <td>REBUSHING TORQUEROD WORN OUT</td>
-            <td>H00346</td><td>READY</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">0 dari 4 hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2360|DES2026" onclick="toggleTf(this)">○</button></td><td>10</td><td>DT2360</td><td>HD785-7</td>
-            <td>REBUSHING TORQUE ROD RH LH &amp; REBUSHING PIN VESSEL</td>
-            <td>U00303</td><td>READY</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2367|DES2026" onclick="toggleTf(this)">○</button></td><td>11</td><td>DT2367</td><td>HD785-7</td>
-            <td>REBUSHING TORQUE ROD RH LH</td>
-            <td>L00448</td><td>READY</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2371|DES2026" onclick="toggleTf(this)">○</button></td><td>12</td><td>DT2371</td><td>HD785-7</td>
-            <td>REPLACE MOUNTING CABIN WORN OUT
+                  <td>C00191</td><td>READY</td><td>—</td><td>—</td>
+                  <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+                <tr>
+                  <td><button class="check-btn check-todo locked" data-tfkey="DT2357|DES2026" onclick="toggleTf(this)">○</button></td><td>9</td><td>DT2357</td><td>HD785-7</td>
+                  <td>REBUSHING TORQUEROD WORN OUT</td>
+                  <td>H00346</td><td>READY</td><td>—</td><td>—</td>
+                  <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">0 dari 4 hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+                <tr>
+                  <td><button class="check-btn check-todo locked" data-tfkey="DT2360|DES2026" onclick="toggleTf(this)">○</button></td><td>10</td><td>DT2360</td><td>HD785-7</td>
+                  <td>REBUSHING TORQUE ROD RH LH &amp; REBUSHING PIN VESSEL</td>
+                  <td>U00303</td><td>READY</td><td>—</td><td>—</td>
+                  <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+                <tr>
+                  <td><button class="check-btn check-todo locked" data-tfkey="DT2367|DES2026" onclick="toggleTf(this)">○</button></td><td>11</td><td>DT2367</td><td>HD785-7</td>
+                  <td>REBUSHING TORQUE ROD RH LH</td>
+                  <td>L00448</td><td>READY</td><td>—</td><td>—</td>
+                  <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+                <tr>
+                  <td><button class="check-btn check-todo locked" data-tfkey="DT2371|DES2026" onclick="toggleTf(this)">○</button></td><td>12</td><td>DT2371</td><td>HD785-7</td>
+                  <td>REPLACE MOUNTING CABIN WORN OUT
 RESEAL &amp; REBUSHING CYLINDER STEERING RH LH
 RESEAL INPUT DIFFERENTIAL LEAK</td>
-            <td>G00150</td><td>READY</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2403|DES2026" onclick="toggleTf(this)">○</button></td><td>13</td><td>DT2403</td><td>HD785-7</td>
-            <td>REBUSHING TORQUEROD LOWER RH WORN OUT</td>
-            <td>C00473</td><td>READY</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2440|DES2026" onclick="toggleTf(this)">○</button></td><td>14</td><td>DT2440</td><td>HD785-7</td>
-            <td>REBUSHING TORQUEROD LOWER RH WORN OUT</td>
-            <td>U00533</td><td>READY</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2444|DES2026" onclick="toggleTf(this)">○</button></td><td>15</td><td>DT2444</td><td>HD785-7</td>
-            <td>REBUSHING TORQUE ROD RH LH</td>
-            <td>G00520</td><td>READY</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
+                  <td>G00150</td><td>READY</td><td>—</td><td>—</td>
+                  <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+                <tr>
+                  <td><button class="check-btn check-todo locked" data-tfkey="DT2403|DES2026" onclick="toggleTf(this)">○</button></td><td>13</td><td>DT2403</td><td>HD785-7</td>
+                  <td>REBUSHING TORQUEROD LOWER RH WORN OUT</td>
+                  <td>C00473</td><td>READY</td><td>—</td><td>—</td>
+                  <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+                <tr>
+                  <td><button class="check-btn check-todo locked" data-tfkey="DT2440|DES2026" onclick="toggleTf(this)">○</button></td><td>14</td><td>DT2440</td><td>HD785-7</td>
+                  <td>REBUSHING TORQUEROD LOWER RH WORN OUT</td>
+                  <td>U00533</td><td>READY</td><td>—</td><td>—</td>
+                  <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+                <tr>
+                  <td><button class="check-btn check-todo locked" data-tfkey="DT2444|DES2026" onclick="toggleTf(this)">○</button></td><td>15</td><td>DT2444</td><td>HD785-7</td>
+                  <td>REBUSHING TORQUE ROD RH LH</td>
+                  <td>G00520</td><td>READY</td><td>—</td><td>—</td>
+                  <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td><span class="pct-main">0%</span><span class="pct-sub">tanpa rencana hari</span></td>
+                  <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
 
-  <section class="card" id="tfFormCard" hidden>
-    <h2 id="tfFormTitle">Edit Baris Timeframe</h2>
-    <div class="tf-form">
-      <div><label>Equipment *</label><input id="f-equipment" type="text" placeholder="DT2367"></div>
-      <div><label>Model</label><input id="f-model" type="text" placeholder="HD785-7"></div>
-      <div class="full"><label>Description Action</label><textarea id="f-description" rows="2"></textarea></div>
-      <div><label>IR</label><input id="f-ir" type="text"></div>
-      <div><label>Status Part</label><input id="f-statusPart" type="text" placeholder="READY"></div>
-      <div><label>Est Dur (jam)</label><input id="f-estDur" type="number" min="0" step="1" placeholder="96"></div>
-      <div><label>Day (hari)</label><input id="f-day" type="number" min="0" step="0.5" placeholder="4"></div>
-      <div><label>Status</label><select id="f-status"><option>WAIT CALL</option><option>In Progress</option><option>DONE</option></select></div>
-      <div><label>Bagian / Bulan</label><input id="f-section" list="tfSectionList" value="Staging"><datalist id="tfSectionList"><option value="Staging"></option><option value="Okt-Nov 2026"></option><option value="Des 2026"></option></datalist></div>
-      <div><label>Start Date</label><input id="f-startDate" type="date"></div>
-      <div><label>Finish Date</label><input id="f-finishDate" type="date"></div>
-      <div><label>Progress (%)</label><input id="f-percent" type="number" min="0" max="100" step="1" placeholder="0"></div>
-      <div><label>Rencana (hari)</label><input id="f-planDays" type="number" min="0" step="1"></div>
-      <div><label>Dikerjakan (hari)</label><input id="f-actualDays" type="number" min="0" step="1"></div>
-    </div>
-    <p class="pin-hint">Est Dur / Day / Finish saling menghitung otomatis (Day = hari inklusif Start→Finish, Est Dur = Day × 24).</p>
-    <div style="display:flex;gap:8px;margin-top:12px">
-      <button class="edit-btn save" id="tfFormSave" onclick="saveTfForm()">💾 Simpan</button>
-      <button class="edit-btn cancel" onclick="closeTfForm()">✕ Batal</button>
-    </div>
-    <p class="pin-err" id="tfFormErr"></p>
-  </section>
+        <div class="card" id="sources" style="margin-bottom:12px">
+          <div class="card-head"><h3>Data Source Status</h3><span class="note" id="srcUpdated"></span></div>
+          <div class="table-scroll" style="max-height:none">
+            <table class="tbl">
+              <thead><tr><th>Sumber</th><th>Detail</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td><b>Timeframe Sheet</b><div class="sub">Google Sheet • Monitoring Daily Inspection • tab Timeframe</div></td><td id="srcTfDetail">Memuat…</td><td><span class="pill staging" id="srcTfStatus">Memuat…</span></td></tr>
+                <tr><td><b>Temuan WA (statis)</b><div class="sub">staging/index.html • dari Catatan_Temuan_WA.md</div></td><td id="srcTemuanDetail">—</td><td><span class="pill staging">Statis</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <p class="foot-note">ECIEL OPS — Staging Temuan WA • Temuan WA: view-only • Timeframe: edit pakai PIN • Data: Google Sheet (Timeframe) &amp; catatan WA (Staging)</p>
+    </main>
   </div>
+</div>
 
-  <p class="note">Temuan baru dari WA akan ditambahkan di sini setelah di-forward. Sumber: Catatan_Temuan_WA.md (Staging).</p>
-</main>
-<footer>ecielbot.my.id — Staging Temuan WA • View-only</footer>
+<div class="theme-pop" id="themePop" hidden>
+  <h4>Theme Settings</h4>
+  <button class="theme-opt" data-theme-opt="dark" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>Dark</button>
+  <button class="theme-opt" data-theme-opt="light" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>Light</button>
+</div>
+
+<div class="drawer-scrim" id="tfDrawerScrim" hidden onclick="closeTfDrawer()"></div>
+<aside class="drawer" id="tfDrawer" hidden aria-label="Detail baris Timeframe">
+  <div class="drawer-head">
+    <div><h3 id="tfDrawerTitle">Detail</h3><div class="sub" id="tfDrawerSub"></div></div>
+    <button class="icon-btn" type="button" onclick="closeTfDrawer()" title="Tutup">✕</button>
+  </div>
+  <div class="drawer-body" id="tfDrawerBody"></div>
+  <div class="drawer-foot">
+    <button class="edit-btn primary" id="tfDrawerEdit" type="button">✎ Edit</button>
+    <button class="edit-btn del-btn" id="tfDrawerDelete" type="button">🗑 Hapus</button>
+    <button class="edit-btn cancel" type="button" onclick="closeTfDrawer()">Tutup</button>
+  </div>
+</aside>
+
+<div class="modal" id="tfFormModal" hidden>
+  <div class="modal-box">
+    <div class="card" id="tfFormCard" style="border:none;padding:0">
+      <h2 id="tfFormTitle">Edit Baris Timeframe</h2>
+      <div class="tf-form">
+        <div><label>Equipment *</label><input id="f-equipment" type="text" placeholder="DT2367"></div>
+        <div><label>Model</label><input id="f-model" type="text" placeholder="HD785-7"></div>
+        <div class="full"><label>Description Action</label><textarea id="f-description" rows="2"></textarea></div>
+        <div><label>IR</label><input id="f-ir" type="text"></div>
+        <div><label>Status Part</label><input id="f-statusPart" type="text" placeholder="READY"></div>
+        <div><label>Est Dur (jam)</label><input id="f-estDur" type="number" min="0" step="1" placeholder="96"></div>
+        <div><label>Day (hari)</label><input id="f-day" type="number" min="0" step="0.5" placeholder="4"></div>
+        <div><label>Status</label><select id="f-status"><option>WAIT CALL</option><option>In Progress</option><option>DONE</option></select></div>
+        <div><label>Bagian / Bulan</label><input id="f-section" list="tfSectionList" value="Staging"><datalist id="tfSectionList"><option value="Staging"></option><option value="Okt-Nov 2026"></option><option value="Des 2026"></option></datalist></div>
+        <div><label>Start Date</label><input id="f-startDate" type="date"></div>
+        <div><label>Finish Date</label><input id="f-finishDate" type="date"></div>
+        <div><label>Progress (%)</label><input id="f-percent" type="number" min="0" max="100" step="1" placeholder="0"></div>
+        <div><label>Rencana (hari)</label><input id="f-planDays" type="number" min="0" step="1"></div>
+        <div><label>Dikerjakan (hari)</label><input id="f-actualDays" type="number" min="0" step="1"></div>
+      </div>
+      <p class="pin-hint" style="color:var(--muted);font-size:13px">Est Dur / Day / Finish saling menghitung otomatis (Day = hari inklusif Start→Finish, Est Dur = Day × 24).</p>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button class="edit-btn save" id="tfFormSave" onclick="saveTfForm()">💾 Simpan</button>
+        <button class="edit-btn cancel" onclick="closeTfForm()">✕ Batal</button>
+      </div>
+      <p class="pin-err" id="tfFormErr"></p>
+    </div>
+  </div>
+</div>
+
 <script src="../inspection/config.js"></script>
 <script>
+/* ============ Util ============ */
+function $(s){ return document.querySelector(s); }
+function $all(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function escHtml(s){
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function fmtNum(n){ return (n == null ? 0 : n).toLocaleString('id-ID'); }
+
+/* ============ Tema (pola hub.js, kunci localStorage sama: hub-theme) ============ */
+var ICON_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+var ICON_SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+function getTheme(){ try { return localStorage.getItem('hub-theme') || 'dark'; } catch (e) { return 'dark'; } }
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme', t);
+  try { localStorage.setItem('hub-theme', t); } catch (e) {}
+  var b = $('#themeBtn'); if (b) b.innerHTML = t === 'dark' ? ICON_MOON : ICON_SUN;
+  $all('.theme-opt').forEach(function(x){ x.classList.toggle('active', x.dataset.themeOpt === t); });
+  renderCharts();
+}
+function toggleTheme(){ applyTheme(getTheme() === 'dark' ? 'light' : 'dark'); }
+
+/* ============ ECharts (pola hub.js: lazy load, chartBase, deep-merge) ============ */
+var _echartsPromise = null;
+function loadECharts(){
+  if (window.echarts) return Promise.resolve(window.echarts);
+  if (_echartsPromise) return _echartsPromise;
+  _echartsPromise = new Promise(function(resolve, reject){
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js';
+    s.onload = function(){ window.echarts ? resolve(window.echarts) : reject(new Error('ECharts gagal dimuat')); };
+    s.onerror = function(){ reject(new Error('Gagal memuat ECharts dari CDN')); };
+    document.head.appendChild(s);
+  });
+  return _echartsPromise;
+}
+var _charts = {};
+function cssVar(name){
+  var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  if (v) return v;
+  var dark = getTheme() !== 'light';
+  var map = { '--text': dark ? '#F1F5F9' : '#0F172A', '--muted': dark ? '#94A3B8' : '#64748B', '--elev': dark ? '#1E293B' : '#F8FAFC', '--border': dark ? '#263244' : '#E2E8F0', '--card': dark ? '#151E2D' : '#FFFFFF' };
+  return map[name] || '#94A3B8';
+}
+function chartBase(){
+  return {
+    textStyle: { fontFamily: 'Inter, system-ui, sans-serif', color: cssVar('--muted') },
+    tooltip: { trigger: 'item', backgroundColor: cssVar('--elev'), borderColor: cssVar('--border'), textStyle: { color: cssVar('--text'), fontSize: 12 } },
+    legend: { textStyle: { color: cssVar('--text'), fontSize: 11 }, itemWidth: 12, itemHeight: 8 }
+  };
+}
+function renderChart(elId, option){
+  var el = document.getElementById(elId);
+  if (!el) return;
+  loadECharts().then(function(){
+    if (!el.isConnected) return;
+    if (_charts[elId]) _charts[elId].dispose();
+    var c = echarts.init(el);
+    _charts[elId] = c;
+    var base = chartBase();
+    var merged = Object.assign({}, base, option);
+    merged.legend = Object.assign({}, base.legend, option.legend || {});
+    merged.legend.textStyle = Object.assign({}, base.legend.textStyle, (option.legend || {}).textStyle || {});
+    merged.tooltip = Object.assign({}, base.tooltip, option.tooltip || {});
+    merged.tooltip.textStyle = Object.assign({}, base.tooltip.textStyle, (option.tooltip || {}).textStyle || {});
+    c.setOption(merged);
+  }).catch(function(){
+    el.innerHTML = '<div class="chart-empty">Chart tidak dapat dimuat (CDN tidak terjangkau). Angka tetap tersedia di kartu KPI.</div>';
+  });
+}
+function resizeCharts(){ Object.keys(_charts).forEach(function(k){ try { _charts[k].resize(); } catch (e) {} }); }
+window.addEventListener('resize', resizeCharts);
+function renderCharts(){ renderTemuanCharts(); }
+
+/* ============ Shell (sidebar / topbar, pola hub) ============ */
+function setSyncUI(mode, detail){
+  var dot = $('#syncDot'), txt = $('#syncText'), mini = $('#syncMini'), lu = $('#lastUpdate');
+  if (dot) dot.className = 'sync-dot ' + (mode === 'live' ? 'live' : mode === 'part' ? 'part' : '');
+  if (txt) txt.textContent = mode === 'live' ? 'Live: Timeframe Sheet' : mode === 'part' ? 'Live sebagian' : 'Snapshot statis';
+  if (mini) mini.textContent = (mode === 'live' ? 'Live: Timeframe Sheet' : 'Snapshot statis') + (detail ? ' • ' + detail : '');
+  if (lu) lu.textContent = 'Update terakhir: ' + (detail || '—');
+}
+function initShell(){
+  applyTheme(getTheme());
+  $('#collapseBtn').addEventListener('click', function(){ $('#app').classList.toggle('collapsed'); setTimeout(resizeCharts, 200); });
+  $('#menuBtn').addEventListener('click', function(){ $('#app').classList.toggle('nav-open'); });
+  $('#scrim').addEventListener('click', function(){ $('#app').classList.remove('nav-open'); });
+  $('#themeBtn').addEventListener('click', toggleTheme);
+  $('#refreshBtn').addEventListener('click', function(){
+    var b = $('#refreshBtn'); b.disabled = true;
+    loadTfFull();
+    setTimeout(function(){ b.disabled = false; }, 600);
+  });
+  var pop = $('#themePop');
+  $('#themeSettingsBtn').addEventListener('click', function(e){ e.stopPropagation(); pop.hidden = !pop.hidden; });
+  document.addEventListener('click', function(e){ if (!pop.hidden && !pop.contains(e.target)) pop.hidden = true; });
+  $all('.theme-opt').forEach(function(b){ b.addEventListener('click', function(){ applyTheme(b.dataset.themeOpt); pop.hidden = true; }); });
+  var d = $('#todayDate');
+  if (d) d.textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' • Operations Overview / Staging & Timeframe';
+}
+
+/* ============ Tab (persist pilihan di localStorage) ============ */
+var currentTab = 'temuan';
 function showTab(name){
+  currentTab = name;
   document.getElementById('tab-temuan').hidden = (name !== 'temuan');
   document.getElementById('tab-timeframe').hidden = (name !== 'timeframe');
   document.getElementById('btn-temuan').classList.toggle('active', name === 'temuan');
   document.getElementById('btn-timeframe').classList.toggle('active', name === 'timeframe');
+  try { localStorage.setItem('staging-tab', name); } catch (e) {}
+  if (name === 'temuan') renderTemuanCharts();
+  if (name === 'timeframe') setTimeout(resizeCharts, 50);
 }
+function updateTabLabels(){
+  var entries = TEMUAN.length;
+  var findings = TEMUAN.reduce(function(a, t){ return a + t.count; }, 0);
+  document.getElementById('btn-temuan').textContent = 'Temuan WA — ' + entries + ' Entries / ' + findings + ' Findings';
+  document.getElementById('btn-timeframe').textContent = 'Timeframe — ' + tfData.length + ' Jobs';
+}
+
+/* ============ Temuan WA: parse kartu statis (sumber kebenaran tunggal) ============ */
+var TEMUAN = [];
+var temuanSelected = 0;
+var temuanAnalyticsOpen = false;
+var temuanView = 'list';
+function temuanISO(ddmmyyyy){
+  var p = String(ddmmyyyy || '').split('-');
+  return p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : '';
+}
+function parseTemuanCards(){
+  TEMUAN = [];
+  $all('#temuanDetail > section.card').forEach(function(sec, idx){
+    var h2 = sec.querySelector('h2');
+    var m = h2 ? h2.textContent.match(/^(\d{2}-\d{2}-\d{4})\s*—\s*(\S+)$/) : null;
+    var metas = sec.querySelectorAll('.meta');
+    var mm = metas.length ? metas[0].textContent.match(/Model:\s*(.*?)\s*•\s*Jenis:\s*(.*?)\s*•\s*HM:\s*(.*?)\s*•\s*Jumlah temuan:\s*(\d+)/) : null;
+    var findings = [];
+    sec.querySelectorAll('ol li').forEach(function(li){ findings.push(li.textContent); });
+    TEMUAN.push({
+      idx: idx, el: sec,
+      date: m ? m[1] : '', unit: m ? m[2] : '',
+      model: mm ? mm[1] : '', type: mm ? mm[2] : '', hm: mm ? mm[3] : '',
+      count: mm ? parseInt(mm[4], 10) : findings.length,
+      findings: findings, closed: false
+    });
+  });
+}
+function fillTemuanSelect(selId, values, allLabel){
+  var sel = document.getElementById(selId);
+  if (!sel) return;
+  var cur = sel.value;
+  sel.innerHTML = '<option value="all">' + escHtml(allLabel) + '</option>' + values.map(function(v){
+    return '<option value="' + escHtml(v) + '">' + escHtml(v) + '</option>';
+  }).join('');
+  sel.value = cur && (cur === 'all' || values.indexOf(cur) >= 0) ? cur : 'all';
+}
+function initTemuanFilters(){
+  var models = [], units = [], types = [];
+  TEMUAN.forEach(function(t){
+    if (t.model && models.indexOf(t.model) < 0) models.push(t.model);
+    if (t.unit && units.indexOf(t.unit) < 0) units.push(t.unit);
+    if (t.type && types.indexOf(t.type) < 0) types.push(t.type);
+  });
+  models.sort(); units.sort(); types.sort();
+  fillTemuanSelect('temuanModelSel', models, 'Semua Model');
+  fillTemuanSelect('temuanUnitSel', units, 'Semua Unit');
+  fillTemuanSelect('temuanTypeSel', types, 'Semua Jenis');
+}
+function temuanFiltered(){
+  var q = (document.getElementById('temuanSearch').value || '').toLowerCase().trim();
+  var from = document.getElementById('temuanFrom').value || '';
+  var to = document.getElementById('temuanTo').value || '';
+  var model = document.getElementById('temuanModelSel').value;
+  var unit = document.getElementById('temuanUnitSel').value;
+  var type = document.getElementById('temuanTypeSel').value;
+  var status = document.getElementById('temuanStatusSel').value;
+  var sort = document.getElementById('temuanSortSel').value;
+  var list = TEMUAN.filter(function(t){
+    if (q && t.el.textContent.toLowerCase().indexOf(q) < 0) return false;
+    var iso = temuanISO(t.date);
+    if (from && iso < from) return false;
+    if (to && iso > to) return false;
+    if (model !== 'all' && t.model !== model) return false;
+    if (unit !== 'all' && t.unit !== unit) return false;
+    if (type !== 'all' && t.type !== type) return false;
+    if (status === 'staging' && t.closed) return false;
+    if (status === 'closed' && !t.closed) return false;
+    return true;
+  });
+  function cmpDate(a, b){ var d = temuanISO(a.date), e = temuanISO(b.date); return d < e ? -1 : d > e ? 1 : 0; }
+  if (sort === 'oldest') list.sort(function(a, b){ return cmpDate(a, b); });
+  else if (sort === 'most') list.sort(function(a, b){ return b.count - a.count || cmpDate(b, a); });
+  else list.sort(function(a, b){ return cmpDate(b, a); });
+  return list;
+}
+function renderTemuanKpis(){
+  var total = TEMUAN.length;
+  var findings = TEMUAN.reduce(function(a, t){ return a + t.count; }, 0);
+  var closed = TEMUAN.filter(function(t){ return t.closed; }).length;
+  var units = {};
+  TEMUAN.forEach(function(t){ units[t.unit] = 1; });
+  var today = new Date();
+  var todayISO = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+  var todayFindings = TEMUAN.filter(function(t){ return temuanISO(t.date) === todayISO; }).reduce(function(a, t){ return a + t.count; }, 0);
+  var pending = TEMUAN.filter(function(t){ return !t.closed; }).slice().sort(function(a, b){ return temuanISO(a.date) < temuanISO(b.date) ? -1 : 1; });
+  var oldest = pending.length ? pending[0] : null;
+  $('#kTotalEntries').textContent = fmtNum(total);
+  $('#kTotalFindings').textContent = fmtNum(findings);
+  $('#kStagingEntries').textContent = fmtNum(total - closed);
+  $('#kClosedEntries').textContent = fmtNum(closed);
+  $('#kDistinctUnits').textContent = fmtNum(Object.keys(units).length);
+  $('#kTodayFindings').textContent = fmtNum(todayFindings);
+  $('#kTodayFindingsSub').textContent = 'temuan ' + today.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  $('#kOldestPending').textContent = oldest ? oldest.unit : '—';
+  $('#kOldestPendingSub').textContent = oldest ? oldest.date + ' • ' + oldest.count + ' temuan' : 'tidak ada yang pending';
+  var hero = $('#heroChip');
+  if (hero) hero.textContent = total + ' entri • ' + findings + ' temuan • ' + tfData.length + ' job Timeframe';
+  var srcT = $('#srcTemuanDetail');
+  if (srcT) srcT.textContent = total + ' entri • ' + findings + ' temuan • terbaru ' + (TEMUAN.length ? TEMUAN[0].date : '—');
+}
+function renderTemuanList(list){
+  var box = $('#temuanList');
+  if (!list.length){
+    box.innerHTML = '<div class="empty">Tidak ada entri yang cocok dengan filter.</div>';
+    return;
+  }
+  box.innerHTML = list.map(function(t){
+    var badge = t.closed ? '<span class="pill closed">✓ Closed</span>' : '<span class="pill staging">Staging</span>';
+    return '<button type="button" class="t-item' + (t.idx === temuanSelected ? ' sel' : '') + '" data-tidx="' + t.idx + '" onclick="selectTemuan(' + t.idx + ')">'
+      + '<span class="ti-top"><span class="ti-unit">' + escHtml(t.unit) + '</span><span class="ti-date">' + escHtml(t.date) + '</span></span>'
+      + '<span class="ti-meta">' + escHtml(t.model) + ' • ' + escHtml(t.type) + ' • HM: ' + escHtml(t.hm) + '</span>'
+      + '<span class="ti-foot"><span class="ti-count">' + t.count + ' temuan</span>' + badge + '</span>'
+      + '</button>';
+  }).join('');
+}
+function renderTemuanTable(list){
+  var tb = $('#temuanTableBody');
+  tb.innerHTML = list.map(function(t){
+    var badge = t.closed ? '<span class="pill closed">✓ Closed</span>' : '<span class="pill staging">Staging</span>';
+    return '<tr><td style="white-space:nowrap">' + escHtml(t.date) + '</td><td><b>' + escHtml(t.unit) + '</b></td><td>' + escHtml(t.model) + '</td><td>' + escHtml(t.type) + '</td>'
+      + '<td class="num">' + escHtml(t.hm) + '</td><td class="num"><b>' + t.count + '</b></td><td>' + badge + '</td>'
+      + '<td><button class="edit-btn" type="button" onclick="selectTemuan(' + t.idx + ', true)">Lihat Detail</button></td></tr>';
+  }).join('') || '<tr><td colspan="8" class="empty">Tidak ada entri yang cocok dengan filter.</td></tr>';
+}
+function applyTemuanDetailVisibility(list){
+  var visibleIdx = {};
+  list.forEach(function(t){ visibleIdx[t.idx] = true; });
+  TEMUAN.forEach(function(t){
+    t.el.style.display = (t.idx === temuanSelected && visibleIdx[t.idx]) ? '' : 'none';
+  });
+  var sel = TEMUAN[temuanSelected];
+  var note = $('#temuanStagingNote');
+  if (note) note.style.display = (sel && sel.closed) ? 'none' : '';
+}
+function filterTemuan(){
+  var list = temuanFiltered();
+  if (!list.some(function(t){ return t.idx === temuanSelected; })){
+    temuanSelected = list.length ? list[0].idx : 0;
+  }
+  renderTemuanList(list);
+  renderTemuanTable(list);
+  applyTemuanDetailVisibility(list);
+  var closed = TEMUAN.filter(function(t){ return t.closed; }).length;
+  var fCount = list.reduce(function(a, t){ return a + t.count; }, 0);
+  document.getElementById('temuanCount').textContent = 'Menampilkan ' + list.length + ' dari ' + TEMUAN.length + ' entri • ' + fCount + ' temuan • ' + closed + ' closed';
+}
+function resetTemuanSearch(){
+  document.getElementById('temuanSearch').value = '';
+  document.getElementById('temuanFrom').value = '';
+  document.getElementById('temuanTo').value = '';
+  document.getElementById('temuanModelSel').value = 'all';
+  document.getElementById('temuanUnitSel').value = 'all';
+  document.getElementById('temuanTypeSel').value = 'all';
+  document.getElementById('temuanStatusSel').value = 'all';
+  document.getElementById('temuanSortSel').value = 'latest';
+  filterTemuan();
+}
+function selectTemuan(idx, fromTable){
+  temuanSelected = idx;
+  if (fromTable) setTemuanView('list');
+  filterTemuan();
+  document.getElementById('temuanMasterDetail').classList.add('show-detail');
+  var det = document.getElementById('temuanDetail');
+  if (det && window.innerWidth <= 900) det.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function temuanBackToList(){
+  document.getElementById('temuanMasterDetail').classList.remove('show-detail');
+}
+function setTemuanView(v){
+  temuanView = v;
+  document.getElementById('temuanMasterDetail').hidden = (v !== 'list');
+  document.getElementById('temuanTableWrap').hidden = (v !== 'table');
+  document.getElementById('temuanViewListBtn').classList.toggle('active', v === 'list');
+  document.getElementById('temuanViewTableBtn').classList.toggle('active', v === 'table');
+}
+function toggleTemuanAnalytics(){
+  temuanAnalyticsOpen = !temuanAnalyticsOpen;
+  document.getElementById('temuanAnalyticsBody').hidden = !temuanAnalyticsOpen;
+  document.getElementById('temuanAnalyticsToggle').textContent = temuanAnalyticsOpen ? 'Sembunyikan analitik' : 'Tampilkan analitik';
+  if (temuanAnalyticsOpen) renderTemuanCharts();
+}
+function renderTemuanCharts(){
+  if (!temuanAnalyticsOpen || currentTab !== 'temuan') return;
+  var byUnit = {};
+  TEMUAN.forEach(function(t){ byUnit[t.unit] = (byUnit[t.unit] || 0) + t.count; });
+  var top = Object.keys(byUnit).map(function(u){ return { unit: u, n: byUnit[u] }; }).sort(function(a, b){ return b.n - a.n; });
+  renderChart('chTopUnits', {
+    grid: { left: 8, right: 46, top: 8, bottom: 8, containLabel: true },
+    xAxis: { type: 'value', axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'category', data: top.map(function(t){ return t.unit; }).reverse(), axisLabel: { fontSize: 11 } },
+    tooltip: { trigger: 'axis', formatter: function(ps){ return ps[0].name + '<br/>Temuan: <b>' + ps[0].value + '</b>'; } },
+    series: [{ type: 'bar', barWidth: 16, itemStyle: { color: '#F59E0B' }, label: { show: true, position: 'right', color: cssVar('--text'), fontSize: 11, fontWeight: 700 }, data: top.map(function(t){ return t.n; }).reverse() }]
+  });
+  var byModel = {};
+  TEMUAN.forEach(function(t){ byModel[t.model] = (byModel[t.model] || 0) + t.count; });
+  var models = Object.keys(byModel).sort(function(a, b){ return byModel[b] - byModel[a]; });
+  renderChart('chByModel', {
+    grid: { left: 8, right: 12, top: 8, bottom: 8, containLabel: true },
+    xAxis: { type: 'category', data: models, axisLabel: { fontSize: 11 } },
+    yAxis: { type: 'value', axisLabel: { fontSize: 10 } },
+    tooltip: { trigger: 'axis', formatter: function(ps){ return ps[0].name + '<br/>Temuan: <b>' + ps[0].value + '</b>'; } },
+    series: [{ type: 'bar', barWidth: 26, itemStyle: { color: '#38BDF8' }, label: { show: true, position: 'top', color: cssVar('--text'), fontSize: 11, fontWeight: 700 }, data: models.map(function(m){ return byModel[m]; }) }]
+  });
+  var closed = TEMUAN.filter(function(t){ return t.closed; }).length;
+  var staging = TEMUAN.length - closed;
+  var total = TEMUAN.length || 1;
+  renderChart('chStagingClosed', {
+    tooltip: { trigger: 'item', formatter: function(p){ return p.name + ': ' + p.value + ' entri (' + p.percent + '%)'; } },
+    title: { text: staging + '', subtext: 'Staging', left: 'center', top: '36%', textStyle: { color: cssVar('--text'), fontSize: 20, fontWeight: 800 }, subtextStyle: { color: cssVar('--muted'), fontSize: 10 } },
+    legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, itemGap: 10, textStyle: { fontSize: 10 }, formatter: function(name){ return name === 'Staging' ? 'Staging — ' + Math.round(staging / total * 100) + '%' : 'Closed — ' + Math.round(closed / total * 100) + '%'; } },
+    series: [{ type: 'pie', radius: ['42%', '70%'], center: ['50%', '46%'], label: { show: false }, labelLine: { show: false }, itemStyle: { borderColor: cssVar('--card'), borderWidth: 2 }, data: [{ value: staging, name: 'Staging', itemStyle: { color: '#F59E0B' } }, { value: closed, name: 'Closed', itemStyle: { color: '#22C55E' } }] }]
+  });
+  var byDate = {};
+  TEMUAN.forEach(function(t){ byDate[t.date] = (byDate[t.date] || 0) + t.count; });
+  var dates = Object.keys(byDate).sort(function(a, b){ return temuanISO(a) < temuanISO(b) ? -1 : 1; });
+  renderChart('chTrend', {
+    grid: { left: 8, right: 12, top: 8, bottom: 8, containLabel: true },
+    xAxis: { type: 'category', data: dates, axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', axisLabel: { fontSize: 10 } },
+    tooltip: { trigger: 'axis', formatter: function(ps){ return ps[0].name + '<br/>Temuan: <b>' + ps[0].value + '</b>'; } },
+    series: [{ type: 'bar', barWidth: 26, itemStyle: { color: '#A78BFA' }, label: { show: true, position: 'top', color: cssVar('--text'), fontSize: 11, fontWeight: 700 }, data: dates.map(function(d){ return byDate[d]; }) }]
+  });
+}
+
+/* ============ Timeframe: state ============ */
 var tfStatusFilter = 'all';
 var tfSectionFilter = 'all';
+var tfQuickFilter = 'all';
+var tfMonthFilter = 'all';
 var tfData = [];
 var tfEditingKey = null;
+var tfCollapsed = {};
+var tfView = 'table';
+var tfDrawerKey = null;
+var MONTH_FULL = { '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April', '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus', '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember' };
+var MONTH_NAMES = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 
-function escHtml(s){
-  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
 function tfNum(v){
-  if(v === '' || v === null || v === undefined) return null;
-  var n = Number(v);
+  if (v === '' || v === null || v === undefined) return null;
+  var s = String(v).trim().replace(/\s/g, '');
+  if (/^-?\d+,\d+$/.test(s)) s = s.replace(',', '.');
+  var n = Number(s);
   return isNaN(n) ? null : n;
 }
 function tfNormDate(s){
   var t = String(s || '').trim();
-  if(!t) return '';
-  if(/^\d{2}-\d{2}-\d{4}$/.test(t)) return t;
+  if (!t || t === '—' || t === '-') return '';
+  if (/^\d{2}-\d{2}-\d{4}$/.test(t)) return t;
   var d = new Date(t);
-  if(isNaN(d.getTime())) return t;
+  if (isNaN(d.getTime())) return '';
   return tfFmtID(d);
 }
 function tfSectionFromKey(key){
-  if(/\|OKTNOV$/.test(key)) return 'Okt-Nov 2026';
-  if(/\|DES2026$/.test(key)) return 'Des 2026';
+  if (/\|OKTNOV$/.test(key)) return 'Okt-Nov 2026';
+  if (/\|DES2026$/.test(key)) return 'Des 2026';
+  var m = String(key || '').match(/\|(\d{2})-(\d{2})-(\d{4})$/);
+  if (m){
+    var mm = Number(m[2]), yy = Number(m[3]);
+    if (yy === 2026 && (mm === 10 || mm === 11)) return 'Okt-Nov 2026';
+    if (yy === 2026 && mm === 12) return 'Des 2026';
+    return MONTH_NAMES[mm - 1] + ' ' + yy;
+  }
   return 'Staging';
 }
 /* Baca baris statis di halaman jadi data awal (fallback kalau backend belum merespon). */
@@ -471,7 +1222,7 @@ function parseStaticTf(){
   var out = [];
   document.querySelectorAll('#tfTable tbody tr').forEach(function(row){
     var btn = row.querySelector('.check-btn');
-    if(!btn) return;
+    if (!btn) return;
     var c = row.cells;
     var key = btn.getAttribute('data-tfkey') || '';
     var st = c[9] ? c[9].textContent.trim() : '';
@@ -502,9 +1253,10 @@ function parseStaticTf(){
   return out;
 }
 function tfRowByKey(key){
-  for(var i = 0; i < tfData.length; i++) if(tfData[i].key === key) return tfData[i];
+  for (var i = 0; i < tfData.length; i++) if (tfData[i].key === key) return tfData[i];
   return null;
 }
+function tfRowKey(btn){ return btn.getAttribute('data-tfkey') || ''; }
 function setTfStatus(val, btn){
   tfStatusFilter = val;
   document.querySelectorAll('[data-fstatus]').forEach(function(b){ b.classList.toggle('active', b === btn); });
@@ -515,14 +1267,64 @@ function setTfSection(val, btn){
   document.querySelectorAll('[data-fsection]').forEach(function(b){ b.classList.toggle('active', b === btn); });
   renderTfTable();
 }
+function setTfQuick(val, btn){
+  tfQuickFilter = val;
+  document.querySelectorAll('[data-fquick]').forEach(function(b){ b.classList.toggle('active', b === btn); });
+  renderTfTable();
+}
+function setTfMonthFilter(g){
+  tfMonthFilter = (tfMonthFilter === g) ? 'all' : g;
+  var sel = document.getElementById('tfMonthSel');
+  if (sel) sel.value = tfMonthFilter;
+  renderTfMonths();
+  renderTfTable();
+}
+function resetTfFilters(){
+  tfStatusFilter = 'all'; tfSectionFilter = 'all'; tfQuickFilter = 'all'; tfMonthFilter = 'all';
+  document.getElementById('tfSearch').value = '';
+  document.getElementById('tfMonthSel').value = 'all';
+  document.getElementById('tfModelSel').value = 'all';
+  document.getElementById('tfJobStatusSel').value = 'all';
+  document.getElementById('tfPartStatusSel').value = 'all';
+  document.getElementById('tfStartFrom').value = '';
+  document.getElementById('tfStartTo').value = '';
+  document.querySelectorAll('[data-fstatus]').forEach(function(b){ b.classList.toggle('active', b.dataset.fstatus === 'all'); });
+  document.querySelectorAll('[data-fquick]').forEach(function(b){ b.classList.toggle('active', b.dataset.fquick === 'all'); });
+  renderTfSectionChips();
+  renderTfMonths();
+  renderTfTable();
+}
 function tfRowVisible(x){
   var okStatus = tfStatusFilter === 'all' || (tfStatusFilter === 'done' ? x.done : !x.done);
   var okSection = tfSectionFilter === 'all' || x.section === tfSectionFilter;
-  return okStatus && okSection;
+  var okQuick = true;
+  if (tfQuickFilter === 'outstanding') okQuick = !x.done;
+  else if (tfQuickFilter === 'done') okQuick = x.done;
+  else if (tfQuickFilter === 'progress') okQuick = x.status === 'In Progress';
+  else if (tfQuickFilter === 'wait') okQuick = x.status === 'WAIT CALL';
+  else if (tfQuickFilter === 'unsched') okQuick = !x.startDate;
+  var monthSel = document.getElementById('tfMonthSel');
+  var okMonth = !monthSel || monthSel.value === 'all' || tfGroupOf(x) === monthSel.value;
+  var q = (document.getElementById('tfSearch').value || '').toLowerCase().trim();
+  var okQ = !q || (x.equipment + ' ' + x.description + ' ' + x.ir).toLowerCase().indexOf(q) >= 0;
+  var modelSel = document.getElementById('tfModelSel');
+  var okModel = !modelSel || modelSel.value === 'all' || x.model === modelSel.value;
+  var jobSel = document.getElementById('tfJobStatusSel');
+  var okJob = !jobSel || jobSel.value === 'all' || x.status === jobSel.value;
+  var partSel = document.getElementById('tfPartStatusSel');
+  var okPart = !partSel || partSel.value === 'all' || (x.statusPart || '') === partSel.value;
+  var sf = document.getElementById('tfStartFrom').value, st = document.getElementById('tfStartTo').value;
+  var okDates = true;
+  if (sf || st){
+    var iso = x.startDate ? temuanISO(x.startDate) : '';
+    if (!iso) okDates = false;
+    else { if (sf && iso < sf) okDates = false; if (st && iso > st) okDates = false; }
+  }
+  return okStatus && okSection && okQuick && okMonth && okQ && okModel && okJob && okPart && okDates;
 }
 function fmtDayCell(d, estDur){
-  if((d === null || d === undefined) && estDur !== null && estDur !== undefined) d = Math.round(Number(estDur) / 24 * 100) / 100;
-  if(d === null || d === undefined) return '—';
+  if ((d === null || d === undefined) && estDur !== null && estDur !== undefined) d = Math.round(Number(estDur) / 24 * 100) / 100;
+  if (d === null || d === undefined) return '—';
   var v = Math.round(Number(d) * 100) / 100;
   return String(v);
 }
@@ -533,25 +1335,24 @@ function pctCell(x){
   return '<span class="pct-main">' + p + '%</span><span class="pct-sub">' + sub + '</span>';
 }
 function fmtDurCell(d){
-  if(d === null || d === undefined) return '—';
+  if (d === null || d === undefined) return '—';
   var v = Math.round(Number(d) * 100) / 100;
   return v + ' jam';
 }
-var MONTH_FULL = { '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April', '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus', '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember' };
 function tfGroupOf(x){
   var m = String(x.startDate || '').match(/^(\d{2})-(\d{2})-(\d{4})$/);
-  if(m) return m[3] + '-' + m[2];
-  if(x.section === 'Des 2026') return '2026-12';
-  if(x.section === 'Okt-Nov 2026') return '2026-11';
+  if (m) return m[3] + '-' + m[2];
+  if (x.section === 'Des 2026') return '2026-12';
+  if (x.section === 'Okt-Nov 2026') return '2026-11';
   var sm = String(x.section || '').match(/^(Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des) (\d{4})$/);
-  if(sm){
+  if (sm){
     var num = MONTH_NAMES.indexOf(sm[1]) + 1;
     return sm[2] + '-' + (num < 10 ? '0' + num : num);
   }
   return 'unsched';
 }
 function tfGroupLabel(g){
-  if(g === 'unsched') return 'Belum terjadwal';
+  if (g === 'unsched') return 'Belum terjadwal';
   var p = g.split('-');
   return MONTH_FULL[p[1]] + ' ' + p[0];
 }
@@ -562,32 +1363,36 @@ function renderTfTable(){
   var ordered = tfData.slice().sort(function(a, b){
     var ga = tfGroupOf(a), gb = tfGroupOf(b);
     var ka = ga === 'unsched' ? '9999' : ga, kb = gb === 'unsched' ? '9999' : gb;
-    if(ka !== kb) return ka < kb ? -1 : 1;
+    if (ka !== kb) return ka < kb ? -1 : 1;
     var da = a.startDate || '99-99-9999', db = b.startDate || '99-99-9999';
-    if(da !== db) return da < db ? -1 : 1;
+    if (da !== db) return da < db ? -1 : 1;
     return a.equipment < b.equipment ? -1 : 1;
   });
   var curGroup = null;
+  var zebra = 0;
   ordered.forEach(function(x){
-    if(!tfRowVisible(x)) return;
+    if (!tfRowVisible(x)) return;
     var g = tfGroupOf(x);
-    if(g !== curGroup){
+    if (g !== curGroup){
       curGroup = g;
       var grow = ordered.filter(function(y){ return tfGroupOf(y) === g && tfRowVisible(y); });
       var gdone = grow.filter(function(y){ return y.done; }).length;
-      html += '<tr class="tf-group"><td colspan="14">' + escHtml(tfGroupLabel(g)) + ' • ' + grow.length + ' baris • ' + gdone + ' selesai</td></tr>';
+      var collapsed = !!tfCollapsed[g];
+      html += '<tr class="tf-group" data-tfgroup="' + escHtml(g) + '"><td colspan="14">' + escHtml(tfGroupLabel(g)) + ' • ' + grow.length + ' baris • ' + gdone + ' selesai<span class="grp-toggle">' + (collapsed ? '▸' : '▾') + '</span></td></tr>';
+      if (collapsed) return;
     }
+    if (tfCollapsed[g]) return;
     shown++;
     var check = x.done ? '✓' : '○';
     var cls = x.done ? 'check-btn check-done' : 'check-btn check-todo';
-    if(!tfUnlocked) cls += ' locked';
+    if (!tfUnlocked) cls += ' locked';
     var stCell = x.status.toUpperCase() === 'DONE'
       ? '<td style="color:var(--green);font-weight:700">DONE</td>'
       : (x.status === 'In Progress'
         ? '<td style="color:var(--amber2);font-weight:700">In Progress</td>'
-        : '<td class="status-wait">WAIT CALL</td>');
-    html += '<tr>'
-      + '<td><button class="' + cls + '" data-tfkey="' + escHtml(x.key) + '" onclick="toggleTf(this)">' + check + '</button></td>'
+        : '<td class="status-wait">' + escHtml(x.status) + '</td>');
+    html += '<tr data-tfkey="' + escHtml(x.key) + '"' + (zebra++ % 2 ? ' class="zebra"' : '') + '>'
+      + '<td><button class="' + cls + '" data-tfkey="' + escHtml(x.key) + '" onclick="toggleTf(this)" aria-label="Tandai selesai">' + check + '</button></td>'
       + '<td>' + shown + '</td><td>' + escHtml(x.equipment) + '</td><td>' + escHtml(x.model || '—') + '</td>'
       + '<td>' + escHtml(x.description) + '</td>'
       + '<td>' + escHtml(x.ir || '—') + '</td><td>' + escHtml(x.statusPart || '—') + '</td>'
@@ -599,19 +1404,21 @@ function renderTfTable(){
   });
   tb.innerHTML = html;
   var done = tfData.filter(function(x){ return x.done; }).length;
-  document.getElementById('tfCount').textContent = 'Menampilkan ' + shown + ' dari ' + tfData.length + ' baris • ' + done + ' sudah selesai';
+  var shownEl = document.getElementById('tfCount');
+  if (shownEl) shownEl.textContent = 'Menampilkan ' + shown + ' dari ' + tfData.length + ' baris • ' + done + ' sudah selesai';
+  renderTfGantt();
 }
 function renderTfSectionChips(){
   var box = document.getElementById('tfSectionChips');
-  if(!box) return;
+  if (!box) return;
   var known = ['Staging', 'Okt-Nov 2026', 'Des 2026'];
   var secs = [];
-  tfData.forEach(function(x){ if(x.section && secs.indexOf(x.section) < 0) secs.push(x.section); });
+  tfData.forEach(function(x){ if (x.section && secs.indexOf(x.section) < 0) secs.push(x.section); });
   secs.sort(function(a, b){
     var ia = known.indexOf(a), ib = known.indexOf(b);
-    if(ia >= 0 && ib >= 0) return ia - ib;
-    if(ia >= 0) return -1;
-    if(ib >= 0) return 1;
+    if (ia >= 0 && ib >= 0) return ia - ib;
+    if (ia >= 0) return -1;
+    if (ib >= 0) return 1;
     return a < b ? -1 : 1;
   });
   var html = '<button class="f-btn' + (tfSectionFilter === 'all' ? ' active' : '') + '" data-fsection="all" onclick="setTfSection(\'all\',this)">Semua Bagian</button>';
@@ -620,27 +1427,86 @@ function renderTfSectionChips(){
   });
   box.innerHTML = html;
 }
+function renderTfFilterOptions(){
+  var months = {};
+  tfData.forEach(function(x){ var g = tfGroupOf(x); if (g !== 'unsched') months[g] = 1; });
+  var mkeys = Object.keys(months).sort();
+  var msel = document.getElementById('tfMonthSel');
+  var curM = msel.value;
+  msel.innerHTML = '<option value="all">Semua Bulan</option>' + mkeys.map(function(g){ return '<option value="' + g + '">' + escHtml(tfGroupLabel(g)) + '</option>'; }).join('');
+  msel.value = (curM && (curM === 'all' || mkeys.indexOf(curM) >= 0)) ? curM : 'all';
+  var models = [], parts = [];
+  tfData.forEach(function(x){
+    if (x.model && models.indexOf(x.model) < 0) models.push(x.model);
+    if (x.statusPart && parts.indexOf(x.statusPart) < 0) parts.push(x.statusPart);
+  });
+  models.sort(); parts.sort();
+  var mosel = document.getElementById('tfModelSel');
+  var curMo = mosel.value;
+  mosel.innerHTML = '<option value="all">Semua Model</option>' + models.map(function(v){ return '<option value="' + escHtml(v) + '">' + escHtml(v) + '</option>'; }).join('');
+  mosel.value = (curMo && (curMo === 'all' || models.indexOf(curMo) >= 0)) ? curMo : 'all';
+  var psel = document.getElementById('tfPartStatusSel');
+  var curP = psel.value;
+  psel.innerHTML = '<option value="all">Semua Part Status</option>' + parts.map(function(v){ return '<option value="' + escHtml(v) + '">' + escHtml(v) + '</option>'; }).join('');
+  psel.value = (curP && (curP === 'all' || parts.indexOf(curP) >= 0)) ? curP : 'all';
+}
+function renderTfMonths(){
+  var box = document.getElementById('tfMonths');
+  if (!box) return;
+  var groups = {};
+  tfData.forEach(function(x){
+    var g = tfGroupOf(x);
+    if (g === 'unsched') return;
+    groups[g] = groups[g] || { total: 0, done: 0 };
+    groups[g].total++;
+    if (x.done) groups[g].done++;
+  });
+  var keys = Object.keys(groups).sort();
+  box.innerHTML = keys.map(function(g){
+    var gr = groups[g];
+    var pct = gr.total ? Math.round(gr.done / gr.total * 100) : 0;
+    var out = gr.total - gr.done;
+    return '<button type="button" class="month-card' + (tfMonthFilter === g ? ' active' : '') + '" onclick="setTfMonthFilter(\'' + g + '\')">'
+      + '<div class="l">' + escHtml(tfGroupLabel(g)) + '</div>'
+      + '<div class="v">' + gr.done + ' / ' + gr.total + ' selesai</div>'
+      + '<div class="s">' + out + ' outstanding • ' + pct + '% selesai</div>'
+      + '<div class="bar"><i style="width:' + pct + '%"></i></div></button>';
+  }).join('') || '<div class="empty">Belum ada job terjadwal per bulan.</div>';
+}
 function renderTfStats(){
   renderTfSectionChips();
+  renderTfFilterOptions();
+  renderTfMonths();
   var total = tfData.length;
   var done = tfData.filter(function(x){ return x.done; }).length;
   var pct = total ? Math.round(done / total * 100) : 0;
   var avg = total ? Math.round(tfData.reduce(function(a, x){ return a + (x.percent || 0); }, 0) / total) : 0;
+  var inProg = tfData.filter(function(x){ return x.status === 'In Progress'; }).length;
+  var wait = tfData.filter(function(x){ return x.status === 'WAIT CALL'; }).length;
+  var ready = tfData.filter(function(x){ return (x.statusPart || '') === 'READY'; }).length;
   document.getElementById('tfProgressBar').style.width = pct + '%';
   document.getElementById('tfProgressText').innerHTML = 'Progress: <b>' + done + ' dari ' + total + ' selesai • ' + pct + '%</b>';
-  document.getElementById('btn-timeframe').textContent = 'Timeframe (' + total + ' baris)';
+  document.getElementById('tfTotalJobs').textContent = fmtNum(total);
+  document.getElementById('tfCompleted').textContent = fmtNum(done);
+  document.getElementById('tfInProgress').textContent = fmtNum(inProg);
+  document.getElementById('tfWaitCall').textContent = fmtNum(wait);
+  document.getElementById('tfOutstanding').textContent = fmtNum(total - done);
+  document.getElementById('tfPartReady').textContent = fmtNum(ready);
+  document.getElementById('tfCompletionRate').textContent = pct + '%';
+  document.getElementById('tfAvgDaily').textContent = avg + '%';
+  updateTabLabels();
+  renderTemuanKpis();
   var sections = ['Staging', 'Okt-Nov 2026', 'Des 2026'];
   var ach = '<div class="ach-box"><div class="n">' + done + ' / ' + total + '</div><div class="l">Unit selesai (DONE)</div><div class="s">Rata-rata progress ' + avg + '%</div></div>';
   sections.forEach(function(sec){
     var rows = tfData.filter(function(x){ return x.section === sec; });
-    if(!rows.length) return;
+    if (!rows.length) return;
     var d = rows.filter(function(x){ return x.done; }).length;
     var a = Math.round(rows.reduce(function(s, x){ return s + (x.percent || 0); }, 0) / rows.length);
     ach += '<div class="ach-box"><div class="n">' + d + ' / ' + rows.length + '</div><div class="l">' + sec + '</div><div class="s">' + a + '% rata-rata • ' + rows.filter(function(x){ return x.status === 'In Progress'; }).length + ' in progress</div></div>';
   });
   document.getElementById('tfAchieve').innerHTML = ach;
   renderTfGantt();
-  /* Chart: plan vs aktual */
   var order = { 'Okt-Nov 2026': 0, 'Des 2026': 1, 'Staging': 2 };
   var sorted = tfData.slice().sort(function(a, b){ return (order[a.section] - order[b.section]) || (a.equipment < b.equipment ? -1 : 1); });
   var withPlan = sorted.filter(function(x){ return (x.planDays || 0) > 0 || (x.actualDays || 0) > 0; });
@@ -657,8 +1523,15 @@ function renderTfStats(){
   });
   document.getElementById('tfChartPlan').innerHTML = ph || '<p class="f-count">Belum ada hari Rencana / Dikerjakan yang terisi.</p>';
 }
-var MONTH_NAMES = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+function renderTfAll(){
+  renderTfTable();
+  renderTfStats();
+}
+
+/* ============ Gantt bulanan (zoom bulan/minggu) ============ */
 var tfGanttMonth = '';
+var tfGanttZoom = 'month';
+var tfGanttWeekStart = 1;
 function tfMonthOf(dateStr){
   var m = String(dateStr || '').match(/^(\d{2})-(\d{2})-(\d{4})$/);
   return m ? m[3] + '-' + m[2] : '';
@@ -672,17 +1545,17 @@ function tfDaysInMonth(ym){
   return new Date(parseInt(p[0], 10), parseInt(p[1], 10), 0).getDate();
 }
 function tfOverlapsMonth(x, ym){
-  if(!x.startDate) return false;
+  if (!x.startDate) return false;
   var sm = tfMonthOf(x.startDate), fm = tfMonthOf(x.finishDate || x.startDate);
   return ym >= sm && ym <= fm;
 }
 function tfGanttMonths(){
   var set = {};
   tfData.forEach(function(x){
-    if(x.startDate) set[tfMonthOf(x.startDate)] = 1;
-    if(x.finishDate) set[tfMonthOf(x.finishDate)] = 1;
-    if(!x.startDate && x.section === 'Des 2026') set['2026-12'] = 1;
-    if(!x.startDate && x.section === 'Okt-Nov 2026') set['2026-11'] = 1;
+    if (x.startDate) set[tfMonthOf(x.startDate)] = 1;
+    if (x.finishDate) set[tfMonthOf(x.finishDate)] = 1;
+    if (!x.startDate && x.section === 'Des 2026') set['2026-12'] = 1;
+    if (!x.startDate && x.section === 'Okt-Nov 2026') set['2026-11'] = 1;
   });
   return Object.keys(set).sort();
 }
@@ -691,20 +1564,40 @@ function tfPickDefaultMonth(){
   var best = months[0] || '', bestN = -1;
   months.forEach(function(ym){
     var n = tfData.filter(function(x){ return tfOverlapsMonth(x, ym); }).length;
-    if(n > bestN){ bestN = n; best = ym; }
+    if (n > bestN){ bestN = n; best = ym; }
   });
   return best;
 }
 function setTfGanttMonth(ym){
   tfGanttMonth = ym;
+  tfGanttWeekStart = 1;
   renderTfGantt();
+}
+function setTfGanttZoom(z){
+  tfGanttZoom = z;
+  tfGanttWeekStart = 1;
+  document.getElementById('tfWeekNav').hidden = (z !== 'week');
+  renderTfGantt();
+}
+function shiftTfGanttWeek(dir){
+  var dim = tfDaysInMonth(tfGanttMonth);
+  tfGanttWeekStart = Math.min(Math.max(1, tfGanttWeekStart + dir * 7), Math.max(1, dim - 6));
+  renderTfGantt();
+}
+function setTfView(v){
+  tfView = v;
+  document.getElementById('tfTableView').hidden = (v !== 'table');
+  document.getElementById('tfGanttCard').hidden = (v !== 'gantt');
+  document.getElementById('tfViewTableBtn').classList.toggle('active', v === 'table');
+  document.getElementById('tfViewGanttBtn').classList.toggle('active', v === 'gantt');
+  if (v === 'gantt') renderTfGantt();
 }
 function renderTfGantt(){
   var box = document.getElementById('tfGantt');
-  if(!box) return;
+  if (!box) return;
   var months = tfGanttMonths();
-  if(!months.length){ box.innerHTML = '<p class="f-count">Belum ada jadwal bertanggal.</p>'; return; }
-  if(!tfGanttMonth || months.indexOf(tfGanttMonth) < 0) tfGanttMonth = tfPickDefaultMonth();
+  if (!months.length){ box.innerHTML = '<p class="f-count">Belum ada jadwal bertanggal.</p>'; return; }
+  if (!tfGanttMonth || months.indexOf(tfGanttMonth) < 0) tfGanttMonth = tfPickDefaultMonth();
   var chips = months.map(function(ym){
     var p = ym.split('-');
     var label = MONTH_NAMES[parseInt(p[1], 10) - 1] + ' ' + p[0];
@@ -712,45 +1605,54 @@ function renderTfGantt(){
   }).join('');
   document.getElementById('tfGanttMonths').innerHTML = chips;
   var dim = tfDaysInMonth(tfGanttMonth);
-  var rows = tfData.filter(function(x){ return tfOverlapsMonth(x, tfGanttMonth); });
+  var winStart = tfGanttZoom === 'week' ? tfGanttWeekStart : 1;
+  var winDays = tfGanttZoom === 'week' ? Math.min(7, dim - winStart + 1) : dim;
+  var winEnd = winStart + winDays - 1;
+  var wl = document.getElementById('tfWeekLabel');
+  if (wl) wl.textContent = winStart + '–' + winEnd + ' ' + MONTH_NAMES[parseInt(tfGanttMonth.split('-')[1], 10) - 1] + ' ' + tfGanttMonth.split('-')[0];
+  var rows = tfData.filter(function(x){ return tfOverlapsMonth(x, tfGanttMonth) && tfRowVisible(x); });
   rows.sort(function(a, b){
     var da = a.startDate || '', db = b.startDate || '';
-    if(da !== db) return da < db ? -1 : 1;
+    if (da !== db) return da < db ? -1 : 1;
     return a.equipment < b.equipment ? -1 : 1;
   });
   var days = '';
-  for(var d = 1; d <= dim; d++) days += '<span>' + d + '</span>';
+  for (var d = winStart; d <= winEnd; d++) days += '<span>' + d + '</span>';
   var html = '<div class="gantt-head"><span class="gantt-label">Unit / Pekerjaan</span><span class="gantt-days">' + days + '</span></div>';
   var now = new Date();
   var todayMark = (now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0')) === tfGanttMonth ? now.getDate() : null;
+  var todayInWin = todayMark && todayMark >= winStart && todayMark <= winEnd;
+  var shownRows = 0;
   rows.forEach(function(x){
     var sm = tfMonthOf(x.startDate), fm = tfMonthOf(x.finishDate || x.startDate);
     var startDay = sm === tfGanttMonth ? (tfDayOf(x.startDate) || 1) : 1;
     var endDay = fm === tfGanttMonth ? (tfDayOf(x.finishDate || x.startDate) || dim) : dim;
-    if(endDay < startDay) endDay = startDay;
-    var left = (startDay - 1) / dim * 100;
-    var width = (endDay - startDay + 1) / dim * 100;
+    var sDay = Math.max(startDay, winStart), eDay = Math.min(endDay, winEnd);
+    if (eDay < sDay) return;
+    shownRows++;
+    var left = (sDay - winStart) / winDays * 100;
+    var width = (eDay - sDay + 1) / winDays * 100;
     var cls = x.status.toUpperCase() === 'DONE' ? 'done' : (x.status === 'In Progress' ? 'progress' : 'wait');
     var pct = x.percent === null ? 0 : x.percent;
     var barLabel = width > 12 ? pct + '%' : '';
-    var today = todayMark ? '<span class="gantt-today" style="left:' + ((todayMark - 0.5) / dim * 100) + '%"></span>' : '';
+    var today = todayInWin ? '<span class="gantt-today" style="left:' + ((todayMark - winStart + 0.5) / winDays * 100) + '%"></span>' : '';
     var shortDesc = x.description.length > 42 ? x.description.slice(0, 42) + '…' : x.description;
+    var tip = x.equipment + ' — ' + x.description + ' (' + (x.startDate || '—') + ' s/d ' + (x.finishDate || '—') + ', ' + x.status + ', ' + pct + '%)';
     html += '<div class="gantt-row"><span class="gantt-label">' + escHtml(x.equipment) + ' <small>' + escHtml(shortDesc) + '</small></span>'
-      + '<div class="gantt-track">' + today
-      + '<span class="gantt-bar ' + cls + '" style="left:' + left + '%;width:' + width + '%">' + barLabel + '</span></div></div>';
+      + '<div class="gantt-track' + (tfGanttZoom === 'week' ? ' week' : '') + '">' + today
+      + '<span class="gantt-bar ' + cls + '" data-tfkey="' + escHtml(x.key) + '" title="' + escHtml(tip) + '" style="left:' + left + '%;width:' + width + '%">' + barLabel + '</span></div></div>';
   });
-  if(!rows.length) html += '<p class="f-count">Tidak ada pekerjaan bertanggal di bulan ini.</p>';
+  if (!shownRows) html += '<p class="f-count">Tidak ada pekerjaan bertanggal di ' + (tfGanttZoom === 'week' ? 'minggu ini' : 'bulan ini') + '.</p>';
   box.innerHTML = html;
-  /* Baris tanpa tanggal (masuk bulan ini lewat bagiannya) */
   var unsched = tfData.filter(function(x){
-    if(x.startDate) return false;
-    if(x.section === 'Des 2026') return tfGanttMonth === '2026-12';
-    if(x.section === 'Okt-Nov 2026') return tfGanttMonth === '2026-11';
+    if (x.startDate || !tfRowVisible(x)) return false;
+    if (x.section === 'Des 2026') return tfGanttMonth === '2026-12';
+    if (x.section === 'Okt-Nov 2026') return tfGanttMonth === '2026-11';
     return false;
   });
   var ubox = document.getElementById('tfGanttUnscheduled');
-  if(ubox){
-    if(!unsched.length){ ubox.innerHTML = ''; }
+  if (ubox){
+    if (!unsched.length){ ubox.innerHTML = ''; }
     else {
       var uh = '<p class="f-count" style="margin-bottom:2px">Belum terjadwal (belum ada tanggal):</p>';
       unsched.forEach(function(x){
@@ -760,40 +1662,71 @@ function renderTfGantt(){
     }
   }
 }
-function renderTfAll(){
-  renderTfTable();
-  renderTfStats();
+
+/* ============ Drawer detail Timeframe ============ */
+function openTfDrawer(key){
+  var x = tfRowByKey(key);
+  if (!x) return;
+  tfDrawerKey = key;
+  document.getElementById('tfDrawerTitle').textContent = x.equipment + ' — ' + x.status;
+  document.getElementById('tfDrawerSub').textContent = x.model + (x.ir ? ' • IR ' + x.ir : '') + ' • ' + x.key;
+  var pct = x.percent === null ? 0 : x.percent;
+  var sub = (x.planDays || 0) > 0 ? (x.actualDays || 0) + ' dari ' + x.planDays + ' hari' : 'tanpa rencana hari';
+  var partBadge = (x.statusPart || '') === 'READY' ? '<span class="pill closed">READY</span>' : escHtml(x.statusPart || '—');
+  document.getElementById('tfDrawerBody').innerHTML =
+    '<dl class="kv">'
+    + '<dt>Equipment</dt><dd>' + escHtml(x.equipment) + '</dd>'
+    + '<dt>Model</dt><dd>' + escHtml(x.model || '—') + '</dd>'
+    + '<dt>Description</dt><dd>' + escHtml(x.description || '—') + '</dd>'
+    + '<dt>IR</dt><dd>' + escHtml(x.ir || '—') + '</dd>'
+    + '<dt>Status Part</dt><dd>' + partBadge + '</dd>'
+    + '<dt>Est Dur</dt><dd>' + fmtDurCell(x.estDur) + '</dd>'
+    + '<dt>Day</dt><dd>' + fmtDayCell(x.day, x.estDur) + '</dd>'
+    + '<dt>Status</dt><dd><b>' + escHtml(x.status) + '</b>' + (x.done ? ' (✓ selesai)' : '') + '</dd>'
+    + '<dt>Start Date</dt><dd>' + escHtml(x.startDate || '—') + '</dd>'
+    + '<dt>Finish Date</dt><dd>' + escHtml(x.finishDate || '—') + '</dd>'
+    + '<dt>Progress harian</dt><dd><b>' + pct + '%</b> — ' + sub + '<br><span class="note">% = nilai tersimpan (Dikerjakan ÷ Rencana). Bukan penanda selesai/tidaknya pekerjaan.</span></dd>'
+    + '<dt>Rencana / Dikerjakan</dt><dd>' + (x.planDays || 0) + ' / ' + (x.actualDays || 0) + ' hari</dd>'
+    + '<dt>Bagian</dt><dd>' + escHtml(x.section || '—') + '</dd>'
+    + '<dt>Key</dt><dd>' + escHtml(x.key) + '</dd>'
+    + '</dl>';
+  document.getElementById('tfDrawerEdit').onclick = function(){ openTfForm(key); };
+  document.getElementById('tfDrawerDelete').onclick = function(){ deleteTfRowByKey(key); };
+  document.getElementById('tfDrawer').hidden = false;
+  document.getElementById('tfDrawerScrim').hidden = false;
+}
+function closeTfDrawer(){
+  tfDrawerKey = null;
+  document.getElementById('tfDrawer').hidden = true;
+  document.getElementById('tfDrawerScrim').hidden = true;
 }
 
-/* Checklist Timeframe publik (PIN + Google Sheet, via Apps Script Inspection). */
+/* ============ Backend + PIN (tidak berubah dari versi lama) ============ */
 var TF_URL = (window.INSPECTION_CONFIG && window.INSPECTION_CONFIG.APPS_SCRIPT_URL) || '';
 var tfPin = '';
 var tfUnlocked = false;
 
-function tfRowKey(btn){
-  return btn.getAttribute('data-tfkey') || '';
-}
 function tfSetRowDom(row, done){
   var btn = row.querySelector('.check-btn');
-  if(btn){
+  if (btn){
     btn.textContent = done ? '✓' : '○';
     btn.classList.toggle('check-done', done);
     btn.classList.toggle('check-todo', !done);
   }
   var st = row.cells[9], pct = row.cells[12];
-  if(st){
+  if (st){
     st.textContent = done ? 'DONE' : 'WAIT CALL';
     st.classList.toggle('status-wait', !done);
     st.style.color = done ? 'var(--green)' : '';
     st.style.fontWeight = done ? '700' : '';
   }
-  if(pct) pct.textContent = done ? '100%' : '0%';
+  if (pct) pct.textContent = done ? '100%' : '0%';
 }
 function loadTfFull(){
   renderTfAll();
-  if(!TF_URL) return;
+  if (!TF_URL){ setSyncUI('snap', 'backend belum aktif'); return; }
   fetch(TF_URL + '?action=timeframeFull').then(function(r){ return r.json(); }).then(function(res){
-    if(!res || !res.ok || !Array.isArray(res.rows)) return;
+    if (!res || !res.ok || !Array.isArray(res.rows)){ setSyncUI('snap', 'fallback statis'); return; }
     tfData = res.rows.map(function(v){
       return {
         key: v.key || '',
@@ -816,23 +1749,31 @@ function loadTfFull(){
     });
     renderTfAll();
     var dl = document.getElementById('tfSectionList');
-    if(dl){
+    if (dl){
       var secs = [];
-      tfData.forEach(function(x){ if(x.section && secs.indexOf(x.section) < 0) secs.push(x.section); });
+      tfData.forEach(function(x){ if (x.section && secs.indexOf(x.section) < 0) secs.push(x.section); });
       dl.innerHTML = secs.map(function(sec){ return '<option value="' + escHtml(sec) + '"></option>'; }).join('');
     }
+    var nowStr = new Date().toLocaleString('id-ID');
+    setSyncUI('live', 'Timeframe Sheet • ' + nowStr);
+    var sd = document.getElementById('srcTfDetail');
+    if (sd) sd.textContent = tfData.length + ' baris • sinkron ' + nowStr;
+    var ss = document.getElementById('srcTfStatus');
+    if (ss){ ss.textContent = 'Live'; ss.className = 'pill closed'; }
+    var su = document.getElementById('srcUpdated');
+    if (su) su.textContent = 'Diperbarui: ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
     markTemuanClosed();
-  }).catch(function(){ /* tetap tampil dari snapshot statis */ });
+  }).catch(function(){ setSyncUI('snap', 'fallback statis'); });
 }
 function unlockTf(){
   var pin = document.getElementById('tfPin').value.trim();
   var err = document.getElementById('tfPinErr');
-  if(!pin){ err.textContent = 'Masukkan PIN dulu.'; return; }
-  if(!TF_URL){ err.textContent = 'Backend belum aktif.'; return; }
+  if (!pin){ err.textContent = 'Masukkan PIN dulu.'; return; }
+  if (!TF_URL){ err.textContent = 'Backend belum aktif.'; return; }
   err.textContent = 'Mengecek PIN…';
   fetch(TF_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'checkPin', pin: pin }) })
     .then(function(r){ return r.json(); }).then(function(res){
-      if(res && res.ok){
+      if (res && res.ok){
         tfPin = pin; tfUnlocked = true;
         document.getElementById('tfPinBox').hidden = true;
         document.getElementById('tfUnlockedBox').hidden = false;
@@ -851,27 +1792,29 @@ function lockTf(){
   document.getElementById('tfUnlockedBox').hidden = true;
   document.querySelectorAll('.check-btn').forEach(function(b){ b.classList.add('locked'); });
   closeTfForm();
+  closeTfDrawer();
 }
 function needPin(){
   document.getElementById('tfPinErr').textContent = 'Buka kunci pakai PIN dulu.';
   document.getElementById('tfPin').focus();
 }
 function toggleTf(btn){
-  if(!tfUnlocked){ needPin(); return; }
+  if (!tfUnlocked){ needPin(); return; }
   var row = btn.closest('tr');
   var key = tfRowKey(btn);
   var parts = key.split('|');
   btn.disabled = true;
   fetch(TF_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'toggleTimeframe', pin: tfPin, key: key, equipment: parts[0] || '', startDate: parts[1] || '' }) })
     .then(function(r){ return r.json(); }).then(function(res){
-      if(res && res.ok){
+      if (res && res.ok){
         var x = tfRowByKey(key);
-        if(x){ x.done = !!res.done; x.status = res.done ? 'DONE' : 'WAIT CALL'; x.percent = res.done ? 100 : 0; }
-        tfSetRowDom(row, !!res.done);
+        if (x){ x.done = !!res.done; x.status = res.done ? 'DONE' : 'WAIT CALL'; x.percent = res.done ? 100 : 0; }
+        if (row) tfSetRowDom(row, !!res.done);
         renderTfStats();
         renderTfTable();
         markTemuanClosed();
-      } else if(res && res.error === 'PIN salah'){
+        if (tfDrawerKey === key) openTfDrawer(key);
+      } else if (res && res.error === 'PIN salah'){
         document.getElementById('tfPinErr').textContent = 'PIN salah.';
         lockTf();
       } else {
@@ -880,48 +1823,37 @@ function toggleTf(btn){
     }).catch(function(){ alert('Gagal menghubungi server, coba lagi.'); })
     .finally(function(){ btn.disabled = false; });
 }
-/* Temuan WA: search box + tanda Closed (semua baris Timeframe unit itu DONE). */
-function filterTemuan(){
-  var q = (document.getElementById('temuanSearch').value || '').toLowerCase().trim();
-  var cards = document.querySelectorAll('#tab-temuan .card');
-  var shown = 0;
-  cards.forEach(function(c){
-    var ok = !q || c.textContent.toLowerCase().indexOf(q) >= 0;
-    c.style.display = ok ? '' : 'none';
-    if(ok) shown++;
-  });
-  var closed = document.querySelectorAll('#tab-temuan .badge.closed').length;
-  document.getElementById('temuanCount').textContent = 'Menampilkan ' + shown + ' dari ' + cards.length + ' entri • ' + closed + ' closed';
-}
-function resetTemuanSearch(){
-  document.getElementById('temuanSearch').value = '';
-  filterTemuan();
-}
+/* Temuan WA: search + tanda Closed (semua baris Timeframe unit itu DONE). */
 function markTemuanClosed(){
   document.querySelectorAll('#tab-temuan .card').forEach(function(card){
     var h2 = card.querySelector('h2');
-    if(!h2) return;
+    if (!h2) return;
     var m = h2.textContent.match(/—\s*(\S+)/);
-    if(!m) return;
+    if (!m) return;
     var eq = m[1];
     var rows = tfData.filter(function(x){ return x.equipment === eq; });
     var badge = card.querySelector('.badge');
     var metas = card.querySelectorAll('.meta');
-    if(rows.length && rows.every(function(x){ return x.done; })){
-      if(badge){ badge.textContent = '✓ Closed'; badge.classList.add('closed'); }
-      if(metas[1]) metas[1].textContent = 'Status: Closed — perbaikan selesai (semua baris Timeframe DONE)';
+    var t = null;
+    TEMUAN.forEach(function(tt){ if (tt.unit === eq) t = tt; });
+    if (rows.length && rows.every(function(x){ return x.done; })){
+      if (badge){ badge.textContent = '✓ Closed'; badge.classList.add('closed'); }
+      if (metas[1]) metas[1].textContent = 'Status: Closed — perbaikan selesai (semua baris Timeframe DONE)';
+      if (t) t.closed = true;
+    } else {
+      if (badge){ badge.textContent = 'Status: Staging'; badge.classList.remove('closed'); }
+      if (metas[1]) metas[1].textContent = 'Status: Staging (belum diproses, belum masuk KPI Dashboard / Master Data)';
+      if (t) t.closed = false;
     }
   });
+  renderTemuanKpis();
   filterTemuan();
 }
-tfData = parseStaticTf();
-filterTemuan();
-loadTfFull();
 
-/* Kalkulasi durasi dua arah: Day = hari inklusif Start->Finish, EstDur = Day x 24, Finish = Start + (Day-1) hari. */
+/* ============ Form edit / tambah (modal; field & kalkulasi sama seperti lama) ============ */
 function tfParseID(s){
   var m = String(s || '').trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
-  if(!m) return null;
+  if (!m) return null;
   return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
 }
 function tfFmtID(d){
@@ -934,7 +1866,7 @@ function tfFmtISO(d){
 }
 function tfParseISO(s){
   var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if(!m) return null;
+  if (!m) return null;
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 }
 function tfAddDays(d, n){
@@ -956,10 +1888,8 @@ function tfCalcFromStartFinish(start, finish){
   var day = Math.max(1, diff);
   return { estDur: day * 24, day: day, finish: tfAddDays(start, day - 1) };
 }
-
-/* Form edit / tambah baris Timeframe (semua field, PIN + Google Sheet). */
 function openTfForm(key){
-  if(!tfUnlocked){ needPin(); return; }
+  if (!tfUnlocked){ needPin(); return; }
   tfEditingKey = key;
   var x = key ? tfRowByKey(key) : null;
   document.getElementById('tfFormTitle').textContent = x ? ('Edit Baris — ' + x.equipment) : 'Tambah Baris Timeframe';
@@ -978,37 +1908,37 @@ function openTfForm(key){
   document.getElementById('f-planDays').value = x && x.planDays !== null ? x.planDays : '';
   document.getElementById('f-actualDays').value = x && x.actualDays !== null ? x.actualDays : '';
   document.getElementById('tfFormErr').textContent = '';
-  document.getElementById('tfFormCard').hidden = false;
-  document.getElementById('tfFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.getElementById('tfFormModal').hidden = false;
+  document.getElementById('f-equipment').focus();
 }
 function closeTfForm(){
   tfEditingKey = null;
-  document.getElementById('tfFormCard').hidden = true;
+  document.getElementById('tfFormModal').hidden = true;
 }
 function tfFormSync(from){
   var s = tfParseISO(document.getElementById('f-startDate').value);
   var f = tfParseISO(document.getElementById('f-finishDate').value);
-  if(!s) return;
-  if(from === 'estDur'){
+  if (!s) return;
+  if (from === 'estDur'){
     var r = tfCalcFromStartDur(s, document.getElementById('f-estDur').value);
     document.getElementById('f-day').value = r.day;
     document.getElementById('f-estDur').value = r.estDur;
     document.getElementById('f-finishDate').value = tfFmtISO(r.finish);
-  } else if(from === 'day'){
+  } else if (from === 'day'){
     var r2 = tfCalcFromStartDay(s, document.getElementById('f-day').value);
     document.getElementById('f-estDur').value = r2.estDur;
     document.getElementById('f-finishDate').value = tfFmtISO(r2.finish);
-  } else if(from === 'start'){
+  } else if (from === 'start'){
     var d = document.getElementById('f-day').value || 1;
     var r3 = tfCalcFromStartDay(s, d);
     document.getElementById('f-estDur').value = r3.estDur;
     document.getElementById('f-finishDate').value = tfFmtISO(r3.finish);
     var mm = s.getMonth() + 1, yy = s.getFullYear();
     var secEl = document.getElementById('f-section');
-    if(yy === 2026 && (mm === 10 || mm === 11)) secEl.value = 'Okt-Nov 2026';
-    else if(yy === 2026 && mm === 12) secEl.value = 'Des 2026';
+    if (yy === 2026 && (mm === 10 || mm === 11)) secEl.value = 'Okt-Nov 2026';
+    else if (yy === 2026 && mm === 12) secEl.value = 'Des 2026';
     else secEl.value = MONTH_NAMES[mm - 1] + ' ' + yy;
-  } else if(from === 'finish' && f){
+  } else if (from === 'finish' && f){
     var r4 = tfCalcFromStartFinish(s, f);
     document.getElementById('f-day').value = r4.day;
     document.getElementById('f-estDur').value = r4.estDur;
@@ -1020,10 +1950,10 @@ document.getElementById('f-day').addEventListener('change', function(){ tfFormSy
 document.getElementById('f-startDate').addEventListener('change', function(){ tfFormSync('start'); });
 document.getElementById('f-finishDate').addEventListener('change', function(){ tfFormSync('finish'); });
 function saveTfForm(){
-  if(!tfUnlocked){ needPin(); return; }
+  if (!tfUnlocked){ needPin(); return; }
   var err = document.getElementById('tfFormErr');
   var equipment = document.getElementById('f-equipment').value.trim();
-  if(!equipment){ err.textContent = 'Equipment wajib diisi.'; return; }
+  if (!equipment){ err.textContent = 'Equipment wajib diisi.'; return; }
   var startISO = document.getElementById('f-startDate').value;
   var finishISO = document.getElementById('f-finishDate').value;
   var body = {
@@ -1046,7 +1976,7 @@ function saveTfForm(){
   var btn = document.getElementById('tfFormSave');
   btn.disabled = true;
   btn.textContent = 'Menyimpan…';
-  if(tfEditingKey){
+  if (tfEditingKey){
     body.action = 'updateTimeframeRow';
     body.key = tfEditingKey;
   } else {
@@ -1054,10 +1984,11 @@ function saveTfForm(){
   }
   fetch(TF_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) })
     .then(function(r){ return r.json(); }).then(function(res){
-      if(res && res.ok){
+      if (res && res.ok){
         closeTfForm();
+        closeTfDrawer();
         loadTfFull();
-      } else if(res && res.error === 'PIN salah'){
+      } else if (res && res.error === 'PIN salah'){
         err.textContent = 'PIN salah.';
         lockTf();
       } else {
@@ -1071,18 +2002,17 @@ function editTfRow(btn){
   var checkBtn = row ? row.querySelector('.check-btn') : null;
   openTfForm(checkBtn ? tfRowKey(checkBtn) : null);
 }
-function deleteTfRowBtn(btn){
-  if(!tfUnlocked){ needPin(); return; }
-  var row = btn.closest('tr');
-  var checkBtn = row ? row.querySelector('.check-btn') : null;
-  var key = checkBtn ? tfRowKey(checkBtn) : '';
+function deleteTfRowByKey(key){
+  if (!tfUnlocked){ needPin(); return; }
   var x = tfRowByKey(key);
-  if(!key || !confirm('Hapus baris ' + (x ? x.equipment : key) + ' dari Timeframe?')) return;
+  if (!key || !x) return;
+  if (!confirm('Hapus baris ' + x.equipment + ' — ' + x.description + ' dari Timeframe?')) return;
   fetch(TF_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'deleteTimeframeRow', pin: tfPin, key: key }) })
     .then(function(r){ return r.json(); }).then(function(res){
-      if(res && res.ok){
+      if (res && res.ok){
+        closeTfDrawer();
         loadTfFull();
-      } else if(res && res.error === 'PIN salah'){
+      } else if (res && res.error === 'PIN salah'){
         document.getElementById('tfPinErr').textContent = 'PIN salah.';
         lockTf();
       } else {
@@ -1090,6 +2020,56 @@ function deleteTfRowBtn(btn){
       }
     }).catch(function(){ alert('Gagal menghubungi server, coba lagi.'); });
 }
+function deleteTfRowBtn(btn){
+  var row = btn.closest('tr');
+  var checkBtn = row ? row.querySelector('.check-btn') : null;
+  var key = checkBtn ? tfRowKey(checkBtn) : '';
+  deleteTfRowByKey(key);
+}
+
+/* ============ Init ============ */
+initShell();
+parseTemuanCards();
+initTemuanFilters();
+tfData = parseStaticTf();
+renderTemuanKpis();
+filterTemuan();
+updateTabLabels();
+setSyncUI('snap', 'snapshot statis • ' + tfData.length + ' baris');
+var _sd = document.getElementById('srcTfDetail');
+if (_sd) _sd.textContent = tfData.length + ' baris (snapshot statis — backend belum merespons)';
+var _st = document.getElementById('srcTfStatus');
+if (_st){ _st.textContent = 'Snapshot'; _st.className = 'pill staging'; }
+loadTfFull();
+var _tab = null;
+try { _tab = localStorage.getItem('staging-tab'); } catch (e) {}
+if (_tab === 'timeframe' || _tab === 'temuan') showTab(_tab); else showTab('temuan');
+document.querySelector('#tfTable tbody').addEventListener('click', function(e){
+  var tr = e.target.closest('tr');
+  if (!tr) return;
+  if (e.target.closest('button')) return;
+  if (tr.classList.contains('tf-group')){
+    var g = tr.getAttribute('data-tfgroup');
+    if (g){ tfCollapsed[g] = !tfCollapsed[g]; renderTfTable(); }
+    return;
+  }
+  var btn = tr.querySelector('.check-btn');
+  if (btn) openTfDrawer(btn.getAttribute('data-tfkey') || '');
+});
+document.getElementById('tfGantt').addEventListener('click', function(e){
+  var bar = e.target.closest('.gantt-bar');
+  if (bar && bar.getAttribute('data-tfkey')) openTfDrawer(bar.getAttribute('data-tfkey'));
+});
+document.getElementById('tfFormModal').addEventListener('click', function(e){
+  if (e.target === this) closeTfForm();
+});
+document.getElementById('tfMonthSel').addEventListener('change', function(){
+  tfMonthFilter = this.value;
+  renderTfMonths();
+});
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape'){ closeTfDrawer(); if (!document.getElementById('tfFormModal').hidden) closeTfForm(); }
+});
 </script>
 </body>
 </html>
