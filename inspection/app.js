@@ -273,6 +273,24 @@ function sheetRows(wb,name,headerIndex){
 // Dipakai supaya parser tahan kalau file Excel disisipi kolom baru
 // (mis. file 3 Des 2026 menyisipkan kolom "ACUAX" di posisi 3 MASTER DATA,
 // menggeser semua kolom setelahnya +1 dan merusak parser indeks-tetap).
+// Cari baris header sheet dengan memindai baris-baris awal sampai ketemu
+// nama kolom wajib (normalisasi: trim + huruf besar). Perlu karena posisi
+// baris header bisa berubah antar file — mis. file 3 Des 2026: header 14V
+// pindah dari baris 5 ke baris 2 (baris 1 jadi deret nomor kolom), sehingga
+// headerMap dengan indeks tetap malah membaca baris data sebagai header
+// dan join 14V (Received Qty + ETA/Promise) gagal total. fallbackIdx dipakai
+// kalau tidak ada baris yang cocok (format file lama).
+function findHeaderRow(wb,name,mustHave,fallbackIdx){
+  const ws=wb.Sheets[name];
+  if(!ws) return fallbackIdx;
+  const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true});
+  for(let i=0;i<Math.min(rows.length,12);i++){
+    const r=rows[i]||[];
+    const keys=new Set(r.filter(v=>v!==null&&v!==undefined).map(v=>String(v).trim().toUpperCase()));
+    if(mustHave.every(k=>keys.has(k))) return i;
+  }
+  return fallbackIdx;
+}
 function headerMap(wb,name,headerIndex){
   const ws=wb.Sheets[name];
   if(!ws) return {};
@@ -310,17 +328,20 @@ function parseInspectionWorkbook(XLSX,wb,filename){
   const whs={};
   sheetRows(wb,"WHS",1).forEach(r=>{if(!r||r[1]===null||r[1]==="")return;whs[strVal(r[2])]=r[13];});
   // 14V: join (IR, Stock Code), match pertama menang — kolom dicari dari
-  // nama header (baris 5), bukan indeks tetap.
-  const V=headerMap(wb,"14V",4);
+  // nama header, dan BARIS header dicari dinamis (bukan indeks tetap),
+  // karena posisi baris header bisa berubah antar file.
+  const h14=findHeaderRow(wb,"14V",["PO NO","IR/PR NO"],4);
+  const V=headerMap(wb,"14V",h14);
   const v14={};
-  sheetRows(wb,"14V",4).forEach(r=>{
+  sheetRows(wb,"14V",h14).forEach(r=>{
     if(!r||r[V["NO"]]===null||r[V["NO"]]==="")return;
     const k=strVal(r[V["IR/PR NO"]])+"|"+strVal(r[V["STOCK CODE"]]);
     if(!(k in v14))v14[k]=r;
   });
-  // MASTER DATA — kolom dicari dari nama header (baris 4), bukan indeks tetap.
-  const M=headerMap(wb,"MASTER DATA",3);
-  const master=sheetRows(wb,"MASTER DATA",3).filter(r=>r&&r[M["NO"]]!==null&&r[M["NO"]]!=="");
+  // MASTER DATA — kolom dicari dari nama header, baris header dicari dinamis.
+  const hM=findHeaderRow(wb,"MASTER DATA",["IR","STOCK CODE"],3);
+  const M=headerMap(wb,"MASTER DATA",hM);
+  const master=sheetRows(wb,"MASTER DATA",hM).filter(r=>r&&r[M["NO"]]!==null&&r[M["NO"]]!=="");
   function autoStatus(l){
     if(l.ro==="CANCELLED")return["Cancelled","Auto: RO CANCELLED"];
     const hasPo=l.po!=="";
@@ -355,7 +376,7 @@ function parseInspectionWorkbook(XLSX,wb,filename){
     if(m){
       po=strVal(m[V["PO NO"]]);ro=strVal(m[V["RO STATUS"]]);
       poOrder=numOr(m[V["PO ORDER QTY"]],null);poRecv=numOr(m[V["PO RECEIVED QTY"]],null);poOut=numOr(m[V["PO OUTSTANDING QTY"]],null);
-      supplier=strVal(m[V["SUPPLIER NAME"]])||strVal(r[M["SUPPLIER"]]);
+      supplier=strVal(m[V["SUPPLIER NAME"]])||strVal(m[V["SUPPLIER"]])||strVal(r[M["SUPPLIER"]]);
       const etaRaw=m[V["PO ETA"]];
       if(etaRaw!==null&&etaRaw!==undefined&&etaRaw!==""){eta=excelDateToISO(etaRaw);etaLabel="ETA";}
       if(!eta){eta=excelDateToISO(m[V["PO PROMISE DATE"]]);etaLabel=eta?"Promise":"";}
