@@ -35,14 +35,12 @@ function lastUpdateText(){
 }
 function rerenderAll(){
   $("#lastUpdate").textContent=lastUpdateText();
-  renderKpis(); renderPipe(); renderAchievement(); renderPoSummary(); renderBrands(); fillUnitSel(); renderUnits();
+  renderKpis(); renderPipe(); renderAchievement(); renderPoSummary(); renderBrands(); renderMatSplit(); renderDailyFinding(); renderTopUnits(); fillUnitSel(); renderUnits();
 }
 
 function init(){
   $("#lastUpdate").textContent=lastUpdateText();
-  renderKpis(); renderPipe(); renderAchievement(); renderPoSummary(); renderBrands(); fillUnitSel();
-  const pb=$("#partBtn"); if(pb) pb.addEventListener("click",checkPart);
-  const pi=$("#partInput"); if(pi) pi.addEventListener("keydown",e=>{if(e.key==="Enter") checkPart();});
+  renderKpis(); renderPipe(); renderAchievement(); renderPoSummary(); renderBrands(); renderMatSplit(); renderDailyFinding(); renderTopUnits(); fillUnitSel();
   const sb=$("#stockBtn"); if(sb) sb.addEventListener("click",checkStock);
   const si=$("#stockInput"); if(si) si.addEventListener("keydown",e=>{if(e.key==="Enter") checkStock();});
   ["q","unitSel","poSel","statusSel","classSel"].forEach(id=>$("#"+id).addEventListener("input",renderUnits));
@@ -111,7 +109,39 @@ function renderPoSummary(){
   const nAct=lines.filter(l=>l.class==="ACTIVE").length, nPur=lines.filter(l=>l.class==="PURCHASE AS").length;
   $("#poSummary").innerHTML=`Coverage PO: <b>${pct(sudah,os.length)}%</b> (${sudah} dari ${os.length} order sudah PO, ${belum} belum PO) • PO Selesai: <b>${selesai}</b> order • PO Sebagian: <b>${sebagian}</b> order • Baris PO diterima penuh: <b>${full}</b> • Classification: ACTIVE <b>${nAct}</b> baris • PURCHASE AS <b>${nPur}</b> baris • ETA ditampilkan dari PO ETA (BL), fallback PO Promise Date (BK), dilabeli ETA / Promise. SOH ditampilkan dari WHS.`;
 }
-// Brand terbanyak (dihitung per baris part) + Cek Status Part (SOH acuan WHS).
+// Brand terbanyak (dihitung per baris part).
+// Material vs Non Material (per baris part), Temuan Harian (WO distinct
+// per tanggal input), Top 10 Unit temuan terbanyak (WO distinct per unit).
+function renderMatSplit(){
+  const el=$("#matSplit"); if(!el) return;
+  const lines=orders().flatMap(o=>o.lines);
+  const non=lines.filter(l=>(l.mat||"").toUpperCase().includes("NON")).length;
+  const mat=lines.filter(l=>/^\s*MATERIAL/i.test(l.mat||"")).length;
+  const other=lines.length-mat-non;
+  const row=(label,n,color)=>`<div class="brand-row"><div class="brand-name">${label}</div><div class="progress brand-bar"><i style="width:${pct(n,lines.length)}%;background:${color}"></i></div><div class="brand-num"><b>${n.toLocaleString("id-ID")}</b> baris • ${pct(n,lines.length)}%</div></div>`;
+  el.innerHTML=row("Material",mat,"var(--blue)")+row("Non Material",non,"var(--amber)")+(other?row("Tanpa label",other,"var(--dim)"):"");
+}
+function renderDailyFinding(){
+  const el=$("#dailyFinding"); if(!el) return;
+  const byDay={};
+  orders().flatMap(o=>o.lines).forEach(l=>{if(!l.date||!l.wo)return;(byDay[l.date]=byDay[l.date]||new Set()).add(l.wo);});
+  const days=Object.keys(byDay).sort();
+  if(!days.length){el.innerHTML=`<div class="note">Belum ada data temuan.</div>`;return;}
+  const target=(DATA.meta||{}).targetDaily||13;
+  const last=days[days.length-1], today=byDay[last].size;
+  const recent=days.slice(-7).reverse();
+  el.innerHTML=`<div class="brand-row"><div class="brand-name">Hari terakhir data: ${fmtDate(last)}</div><div class="brand-num" style="font-size:15px"><b style="font-size:22px;color:var(--text)">${today}</b> temuan • target harian ${target} • ${today>=target?"✅ tercapai":"⚠️ di bawah target"}</div></div>`
+    +recent.map(d=>`<div class="ach-row"><div>${fmtDate(d)}</div><div class="pct">${byDay[d].size} temuan</div></div>`).join("");
+}
+function renderTopUnits(){
+  const el=$("#topUnits"); if(!el) return;
+  const by={};
+  orders().flatMap(o=>o.lines).forEach(l=>{if(!l.wo)return;(by[l.unit||"—"]=by[l.unit||"—"]||new Set()).add(l.wo);});
+  const top=Object.entries(by).sort((a,b)=>b[1].size-a[1].size).slice(0,10);
+  const max=top.length?top[0][1].size:1;
+  el.innerHTML=top.map(([u,s],i)=>`<div class="brand-row"><div class="brand-name">${i+1}. ${esc(u)}</div><div class="progress brand-bar"><i style="width:${Math.round(s.size/max*100)}%"></i></div><div class="brand-num"><b>${s.size}</b> temuan</div></div>`).join("")
+    ||`<div class="note">Belum ada data temuan.</div>`;
+}
 function renderBrands(){
   const el=$("#brandTop"); if(!el) return;
   const lines=orders().flatMap(o=>o.lines);
@@ -128,26 +158,6 @@ function renderBrands(){
     ||`<div class="note">Belum ada data brand.</div>`;
 }
 function normPn(s){return String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");}
-function checkPart(){
-  const box=$("#partResult"); if(!box) return;
-  const q=normPn($("#partInput").value);
-  if(q.length<3){box.innerHTML=`<div class="note">Ketik minimal 3 karakter nomor part, contoh: 569-54-82310</div>`;return;}
-  const lines=orders().flatMap(o=>o.lines).filter(l=>normPn(l.pn).includes(q));
-  if(!lines.length){box.innerHTML=`<div class="note">Part <b>${esc($("#partInput").value.trim())}</b> tidak ditemukan di data terakhir (${esc(lastUpdateText())}). Coba nomor part lain atau cek ejaannya.</div>`;return;}
-  // Satu nomor part bisa muncul di banyak IR/unit — kelompokkan per PN.
-  const byPn={};
-  lines.forEach(l=>{(byPn[l.pn]=byPn[l.pn]||[]).push(l);});
-  box.innerHTML=Object.entries(byPn).map(([pn,ls])=>{
-    const f=ls[0];
-    const soh=ls[0].soh??0;
-    const need=ls.reduce((a,l)=>a+(l.qty||0),0);
-    const done=ls.filter(l=>l.status==="Done Supply"||l.status==="Executed").length;
-    const stockOk=soh>=need;
-    const rows=ls.map(l=>`<div class="part-line"><span><b>${esc(l.ir||"—")}</b> • ${esc(l.unit||"—")} • ${esc(l.desc||"")}</span><span>${pill(l.status)}</span><span class="part-meta">Qty ${l.qty} • ${l.po?("PO "+esc(l.po)+" "+(l.poReceivedQty??"—")+"/"+(l.poOrderQty??"—")+" • "+(l.etaDate?((l.etaLabel||"ETA")+" "+fmtDate(l.etaDate)):"tanpa ETA")):("Belum PO • RO: "+esc(l.ro||"—"))}</span></div>`).join("");
-    return `<div class="part-card"><div class="part-head"><div><div class="part-pn">${esc(pn)}</div><div class="part-desc">${esc(f.pnDesc||f.desc||"")}</div></div><span class="soh ${stockOk?"ok":"low"}">SOH WHS: <b>${soh}</b></span></div>
-    <div class="note">Butuh total <b>${need}</b> • stok ${stockOk?"cukup":"kurang"} untuk semua order ini • ${done}/${ls.length} baris Done Supply • ${esc(f.class||"—")}</div>${rows}</div>`;
-  }).join("");
-}
 // Cek Stok Gudang — data langsung dari sheet WHS (Total SOH). Cocokkan nomor
 // part ATAU stock code, lalu bandingkan dengan kebutuhan di order berjalan.
 function checkStock(){

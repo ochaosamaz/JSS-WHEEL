@@ -42,13 +42,17 @@
       <div id="brandTop"></div>
     </div>
     <div class="card" style="margin-top:10px">
-      <h3>Cek Status Part</h3>
-      <div class="note" style="margin-bottom:8px">Masukkan nomor part (PN) — stok acuannya dari <b>SOH WHS</b> (gudang), bukan SOH MASTER.</div>
-      <div class="upload-row">
-        <input id="partInput" type="search" placeholder="Contoh: 569-54-82310" autocomplete="off">
-        <button id="partBtn" class="chip" type="button">🔍 Cek Part</button>
-      </div>
-      <div id="partResult" style="margin-top:10px"></div>
+      <h3>Material vs Non Material</h3>
+      <div id="matSplit"></div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <h3>Temuan Harian</h3>
+      <div id="dailyFinding"></div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <h3>Top 10 Unit — Temuan Terbanyak</h3>
+      <div class="note" style="margin-bottom:8px">Dihitung dari WO distinct (temuan) per unit.</div>
+      <div id="topUnits"></div>
     </div>
     <div class="card" style="margin-top:10px">
       <h3>Cek Stok Gudang (WHS)</h3>
