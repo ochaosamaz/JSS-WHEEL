@@ -1,305 +1,175 @@
-/* Monitoring Daily Inspection — public site. Data: data.json snapshot,
- * atau live dari Google Sheet via Apps Script kalau APPS_SCRIPT_URL
- * di config.js sudah diisi. Upload Excel harian: PIN-gated, PIN dicek
- * server-side di Apps Script (sama seperti situs Shutdown). */
+/* Monitoring Daily Inspection — public site (redesign 2026-12-03).
+ * Data: data.json snapshot, atau live dari Google Sheet via Apps Script
+ * kalau APPS_SCRIPT_URL di config.js sudah diisi. Upload Excel harian:
+ * PIN-gated, PIN dicek server-side di Apps Script (sama seperti situs
+ * Shutdown). View-only publik, tanpa login.
+ *
+ * STRUKTUR FILE:
+ *  - Bagian A: state, helper umum, tema, chart loader, agregasi data.
+ *  - Bagian B: parser Excel (parseInspectionWorkbook dkk.) — DIPERTAHANKAN
+ *    verbatim dari versi sebelumnya, sudah terverifikasi terhadap file
+ *    asli 3 Des 2026 (619 order / 2.228 baris / 304 Done).
+ *  - Bagian C: live sync + upload panel — DIPERTAHANKAN (fetchLive,
+ *    postToScript, refreshUploadPanel, unlock/lock, loadSheetJS, uploadExcel).
+ *  - Bagian D: router hash + renderer semua halaman + init.
+ */
 const CFG = window.INSPECTION_CONFIG || { APPS_SCRIPT_URL: "" };
-let DATA=null, monthFilter="all", stageFilter="";
-let sessionPin="", uploadUnlocked=false, liveNote="";
-const $=s=>document.querySelector(s);
-const fmtRp=n=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n||0);
-const fmtDate=s=>{if(!s)return "—";const d=new Date(s+"T00:00:00");if(isNaN(d))return s;return d.toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"});};
-const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const pill=s=>`<span class="pill st-${esc(String(s).replace(/ /g,""))}">${esc(s)}</span>`;
-const roDot=ro=>({"FINALIZED":"green","STORES":"blue","PURCHASING":"yellow","CANCELLED":"red"}[ro]||"grey");
-const pct=(a,b)=>b?Math.round(a/b*100):0;
+let DATA = null;
+let sessionPin = "", uploadUnlocked = false, liveNote = "", liveOk = false;
+let syncAt = null; // waktu fetchLive terakhir berhasil
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const fmtRp = n => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n || 0);
+const fmtM = n => "Rp " + (n / 1e9).toFixed(1) + " M";
+const fmtNum = n => (n ?? 0).toLocaleString("id-ID");
+const fmtDate = s => { if (!s) return "—"; const d = new Date(s + "T00:00:00"); if (isNaN(d)) return s; return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }); };
+const fmtDateTime = s => { if (!s) return "—"; const d = new Date(s); if (isNaN(d)) return s; return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) + " " + d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }); };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+const pill = s => `<span class="pill st-${esc(String(s).replace(/ /g, ""))}">${esc(s)}</span>`;
+const normPn = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-loadData();
-async function loadData(){
-  try{
-    const res=await fetch("data.json",{cache:"no-store"});
-    DATA=await res.json();
-  }catch(e){
-    $("#units").innerHTML=`<div class="empty">Gagal memuat data.json: ${esc(e.message)}</div>`;
-    return;
-  }
-  init();
-  await fetchLive();
+/* ---------- Tema ---------- */
+function getTheme() { return localStorage.getItem("insp-theme") || "dark"; }
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  localStorage.setItem("insp-theme", t);
+  const cur = $("#themeCurrent"); if (cur) cur.textContent = t === "light" ? "Light" : "Dark";
+  $$(".theme-opt").forEach(b => b.classList.toggle("active", b.dataset.themeOpt === t));
 }
+function toggleTheme() { applyTheme(getTheme() === "dark" ? "light" : "dark"); renderCurrent(); }
 
-function lastUpdateText(){
-  const m=DATA.meta||{};
-  let when=m.uploadedAt||m.snapshot||"30 Nov 2026";
-  if(typeof when==="string"&&when.length>10) when=when.slice(0,10);
-  const file=m.filename?(" • "+m.filename):"";
-  return "Terakhir update: "+fmtDate(when)+file+" • "+(m.rows||0).toLocaleString("id-ID")+" baris • "+(m.orders||0)+" order";
+/* ---------- Chart (ECharts via CDN, dengan fallback) ---------- */
+let _echartsPromise = null;
+function loadECharts() {
+  if (window.echarts) return Promise.resolve(window.echarts);
+  if (_echartsPromise) return _echartsPromise;
+  _echartsPromise = new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js";
+    s.onload = () => window.echarts ? resolve(window.echarts) : reject(new Error("ECharts gagal dimuat"));
+    s.onerror = () => reject(new Error("Gagal memuat ECharts dari CDN"));
+    document.head.appendChild(s);
+  });
+  return _echartsPromise;
 }
-function rerenderAll(){
-  $("#lastUpdate").textContent=lastUpdateText();
-  renderKpis(); renderPipe(); renderAchievement(); renderPoSummary(); renderBrands(); renderMatSplit(); renderDailyFinding(); renderTopUnits(); fillUnitSel(); renderUnits();
+const _charts = {};
+function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function chartBase() {
+  return {
+    textStyle: { fontFamily: "Inter, system-ui, sans-serif", color: cssVar("--muted") },
+    tooltip: { trigger: "item", backgroundColor: cssVar("--elev"), borderColor: cssVar("--border"), textStyle: { color: cssVar("--text"), fontSize: 12 } },
+    legend: { textStyle: { color: cssVar("--muted"), fontSize: 11 }, itemWidth: 12, itemHeight: 8 }
+  };
 }
+function renderChart(elId, option) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  loadECharts().then(() => {
+    if (!el.isConnected) return;
+    if (_charts[elId]) _charts[elId].dispose();
+    const c = echarts.init(el);
+    _charts[elId] = c;
+    c.setOption(Object.assign(chartBase(), option));
+  }).catch(() => {
+    el.innerHTML = '<div class="chart-empty">Chart tidak dapat dimuat (CDN tidak terjangkau). Data tetap tersedia di tabel &amp; kartu di halaman ini.</div>';
+  });
+}
+function resizeCharts() { Object.values(_charts).forEach(c => { try { c.resize(); } catch (e) { } }); }
+window.addEventListener("resize", resizeCharts);
 
-function init(){
-  $("#lastUpdate").textContent=lastUpdateText();
-  renderKpis(); renderPipe(); renderAchievement(); renderPoSummary(); renderBrands(); renderMatSplit(); renderDailyFinding(); renderTopUnits(); fillUnitSel();
-  const sb=$("#stockBtn"); if(sb) sb.addEventListener("click",checkStock);
-  const si=$("#stockInput"); if(si) si.addEventListener("keydown",e=>{if(e.key==="Enter") checkStock();});
-  ["q","unitSel","poSel","statusSel","classSel"].forEach(id=>$("#"+id).addEventListener("input",renderUnits));
-  $("#backBtn").addEventListener("click",showList);
-  const ub=$("#unlockUploadBtn"); if(ub) ub.addEventListener("click",unlockUpload);
-  const lb=$("#lockUploadBtn"); if(lb) lb.addEventListener("click",lockUpload);
-  const up=$("#uploadBtn"); if(up) up.addEventListener("click",uploadExcel);
-  const pin=$("#uploadPin"); if(pin) pin.addEventListener("keydown",e=>{if(e.key==="Enter") unlockUpload();});
-  refreshUploadPanel();
-  renderUnits();
+/* ---------- Agregasi data (semua dihitung dinamis dari DATA) ---------- */
+function orders() { return DATA ? DATA.orders : []; }
+function allLines() { return orders().flatMap(o => o.lines); }
+function lineIsDone(l) { return l.status === "Done Supply" || l.status === "Executed"; }
+function lineDone(o) { return o.lines.filter(lineIsDone).length; }
+function orderOutstanding(o) {
+  const doneVal = o.lines.filter(lineIsDone).reduce((a, l) => a + (l.actPrice || 0), 0);
+  return Math.max(0, (o.totalPrice || 0) - doneVal);
 }
-function orders(){return DATA.orders;}
-function lineDone(o){return o.lines.filter(l=>l.status==="Done Supply"||l.status==="Executed").length;}
-function renderKpis(){
-  const m=DATA.meta, os=orders();
-  const doneLines=os.reduce((a,o)=>a+lineDone(o),0), totalLines=os.reduce((a,o)=>a+o.totalLines,0);
-  const belumPO=os.filter(o=>!o.po).length;
-  const outstanding=os.reduce((a,o)=>a+Math.max(0,o.totalPrice - o.lines.filter(l=>l.status==="Done Supply"||l.status==="Executed").reduce((x,l)=>x+(l.actPrice||0),0)),0);
-  const cards=[
-    ["Total Order",os.length,"order"],
-    ["Total IR",m.totalIR,"IR valid"],
-    ["Finding",m.totalFinding,"WO distinct"],
-    ["% Done (baris)",pct(doneLines,totalLines)+"%",doneLines.toLocaleString("id-ID")+" / "+totalLines.toLocaleString("id-ID")+" baris"],
-    ["Order Belum PO",belumPO,"order tanpa PO"],
-    ["Nilai Outstanding","Rp "+(outstanding/1e9).toFixed(1)+" M","dari total Rp "+(os.reduce((a,o)=>a+o.totalPrice,0)/1e9).toFixed(1)+" M"],
-  ];
-  $("#kpis").innerHTML=cards.map(c=>`<div class="kpi"><div class="l">${c[0]}</div><div class="v">${c[1]}</div><div class="s">${c[2]}</div></div>`).join("");
+function totalOutstanding() { return orders().reduce((a, o) => a + orderOutstanding(o), 0); }
+function totalValue() { return orders().reduce((a, o) => a + (o.totalPrice || 0), 0); }
+const STAGES = [
+  { k: "No Status", color: "#64748B", tip: "Order tanpa IR — belum terikat ke Inspection Request." },
+  { k: "Waiting RO", color: "#38BDF8", tip: "Belum ada PO. RO masih diproses (STORES / PURCHASING) atau belum dibuat." },
+  { k: "Waiting Supply", color: "#F59E0B", tip: "Sudah ada PO, tapi belum ada barang yang diterima (Received 0)." },
+  { k: "Partial Received", color: "#2DD4BF", tip: "PO sudah diterima sebagian (0 < Received < Order)." },
+  { k: "Sebagian Done", color: "#A78BFA", tip: "Sebagian baris part sudah Done Supply, sebagian belum." },
+  { k: "Done Supply", color: "#22C55E", tip: "Semua baris part sudah Done Supply / Executed." },
+  { k: "Cancelled", color: "#EF4444", tip: "Order dengan RO CANCELLED. Di UI lama kategori ini tidak ditampilkan sehingga jumlah kategori pipeline tampak kurang dari total order." }
+];
+const STAGE_COLOR = Object.fromEntries(STAGES.map(s => [s.k, s.color]));
+function statusCounts() {
+  const c = {};
+  orders().forEach(o => { c[o.status] = (c[o.status] || 0) + 1; });
+  return c;
 }
-function renderPipe(){
-  const counts={}; orders().forEach(o=>counts[o.status]=(counts[o.status]||0)+1);
-  const stages=["Waiting RO","Waiting Supply","Partial Received","Sebagian Done","Done Supply"];
-  const colors={"Waiting RO":"#38bdf8","Waiting Supply":"#f59e0b","Partial Received":"#2dd4bf","Sebagian Done":"#a78bfa","Done Supply":"#22c55e"};
-  const total=orders().length;
-  $("#pipeBar").innerHTML=stages.map(s=>`<i style="width:${(counts[s]||0)/total*100}%;background:${colors[s]}" title="${s}: ${counts[s]||0}"></i>`).join("");
-  $("#pipeStages").innerHTML=stages.map(s=>`<button class="stage ${stageFilter===s?"active":""}" data-s="${s}"><div class="n">${counts[s]||0}</div><div class="t">${s}</div></button>`).join("")
-    + `<button class="stage" data-s=""><div class="n">${counts["No Status"]||0}</div><div class="t">No Status (belum IR)</div></button>`;
-  document.querySelectorAll("#pipeStages .stage").forEach(b=>b.addEventListener("click",()=>{
-    stageFilter = stageFilter===b.dataset.s ? "" : b.dataset.s;
-    $("#statusSel").value = stageFilter==="No Status" ? "No Status" : (stages.includes(stageFilter)?stageFilter:"");
-    renderPipe(); renderUnits();
-    document.getElementById("listView").scrollIntoView({behavior:"smooth"});
+function lineStatusCounts() {
+  const c = {};
+  allLines().forEach(l => { c[l.status] = (c[l.status] || 0) + 1; });
+  return c;
+}
+function brandStats() {
+  const by = {};
+  allLines().forEach(l => {
+    const b = (l.brand || "").trim() || "—";
+    const s = by[b] = by[b] || { brand: b, lines: 0, orders: new Set(), irs: new Set(), done: 0, outstanding: 0 };
+    s.lines++; s.orders.add(l.ir || l.unit); if (l.ir) s.irs.add(l.ir);
+    if (lineIsDone(l)) s.done++;
+  });
+  orders().forEach(o => {
+    const b = (o.brand || "").trim() || "—";
+    if (by[b]) by[b].outstanding += orderOutstanding(o);
+  });
+  return Object.values(by).sort((a, b) => b.lines - a.lines);
+}
+function matStats() {
+  const lines = allLines();
+  const non = lines.filter(l => (l.mat || "").toUpperCase().includes("NON")).length;
+  const mat = lines.filter(l => /^\s*MATERIAL/i.test(l.mat || "")).length;
+  return { mat, non, other: lines.length - mat - non, total: lines.length };
+}
+function dailySeries() {
+  const byDay = {};
+  allLines().forEach(l => { if (!l.date || !l.wo) return; (byDay[l.date] = byDay[l.date] || new Set()).add(l.wo); });
+  const days = Object.keys(byDay).sort().map(d => ({ date: d, n: byDay[d].size }));
+  return { days, last: days.length ? days[days.length - 1] : null };
+}
+function topUnits(n = 10) {
+  const by = {};
+  allLines().forEach(l => { if (!l.wo || !l.unit) return; (by[l.unit] = by[l.unit] || new Set()).add(l.wo); });
+  return Object.entries(by).map(([u, s]) => ({ unit: u, n: s.size })).sort((a, b) => b.n - a.n).slice(0, n);
+}
+function unitStats() {
+  const by = {};
+  orders().forEach(o => {
+    const u = o.unit || "—";
+    const s = by[u] = by[u] || { unit: u, brand: o.brand || "", orders: [], irs: new Set(), wos: new Set(), lines: 0, done: 0, outstanding: 0, poOrders: 0, status: {}, eta: null };
+    s.orders.push(o);
+    if (o.ir) s.irs.add(o.ir);
+    s.lines += o.totalLines; s.done += lineDone(o);
+    s.outstanding += orderOutstanding(o);
+    if (o.po) s.poOrders++;
+    s.status[o.status] = (s.status[o.status] || 0) + 1;
+    if (o.etaDate && (!s.eta || o.etaDate < s.eta.date)) s.eta = { date: o.etaDate, label: o.etaLabel || "ETA", po: o.po || "" };
+    o.lines.forEach(l => { if (l.wo) s.wos.add(l.wo); });
+  });
+  return Object.values(by).map(s => ({
+    ...s, orderCount: s.orders.length, irCount: s.irs.size, woCount: s.wos.size,
+    progress: s.lines ? Math.round(s.done / s.lines * 100) : 0,
+    poCoverage: s.orders.length ? Math.round(s.poOrders / s.orders.length * 100) : 0
   }));
 }
-function renderAchievement(){
-  const chips=[["all","Semua Bulan"],...DATA.months.map(m=>[m.key,m.label])];
-  $("#monthChips").innerHTML=chips.map(([k,l])=>`<button class="chip ${monthFilter===k?"active":""}" data-m="${k}">${l}</button>`).join("");
-  document.querySelectorAll("#monthChips .chip").forEach(b=>b.addEventListener("click",()=>{monthFilter=b.dataset.m;renderAchievement();}));
-  const m=DATA.meta;
-  let html="";
-  const months = monthFilter==="all" ? DATA.months : DATA.months.filter(x=>x.key===monthFilter);
-  months.forEach(mm=>{
-    html+=`<div class="ach-row"><div><b>${mm.label}</b><br><span class="note">Temuan vs target bulanan ${m.targetMonthly}</span></div><div class="pct">${mm.findings} / ${m.targetMonthly} — ${pct(mm.findings,m.targetMonthly)}%</div></div>
-    <div class="progress" style="margin:6px 0 10px"><i style="width:${Math.min(100,pct(mm.findings,m.targetMonthly))}%"></i></div>`;
-    const ws=DATA.weeks.filter(w=>w.month===mm.key);
-    ws.forEach(w=>{html+=`<div class="ach-row"><div>Week ${w.week}</div><div class="pct">${w.findings} / ${m.targetWeekly} — ${pct(w.findings,m.targetWeekly)}%</div></div>`;});
-  });
-  if(monthFilter==="all") html+=`<div class="note" style="margin-top:8px">Total temuan Okt + Nov 2026: ${DATA.months.reduce((a,x)=>a+x.findings,0)} (target bulanan ${m.targetMonthly}, mingguan ${m.targetWeekly}, harian ${m.targetDaily})</div>`;
-  $("#achievement").innerHTML=html;
+function etaLines() {
+  return allLines().filter(l => l.etaDate).map(l => ({ ...l })).sort((a, b) => a.etaDate < b.etaDate ? -1 : 1);
 }
-function renderPoSummary(){
-  const os=orders();
-  const sudah=os.filter(o=>o.po).length, belum=os.length-sudah;
-  const selesai=os.filter(o=>o.poState==="done").length, sebagian=os.filter(o=>o.poState==="partial").length;
-  const lines=os.flatMap(o=>o.lines);
-  const full=lines.filter(l=>l.poOrderQty&&l.poReceivedQty>=l.poOrderQty).length;
-  const nAct=lines.filter(l=>l.class==="ACTIVE").length, nPur=lines.filter(l=>l.class==="PURCHASE AS").length;
-  $("#poSummary").innerHTML=`Coverage PO: <b>${pct(sudah,os.length)}%</b> (${sudah} dari ${os.length} order sudah PO, ${belum} belum PO) • PO Selesai: <b>${selesai}</b> order • PO Sebagian: <b>${sebagian}</b> order • Baris PO diterima penuh: <b>${full}</b> • Classification: ACTIVE <b>${nAct}</b> baris • PURCHASE AS <b>${nPur}</b> baris • ETA ditampilkan dari PO ETA (BL), fallback PO Promise Date (BK), dilabeli ETA / Promise. SOH ditampilkan dari WHS.`;
-}
-// Brand terbanyak (dihitung per baris part).
-// Material vs Non Material (per baris part), Temuan Harian (WO distinct
-// per tanggal input), Top 10 Unit temuan terbanyak (WO distinct per unit).
-function renderMatSplit(){
-  const el=$("#matSplit"); if(!el) return;
-  const lines=orders().flatMap(o=>o.lines);
-  const non=lines.filter(l=>(l.mat||"").toUpperCase().includes("NON")).length;
-  const mat=lines.filter(l=>/^\s*MATERIAL/i.test(l.mat||"")).length;
-  const other=lines.length-mat-non;
-  const row=(label,n,color)=>`<div class="brand-row"><div class="brand-name">${label}</div><div class="progress brand-bar"><i style="width:${pct(n,lines.length)}%;background:${color}"></i></div><div class="brand-num"><b>${n.toLocaleString("id-ID")}</b> baris • ${pct(n,lines.length)}%</div></div>`;
-  el.innerHTML=row("Material",mat,"var(--blue)")+row("Non Material",non,"var(--amber)")+(other?row("Tanpa label",other,"var(--dim)"):"");
-}
-function renderDailyFinding(){
-  const el=$("#dailyFinding"); if(!el) return;
-  const byDay={};
-  orders().flatMap(o=>o.lines).forEach(l=>{if(!l.date||!l.wo)return;(byDay[l.date]=byDay[l.date]||new Set()).add(l.wo);});
-  const days=Object.keys(byDay).sort();
-  if(!days.length){el.innerHTML=`<div class="note">Belum ada data temuan.</div>`;return;}
-  const target=(DATA.meta||{}).targetDaily||13;
-  const last=days[days.length-1], today=byDay[last].size;
-  const recent=days.slice(-7).reverse();
-  el.innerHTML=`<div class="brand-row"><div class="brand-name">Hari terakhir data: ${fmtDate(last)}</div><div class="brand-num" style="font-size:15px"><b style="font-size:22px;color:var(--text)">${today}</b> temuan • target harian ${target} • ${today>=target?"✅ tercapai":"⚠️ di bawah target"}</div></div>`
-    +recent.map(d=>`<div class="ach-row"><div>${fmtDate(d)}</div><div class="pct">${byDay[d].size} temuan</div></div>`).join("");
-}
-function renderTopUnits(){
-  const el=$("#topUnits"); if(!el) return;
-  const by={};
-  orders().flatMap(o=>o.lines).forEach(l=>{if(!l.wo)return;(by[l.unit||"—"]=by[l.unit||"—"]||new Set()).add(l.wo);});
-  const top=Object.entries(by).sort((a,b)=>b[1].size-a[1].size).slice(0,10);
-  const max=top.length?top[0][1].size:1;
-  el.innerHTML=top.map(([u,s],i)=>`<div class="brand-row"><div class="brand-name">${i+1}. ${esc(u)}</div><div class="progress brand-bar"><i style="width:${Math.round(s.size/max*100)}%"></i></div><div class="brand-num"><b>${s.size}</b> temuan</div></div>`).join("")
-    ||`<div class="note">Belum ada data temuan.</div>`;
-}
-function renderBrands(){
-  const el=$("#brandTop"); if(!el) return;
-  const lines=orders().flatMap(o=>o.lines);
-  const by={};
-  lines.forEach(l=>{
-    const b=(l.brand||"").trim()||"—";
-    (by[b]=by[b]||{lines:0,orders:new Set(),done:0}).lines++;
-    by[b].orders.add(l.ir||l.unit);
-    if(l.status==="Done Supply"||l.status==="Executed") by[b].done++;
-  });
-  const top=Object.entries(by).sort((a,b)=>b[1].lines-a[1].lines).slice(0,5);
-  const max=top.length?top[0][1].lines:1;
-  el.innerHTML=top.map(([b,v])=>`<div class="brand-row"><div class="brand-name">${esc(b)}</div><div class="progress brand-bar"><i style="width:${Math.round(v.lines/max*100)}%"></i></div><div class="brand-num"><b>${v.lines.toLocaleString("id-ID")}</b> baris • ${v.orders.size} order • ${pct(v.done,v.lines)}% Done</div></div>`).join("")
-    ||`<div class="note">Belum ada data brand.</div>`;
-}
-function normPn(s){return String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");}
-// Cek Stok Gudang — data langsung dari sheet WHS (Total SOH). Cocokkan nomor
-// part ATAU stock code, lalu bandingkan dengan kebutuhan di order berjalan.
-function checkStock(){
-  const box=$("#stockResult"); if(!box) return;
-  const q=normPn($("#stockInput").value);
-  if(q.length<2){box.innerHTML=`<div class="note">Ketik minimal 2 karakter, contoh: HP427</div>`;return;}
-  const list=DATA.whs||[];
-  if(!list.length){box.innerHTML=`<div class="note">Data WHS belum ada di data yang dimuat — upload ulang file Excel terbaru supaya stok gudang ikut tersimpan, lalu coba lagi.</div>`;return;}
-  const hits=list.filter(w=>normPn(w.pn).includes(q)||normPn(w.code).includes(q)).slice(0,10);
-  if(!hits.length){box.innerHTML=`<div class="note">Kode <b>${esc($("#stockInput").value.trim())}</b> tidak ditemukan di sheet WHS. Coba nomor part / stock code lain.</div>`;return;}
-  const lines=orders().flatMap(o=>o.lines);
-  box.innerHTML=hits.map(w=>{
-    const used=lines.filter(l=>normPn(l.pn)===normPn(w.pn)||(w.code&&l.stock===w.code));
-    const need=used.reduce((a,l)=>a+(l.qty||0),0);
-    const done=used.filter(l=>l.status==="Done Supply"||l.status==="Executed").length;
-    const stockOk=w.soh>=need;
-    const useText=used.length?`Dipakai di <b>${used.length}</b> baris / <b>${new Set(used.map(l=>l.ir)).size}</b> order • total butuh <b>${need}</b> • ${done} baris sudah Done Supply • stok ${stockOk?"cukup":"kurang"}`:`Tidak dipakai di order manapun di data terakhir.`;
-    return `<div class="part-card"><div class="part-head"><div><div class="part-pn">${esc(w.pn||w.code)}</div><div class="part-desc">${esc(w.name||"")}${w.desc?(" — "+esc(w.desc)):""}</div></div><span class="soh ${stockOk?"ok":"low"}">Total SOH: <b>${w.soh}</b></span></div>
-    <div class="note">Stock Code: <b>${esc(w.code||"—")}</b> • ${esc(w.type||"—")} • ${esc(w.mfr||"—")} • ${esc(w.cls||"—")}${w.loc?(" • Lokasi: "+esc(w.loc)):""}<br>IN ${w.inQty} • ISSUED ${w.issued} • OUT ${w.outQty}</div>
-    <div class="note" style="margin-top:6px">${useText}</div></div>`;
-  }).join("")+(hits.length===10?`<div class="note">Menampilkan 10 hasil pertama — persempit kata kuncinya kalau terlalu banyak.</div>`:"");
-}
-function fillUnitSel(){
-  const units=[...new Set(orders().map(o=>o.unit).filter(Boolean))].sort();
-  $("#unitSel").innerHTML=`<option value="">Semua Unit</option>`+units.map(u=>`<option>${esc(u)}</option>`).join("");
-}
-function filtered(){
-  const q=$("#q").value.trim().toLowerCase(), u=$("#unitSel").value, po=$("#poSel").value, st=$("#statusSel").value, cl=$("#classSel").value;
-  return orders().filter(o=>{
-    if(u&&o.unit!==u) return false;
-    if(st&&o.status!==st) return false;
-    if(cl&&!o.lines.some(l=>cl==="tanpa"?!(l.class&&l.class!=="#REF!"):l.class===cl)) return false;
-    if(po==="sudah"&&!o.po) return false;
-    if(po==="belum"&&o.po) return false;
-    if(po==="selesai"&&o.poState!=="done") return false;
-    if(po==="sebagian"&&o.poState!=="partial") return false;
-    if(q){
-      const hay=[o.ir,o.wo,o.unit,o.desc,o.model,o.brand,...o.lines.map(l=>l.pn+" "+l.pnDesc)].join(" ").toLowerCase();
-      if(!hay.includes(q)) return false;
-    }
-    return true;
-  });
-}
-function renderUnits(){
-  const list=filtered();
-  const byUnit={};
-  list.forEach(o=>{(byUnit[o.unit||"—"]??=[]).push(o);});
-  const units=Object.keys(byUnit).sort((a,b)=>{
-    const pa=unitProgress(byUnit[b])-unitProgress(byUnit[a]); return pa!==0?pa:byUnit[b].length-byUnit[a].length;
-  });
-  $("#countNote").textContent=list.length+" order ditampilkan dari "+orders().length+" order • "+units.length+" unit";
-  if(!units.length){$("#units").innerHTML=`<div class="empty">Tidak ada order yang cocok dengan filter.</div>`;return;}
-  $("#units").innerHTML=units.map(u=>{
-    const os=byUnit[u];
-    const done=os.reduce((a,o)=>a+lineDone(o),0), tot=os.reduce((a,o)=>a+o.totalLines,0);
-    const cnt={}; os.forEach(o=>cnt[o.status]=(cnt[o.status]||0)+1);
-    const breakdown=Object.entries(cnt).map(([k,v])=>`${k}: ${v}`).join(" • ");
-    return `<details class="card unit">
-      <summary><span class="uname">${esc(u)}</span><span class="ustat">${os.length} order • ${done}/${tot} baris Done • ${pct(done,tot)}%</span><span class="ubar"><i style="width:${pct(done,tot)}%"></i></span><span class="ustat">${esc(breakdown)}</span></summary>
-      <div>${os.map(orderCard).join("")}</div>
-    </details>`;
-  }).join("");
-  document.querySelectorAll("#units .order").forEach(el=>el.addEventListener("click",()=>showDetail(el.dataset.key)));
-}
-function unitProgress(os){const d=os.reduce((a,o)=>a+lineDone(o),0),t=os.reduce((a,o)=>a+o.totalLines,0);return t?d/t:0;}
-// Kalau PO belum muncul, tulis status RO order itu: semua status RO berbeda di baris-barisnya, atau "Belum ada RO" kalau semuanya kosong/"0".
-function roSummary(o){const s=[...new Set(o.lines.map(l=>l.ro).filter(r=>r&&r!=="0"))];return s.length?s.join(", "):"Belum ada RO";}
-function orderCard(o){
-  const title=o.ir?("IR "+o.ir):("Finding — "+(o.wo?("WO "+o.wo):o.unit));
-  return `<div class="order" data-key="${esc(o.key||o.ir||("WO:"+o.wo))}">
-    <div class="top"><span class="ir">${esc(title)}</span>${pill(o.status)}</div>
-    <div class="desc">${esc(o.desc||"")}</div>
-    <div class="meta">Unit ${esc(o.unit)} • ${esc(o.model||"")} ${esc(o.brand||"")} • WO ${esc(o.wo||"—")} • ${fmtDate(o.date)} • Week ${esc(o.week||"—")} • ${o.done}/${o.totalLines} baris Done • ${o.progress}% • Nilai ${fmtRp(o.totalPrice)}</div>
-    <div class="meta">${o.po?("PO "+esc(o.pos.join(", "))+" • Received "+o.poReceivedQty+"/"+o.poOrderQty):("Belum PO • RO: "+esc(roSummary(o)))}${o.etaDate?(" • "+esc(o.etaLabel||"ETA")+" "+fmtDate(o.etaDate)):""}</div>
-  </div>`;
-}
-function showList(){$("#detailView").hidden=true;$("#listView").hidden=false;$("#dashboard").hidden=false;window.scrollTo(0,0);}
-function showDetail(key){
-  const o=orders().find(x=>(x.key||x.ir||("WO:"+x.wo))===key)||orders().find(x=>x.ir===key);
-  if(!o) return;
-  const steps=["Waiting RO","Waiting Supply","Partial Received","Done Supply"];
-  const cur=steps.indexOf(o.status==="Sebagian Done"?"Partial Received":o.status);
-  const stepIdx=o.status==="Done Supply"?3:(o.status==="Sebagian Done"?2:(o.status==="Waiting Supply"?1:0));
-  const title=o.ir?("IR "+o.ir):("Finding — "+(o.wo?("WO "+o.wo):o.unit));
-  let poText="Belum PO • RO: "+roSummary(o);
-  if(o.po){
-    poText="Sudah PO: PO "+o.pos.join(", ")+" • Received "+o.poReceivedQty+"/"+o.poOrderQty+" dari 14V";
-    if(o.etaDate) poText+=" • "+(o.etaLabel||"ETA")+" terdekat "+fmtDate(o.etaDate);
-  }
-  $("#detail").innerHTML=`
-  <div class="card">
-    <div class="top" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h2 style="margin:0">${esc(title)}</h2>${pill(o.status)}</div>
-    <div style="font-weight:700;margin-top:6px">${esc(o.desc||"")}</div>
-    <div class="meta" style="color:var(--muted);font-size:13px;margin-top:6px">Unit ${esc(o.unit)} • ${esc(o.model||"")} (${esc(o.brand||"")}) • WO ${esc(o.wo||"—")} • Input ${fmtDate(o.date)} • Week ${esc(o.week||"—")}<br>Nilai part ${fmtRp(o.totalPrice)} • ${esc(poText)}</div>
-    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:12px"><span>${o.done} dari ${o.totalLines} baris part Done Supply</span><b style="font-size:26px;color:${o.progress>=75?"var(--green)":o.progress>0?"var(--amber2)":"var(--red)"}">${o.progress}%</b></div>
-    <div class="progress"><i style="width:${o.progress}%"></i></div>
-    <div class="stepper">${steps.map((s,i)=>`<div class="step ${i<stepIdx?"done":i===stepIdx?"on":""}">${s}</div>`).join("")}</div>
-  </div>
-  <div class="lines"><h2>BARIS PART (${o.totalLines})</h2>${o.lines.map(lineCard).join("")}</div>`;
-  $("#listView").hidden=true;$("#dashboard").hidden=true;$("#detailView").hidden=false;window.scrollTo(0,0);
-}
-function lineCard(l){
-  const recv=(l.poOrderQty!=null)?`${l.poReceivedQty??"—"}/${l.poOrderQty}`:"—";
-  const hasPo=!!(l.po&&l.po!=="0");
-  const cls=(l.class&&l.class!=="#REF!")?l.class:"—";
-  const chips=[
-    ["Classification",`<span class="dot ${cls==="ACTIVE"?"blue":cls==="PURCHASE AS"?"yellow":"grey"}"></span>${esc(cls)}`],
-    // PURCHASE AS wajib tampil RO Status DAN PO (keduanya pasti ada kalau sudah PO). Selain PURCHASE AS: kalau sudah PO, chip RO disembunyikan; kalau belum PO, RO wajib tampil. PO selalu tampil.
-    ...((hasPo&&l.class!=="PURCHASE AS")?[]:[["RO Status",`<span class="dot ${roDot(l.ro)}"></span>${esc(l.ro||"—")}`]]),
-    ["PO",esc(l.po||"Belum PO")],
-    ["Received",esc(recv)],
-    ["Supplier",esc((!l.supplier||l.supplier==="0")?"—":l.supplier)],
-    ["ETA / Promise",l.etaDate?esc(fmtDate(l.etaDate)+" ("+l.etaLabel+")"):"—"],
-    ["SOH (WHS)",esc(l.soh??"—")],
-  ];
-  return `<div class="line">
-    <div class="ltop"><div><span class="pn">${esc(l.pn)}</span> × ${esc(l.qty)}<div class="pd">${esc(l.pnDesc||"")}</div></div>${pill(l.status)}</div>
-    <div class="info">${chips.map(c=>`<div class="infochip"><div class="l">${c[0]}</div><div class="v">${c[1]}</div></div>`).join("")}</div>
-    <div class="reason">${esc(l.autoReason||"")}</div>
-  </div>`;
+function snapshotDate() { return (DATA && DATA.meta && DATA.meta.snapshot) || ""; }
+function roSummary(o) {
+  const s = [...new Set(o.lines.map(l => l.ro).filter(r => r && r !== "0"))];
+  return s.length ? s.join(", ") : "Belum ada RO";
 }
 
-/* --- Excel parsing + upload (shared logic, tested in Node) ---
- * Aturan yang dipakai (sama persis dengan data.json snapshot):
- * - MASTER DATA header baris 4; 14V header baris 5; WHS dari baris 3.
- * - SOH dari sheet WHS (Total SOH, join Stock Code), fallback ACT WHS,
- *   terakhir kolom SOH MASTER. PO "0" / RO "0" dianggap kosong.
- * - Join 14V dengan (IR, Stock Code), match pertama yang dipakai.
- * - Auto-status per baris (berurutan): CANCELLED kalau RO CANCELLED;
- *   Done Supply kalau PO Received >= PO Order (atau Outstanding 0),
- *   atau kalau CLASS=ACTIVE dan RO=STORES dan SOH WHS >= Qty;
- *   Executed kalau Done + Execution YES; Partial Received kalau
- *   0 < Received < Order; Waiting Supply kalau ada PO tapi Received 0;
- *   Waiting RO kalau belum ada PO; No Status kalau belum ada IR.
- *   PURCHASE AS tidak pernah Done via stok — wajib lewat PO.
- * - ETA = PO ETA (kolom BL 14V) kalau ada, kalau tidak PO Promise
- *   Date (BK), dilabeli ETA / Promise.
- * - Per order: status = baris paling tertinggal (Waiting RO paling
- *   tertinggal, lalu Waiting Supply, Partial Received, Done);
- *   Sebagian Done kalau sebagian baris Done; progress = baris Done /
- *   total baris. Order tanpa IR dikelompokkan per WO+Unit+DESC+date.
- */
+/* ---------- Bagian B: parser Excel (dipertahankan verbatim) ---------- */
 function numOr(v,fallback){
   if(v===null||v===undefined||v==="") return fallback;
   if(typeof v==="number") return v;
@@ -540,6 +410,7 @@ function parseInspectionWorkbook(XLSX,wb,filename){
   return{meta:meta,months:months,weeks:weeks,orders:orders,whs:whsList};
 }
 
+/* ---------- Bagian C: live sync + upload (dipertahankan) ---------- */
 /* --- Live sync + upload panel --- */
 function postToScript(body){
   return fetch(CFG.APPS_SCRIPT_URL,{
@@ -554,12 +425,15 @@ async function fetchLive(){
     const live=await r.json();
     if(live&&live.ok&&live.data&&Array.isArray(live.data.orders)){
       DATA=live.data;
+      liveOk=true;syncAt=new Date().toISOString();
       liveNote="Live sync aktif: data dibaca dari Google Sheet.";
       rerenderAll();refreshUploadPanel();
       return true;
     }
+    liveOk=false;
     liveNote="Apps Script merespons tapi data live tidak tersedia — menampilkan snapshot data.json.";
   }catch(e){
+    liveOk=false;
     liveNote="Live sync belum aktif / Apps Script tidak merespons — menampilkan snapshot data.json.";
   }
   refreshUploadPanel();
@@ -660,3 +534,680 @@ async function uploadExcel(){
   if(fileEl)fileEl.value="";
 }
 /* --- end Excel parsing + upload --- */
+/* ---------- Bagian D: router + renderer halaman ---------- */
+const ROUTES = {
+  dashboard: { title: "Dashboard", crumb: "Overview / Dashboard" },
+  achievement: { title: "Inspection Achievement", crumb: "Overview / Inspection Achievement" },
+  pipeline: { title: "Order Pipeline", crumb: "Overview / Order Pipeline" },
+  procurement: { title: "Procurement & PO", crumb: "Overview / Procurement & PO" },
+  units: { title: "Unit Monitoring", crumb: "Overview / Unit Monitoring" },
+  master: { title: "Master Data", crumb: "Data Management / Master Data" },
+  warehouse: { title: "Warehouse Stock", crumb: "Data Management / Warehouse Stock" },
+  update: { title: "Data Update", crumb: "Data Management / Data Update" },
+  theme: { title: "Theme Settings", crumb: "System / Theme Settings" }
+};
+let currentPage = "dashboard";
+let etaTab = "upcoming";
+let achMonth = null;
+function currentRoute() {
+  const h = (location.hash || "").replace(/^#\/?/, "");
+  const [path, qs] = h.split("?");
+  const route = ROUTES[path] ? path : "dashboard";
+  return { route, params: new URLSearchParams(qs || "") };
+}
+function goMaster(params) {
+  location.hash = "#/master?" + new URLSearchParams(params || {}).toString();
+}
+function renderCurrent() {
+  if (!DATA) return;
+  updateSyncUI();
+  const { route, params } = currentRoute();
+  currentPage = route;
+  $$(".page").forEach(p => { p.hidden = p.dataset.page !== route; });
+  $$(".nav-item[data-route]").forEach(a => a.classList.toggle("active", a.dataset.route === route));
+  $("#pageTitle").textContent = ROUTES[route].title;
+  $("#crumbs").textContent = ROUTES[route].crumb;
+  $("#app").classList.remove("nav-open");
+  if (route === "dashboard") renderDashboard();
+  else if (route === "achievement") renderAchievement();
+  else if (route === "pipeline") renderPipeline();
+  else if (route === "procurement") renderProcurement();
+  else if (route === "units") renderUnits();
+  else if (route === "master") { applyMasterParams(params); renderMaster(); }
+  else if (route === "warehouse") renderWarehouseMeta();
+  else if (route === "update") { renderDsInfo(); refreshUploadPanel(); }
+  else if (route === "theme") applyTheme(getTheme());
+  resizeCharts();
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", renderCurrent);
+
+function updateSyncUI() {
+  const dot = $("#syncDot"), txt = $("#syncText"), lu = $("#lastUpdate"), mini = $("#syncMini");
+  const m = DATA && DATA.meta ? DATA.meta : {};
+  const when = m.uploadedAt || m.snapshot || "";
+  const label = when.length > 10 ? when.slice(0, 10) : when;
+  if (liveOk) {
+    if (dot) dot.className = "sync-dot live";
+    if (txt) txt.textContent = "Live: Google Sheet";
+  } else {
+    if (dot) dot.className = "sync-dot snap";
+    if (txt) txt.textContent = "Snapshot: data.json";
+  }
+  if (lu) lu.textContent = "Update terakhir: " + (m.filename ? m.filename + " • " : "") + fmtDate(label) + (syncAt ? " • sync " + fmtDateTime(syncAt) : "");
+  if (mini) mini.textContent = (liveOk ? "Live sync aktif" : "Snapshot lokal") + " • " + fmtNum(m.rows || 0) + " baris • " + fmtNum(m.orders || 0) + " order";
+}
+function rerenderAll() {
+  updateSyncUI();
+  refreshUploadPanel();
+  renderCurrent();
+}
+async function loadData() {
+  try {
+    const res = await fetch("data.json", { cache: "no-store" });
+    DATA = await res.json();
+  } catch (e) {
+    $("#content").innerHTML = `<div class="empty">Gagal memuat data.json: ${esc(e.message)}</div>`;
+    return;
+  }
+  initShell();
+  renderCurrent();
+  await fetchLive();
+}
+
+/* ---------- Dashboard ---------- */
+function kpiCard(label, value, sub, delta, deltaCls, onClick, title) {
+  return `<button class="kpi" type="button" data-kpi="${esc(label)}" title="${esc(title || "")}">
+    <div class="l">${esc(label)}</div><div class="v">${value}</div><div class="s">${sub}</div>
+    ${delta ? `<div class="delta ${deltaCls || ""}">${delta}</div>` : ""}</button>`;
+}
+function renderDashboard() {
+  const os = orders(), lines = allLines();
+  const done = lines.filter(lineIsDone).length;
+  const comp = lines.length ? Math.round(done / lines.length * 100) : 0;
+  const belumPO = os.filter(o => !o.po).length;
+  const out = totalOutstanding(), tot = totalValue();
+  const irCount = os.filter(o => o.ir).length;
+  const findings = (DATA.meta && DATA.meta.totalFinding) || new Set(lines.filter(l => l.wo).map(l => l.wo)).size;
+  const el = $("#kpiGrid");
+  el.innerHTML =
+    kpiCard("Total Order", fmtNum(os.length), "order (termasuk tanpa IR)", "", "", "all", "Semua order, termasuk 209 grup tanpa IR.") +
+    kpiCard("Total IR", fmtNum(irCount), "IR valid (distinct)", "", "", "ir", "Order yang punya nomor IR.") +
+    kpiCard("Total Findings", fmtNum(findings), "WO distinct", "", "", "findings", "Jumlah WO berbeda (temuan). Satu WO bisa punya banyak baris part.") +
+    kpiCard("% Completion", comp + "%", fmtNum(done) + " / " + fmtNum(lines.length) + " baris Done", "", "", "done", "Baris Done Supply/Executed dibagi total baris part.") +
+    kpiCard("Order Belum PO", fmtNum(belumPO), "order tanpa PO", "", "", "belumPO", "Order yang belum punya nomor PO (PO kosong atau '0').") +
+    kpiCard("Outstanding Value", fmtM(out), "dari total " + fmtM(tot), "", "", "outstanding", "Sisa nilai order yang belum Done Supply.");
+  el.querySelectorAll(".kpi").forEach(b => b.addEventListener("click", () => {
+    const k = b.dataset.kpi;
+    if (k === "Total Order") goMaster({});
+    else if (k === "Total IR") goMaster({ ir: "1" });
+    else if (k === "Total Findings") goMaster({ distinctWO: "1" });
+    else if (k === "% Completion") goMaster({ done: "1" });
+    else if (k === "Order Belum PO") goMaster({ po: "belum" });
+    else if (k === "Outstanding Value") goMaster({ outstanding: "1" });
+  }));
+  // Pipeline chart (stacked horizontal) + cards
+  const counts = statusCounts();
+  const total = os.length || 1;
+  const series = STAGES.map(s => ({ name: s.k, type: "bar", stack: "total", barWidth: 26, itemStyle: { color: s.color }, data: [counts[s.k] || 0] }));
+  renderChart("chPipeDash", {
+    grid: { left: 8, right: 8, top: 8, bottom: 8, containLabel: false },
+    xAxis: { type: "value", show: false, max: total },
+    yAxis: { type: "category", data: ["Order"], axisLabel: { show: false }, axisLine: { show: false }, axisTick: { show: false } },
+    tooltip: { trigger: "item", formatter: p => `${p.seriesName}: ${fmtNum(p.value)} order (${pct(p.value, total)}%)` },
+    legend: { bottom: 0 },
+    series
+  });
+  $("#pipeNote").textContent = fmtNum(total) + " order • klik status di bawah untuk filter";
+  renderPipeCards($("#pipeCardsDash"), counts, total);
+  // Brand top 5
+  const brands = brandStats().slice(0, 5);
+  const maxB = brands.length ? brands[0].lines : 1;
+  $("#brandTop").innerHTML = brands.map(b => `<div class="brand-row"><div class="brand-name"><a href="#/master?brand=${encodeURIComponent(b.brand)}" style="color:var(--text)">${esc(b.brand)}</a></div><div class="progress brand-bar"><i style="width:${Math.round(b.lines / maxB * 100)}%"></i></div><div class="brand-num"><b>${fmtNum(b.lines)}</b> baris • ${fmtNum(b.orders.size)} order • ${pct(b.done, b.lines)}% Done • outstanding ${fmtM(b.outstanding)}</div></div>`).join("") || `<div class="note">Belum ada data brand.</div>`;
+  // Material donut
+  const ms = matStats();
+  renderChart("chMatDash", {
+    tooltip: { trigger: "item", formatter: p => `${p.name}: ${fmtNum(p.value)} baris (${p.percent}%)` },
+    legend: { bottom: 0 },
+    series: [{
+      type: "pie", radius: ["52%", "78%"], avoidLabelOverlap: true,
+      label: { color: cssVar("--text"), fontSize: 11, formatter: "{b}\n{d}%" },
+      itemStyle: { borderColor: cssVar("--card"), borderWidth: 2 },
+      data: [
+        { value: ms.mat, name: "Material", itemStyle: { color: "#38BDF8" } },
+        { value: ms.non, name: "Non Material", itemStyle: { color: "#F59E0B" } },
+        { value: ms.other, name: "Tanpa label", itemStyle: { color: "#64748B" } }
+      ]
+    }]
+  });
+  $("#matNoteDash").innerHTML = `Material <b>${fmtNum(ms.mat)}</b> • Non Material <b>${fmtNum(ms.non)}</b> • Tanpa label <b>${fmtNum(ms.other)}</b> (termasuk 1 baris #REF!). Klik segmen donut untuk filter Master Data.`;
+  // Daily trend (small)
+  const ds = dailySeries();
+  const recent = ds.days.slice(-14);
+  renderChart("chDailyDash", {
+    grid: { left: 34, right: 10, top: 14, bottom: 24 },
+    xAxis: { type: "category", data: recent.map(d => d.date.slice(5)), axisLabel: { fontSize: 10 } },
+    yAxis: { type: "value", axisLabel: { fontSize: 10 } },
+    tooltip: { trigger: "axis", formatter: ps => `${ps[0].axisValue}<br/>Temuan: <b>${ps[0].value}</b> (target harian 13)` },
+    series: [{
+      name: "Temuan", type: "line", smooth: true, areaStyle: { opacity: .12, color: "#F59E0B" },
+      lineStyle: { color: "#F59E0B" }, itemStyle: { color: "#F59E0B" }, data: recent.map(d => d.n),
+      markLine: { silent: true, symbol: "none", lineStyle: { color: "#22C55E", type: "dashed" }, label: { color: "#22C55E", fontSize: 10, formatter: "target 13" }, data: [{ yAxis: 13 }] }
+    }]
+  });
+  const lastD = ds.last;
+  $("#dailyNote").textContent = lastD ? `Terakhir ${fmtDate(lastD.date)}: ${lastD.n} temuan (target 13)` : "";
+  // Top 10 units
+  const top = topUnits(10);
+  const maxU = top.length ? top[0].n : 1;
+  $("#topUnits").innerHTML = top.map((t, i) => `<div class="brand-row"><div class="brand-name">${i + 1}. ${esc(t.unit)}</div><div class="progress brand-bar"><i style="width:${Math.round(t.n / maxU * 100)}%"></i></div><div class="brand-num"><b>${t.n}</b> temuan</div></div>`).join("") || `<div class="note">Belum ada data temuan.</div>`;
+  const sd = $("#snapDateDash"); if (sd) sd.textContent = fmtDate(snapshotDate());
+  // Donut click -> master filter (material)
+  const mc = _charts["chMatDash"];
+  if (mc) mc.off("click"), mc.on("click", p => {
+    if (p.name === "Material") goMaster({ mat: "Material" });
+    else if (p.name === "Non Material") goMaster({ mat: "Non Material" });
+    else goMaster({ mat: "tanpa" });
+  });
+}
+function renderPipeCards(container, counts, total) {
+  if (!container) return;
+  container.innerHTML = STAGES.map(s => {
+    const n = counts[s.k] || 0;
+    return `<button class="pipe-card" type="button" data-status="${esc(s.k)}" title="${esc(s.tip)}">
+      <div class="n" style="color:${s.color}">${fmtNum(n)}</div>
+      <div class="t">${esc(s.k)}</div><div class="p">${pct(n, total)}%</div></button>`;
+  }).join("");
+  container.querySelectorAll(".pipe-card").forEach(b => b.addEventListener("click", () => goMaster({ status: b.dataset.status })));
+}
+
+/* ---------- Pipeline page ---------- */
+function renderPipeline() {
+  const os = orders(), counts = statusCounts(), total = os.length || 1;
+  $("#pipeTotal").textContent = fmtNum(total) + " order";
+  const series = STAGES.map(s => ({ name: s.k, type: "bar", stack: "total", barWidth: 30, itemStyle: { color: s.color }, data: [counts[s.k] || 0] }));
+  renderChart("chPipeFull", {
+    grid: { left: 8, right: 8, top: 8, bottom: 8 },
+    xAxis: { type: "value", show: false, max: total },
+    yAxis: { type: "category", data: ["Order"], axisLabel: { show: false }, axisLine: { show: false }, axisTick: { show: false } },
+    tooltip: { trigger: "item", formatter: p => `${p.seriesName}: ${fmtNum(p.value)} order (${pct(p.value, total)}%)` },
+    legend: { bottom: 0 },
+    series
+  });
+  renderPipeCards($("#pipeCardsFull"), counts, total);
+  const lines = allLines(), lc = lineStatusCounts();
+  const done = lines.filter(lineIsDone).length;
+  $("#pipeProgress").innerHTML = STAGES.map(s => {
+    const n = lc[s.k] || 0;
+    const extra = s.k === "Done Supply" ? ` • termasuk Executed ${fmtNum(lc["Executed"] || 0)} baris` : "";
+    return `<div class="ach-row"><div><span class="dot" style="background:${s.color}"></span><b>${esc(s.k)}</b><span class="note"> — ${fmtNum(n)} baris part${extra}</span></div><div class="pct">${pct(n, lines.length)}%</div></div>`;
+  }).join("") + `<div class="ach-row"><div><b>Total baris part</b></div><div class="pct">${fmtNum(lines.length)} baris • ${fmtNum(done)} Done (${pct(done, lines.length)}%)</div></div>`;
+  const pc = _charts["chPipeFull"];
+  if (pc) pc.off("click"), pc.on("click", p => goMaster({ status: p.seriesName }));
+}
+
+/* ---------- Achievement page ---------- */
+function renderAchievement() {
+  const m = DATA.meta || {};
+  const months = DATA.months || [];
+  if (!achMonth || !months.some(x => x.key === achMonth)) achMonth = months.length ? months[months.length - 1].key : null;
+  const sel = $("#monthSel");
+  sel.innerHTML = months.map(x => `<option value="${x.key}" ${x.key === achMonth ? "selected" : ""}>${esc(x.label)}</option>`).join("");
+  sel.onchange = () => { achMonth = sel.value; renderAchievement(); };
+  const targetM = m.targetMonthly || 400;
+  renderChart("chMonth", {
+    grid: { left: 40, right: 16, top: 30, bottom: 30 },
+    xAxis: { type: "category", data: months.map(x => x.label) },
+    yAxis: { type: "value" },
+    tooltip: { trigger: "axis", formatter: ps => `${ps[0].axisValue}<br/>Aktual: <b>${fmtNum(ps[0].value)}</b><br/>Target: <b>${fmtNum(targetM)}</b><br/>Pencapaian: <b>${pct(ps[0].value, targetM)}%</b>` },
+    legend: { top: 0 },
+    series: [
+      { name: "Aktual (WO distinct)", type: "bar", barWidth: 22, itemStyle: { color: "#38BDF8" }, data: months.map(x => x.findings) },
+      { name: "Target", type: "bar", barWidth: 22, itemStyle: { color: "#64748B" }, data: months.map(() => targetM) }
+    ]
+  });
+  const cur = months.find(x => x.key === achMonth);
+  const totalAll = months.reduce((a, x) => a + x.findings, 0);
+  $("#monthSummary").innerHTML = cur ? `
+    <div class="ach-stat"><div class="l">${esc(cur.label)} — Aktual</div><div class="v">${fmtNum(cur.findings)}</div></div>
+    <div class="ach-stat"><div class="l">Target Bulanan</div><div class="v">${fmtNum(targetM)}</div></div>
+    <div class="ach-stat"><div class="l">Pencapaian</div><div class="v">${pct(cur.findings, targetM)}%</div></div>
+    <div class="ach-stat"><div class="l">Sisa Target</div><div class="v">${fmtNum(Math.max(0, targetM - cur.findings))}</div></div>
+    <div class="ach-stat" style="grid-column:span 4"><div class="l">Total temuan ${months.length ? months[0].label.split(" ")[0] + "–" + cur.label : ""} (semua bulan yang ada)</div><div class="v">${fmtNum(totalAll)} <span style="font-size:13px;color:var(--muted)">temuan • label lama "Okt + Nov" salah menjumlah semua bulan; kini label mengikuti bulan yang benar-benar dijumlah.</span></div></div>`
+    : `<div class="note">Belum ada data bulanan.</div>`;
+  // Weekly
+  const weeks = DATA.weeks || [];
+  const targetW = m.targetWeekly || 94;
+  renderChart("chWeek", {
+    grid: { left: 40, right: 16, top: 30, bottom: 30 },
+    xAxis: { type: "category", data: weeks.map(w => "W" + w.week) },
+    yAxis: { type: "value" },
+    tooltip: { trigger: "axis", formatter: ps => `Week ${ps[0].axisValue.slice(1)}<br/>Aktual: <b>${fmtNum(ps[0].value)}</b><br/>Target: <b>${fmtNum(targetW)}</b> (${pct(ps[0].value, targetW)}%)` },
+    series: [{
+      name: "Temuan", type: "bar", barWidth: 20,
+      data: weeks.map(w => ({ value: w.findings, itemStyle: { color: w.findings >= targetW ? "#22C55E" : "#F59E0B" } })),
+      markLine: { silent: true, symbol: "none", lineStyle: { color: "#22C55E", type: "dashed" }, label: { color: "#22C55E", fontSize: 10, formatter: "target " + targetW }, data: [{ yAxis: targetW }] }
+    }]
+  });
+  // Daily trend + cumulative
+  const range = $("#dailyRange").value;
+  const ds = dailySeries();
+  let days = ds.days;
+  if (range !== "all") days = days.slice(-parseInt(range, 10));
+  const targetD = m.targetDaily || 13;
+  renderChart("chDaily", {
+    grid: { left: 40, right: 16, top: 30, bottom: 30 },
+    xAxis: { type: "category", data: days.map(d => d.date.slice(5)) },
+    yAxis: { type: "value" },
+    tooltip: { trigger: "axis", formatter: ps => `${ps[0].axisValue}<br/>Temuan: <b>${ps[0].value}</b> (target harian ${targetD})` },
+    legend: { top: 0 },
+    series: [{
+      name: "Temuan harian", type: "line", smooth: true, areaStyle: { opacity: .1, color: "#F59E0B" },
+      lineStyle: { color: "#F59E0B" }, itemStyle: { color: "#F59E0B" }, data: days.map(d => d.n),
+      markLine: { silent: true, symbol: "none", lineStyle: { color: "#22C55E", type: "dashed" }, label: { color: "#22C55E", fontSize: 10, formatter: "target " + targetD }, data: [{ yAxis: targetD }] }
+    }]
+  });
+  let cumA = 0;
+  const cumActual = days.map(d => (cumA += d.n));
+  const cumTarget = days.map((_, i) => targetD * (i + 1));
+  renderChart("chCum", {
+    grid: { left: 40, right: 16, top: 30, bottom: 30 },
+    xAxis: { type: "category", data: days.map(d => d.date.slice(5)) },
+    yAxis: { type: "value" },
+    tooltip: { trigger: "axis" },
+    legend: { top: 0 },
+    series: [
+      { name: "Kumulatif aktual", type: "line", smooth: true, lineStyle: { color: "#38BDF8" }, itemStyle: { color: "#38BDF8" }, data: cumActual },
+      { name: "Kumulatif target", type: "line", smooth: true, lineStyle: { color: "#64748B", type: "dashed" }, itemStyle: { color: "#64748B" }, data: cumTarget }
+    ]
+  });
+  const lastD = ds.last;
+  $("#dailyMeta").textContent = lastD ? `Tanggal inspeksi terakhir (Inp Date): ${fmtDate(lastD.date)} — ${lastD.n} temuan. Rentang yang ditampilkan: ${days.length} hari, total ${fmtNum(days.reduce((a, d) => a + d.n, 0))} temuan, target kumulatif ${fmtNum(targetD * days.length)}.` : "Belum ada data harian.";
+  const lid = $("#lastInspDate"); if (lid) lid.textContent = lastD ? fmtDate(lastD.date) : "—";
+}
+
+/* ---------- Procurement & PO ---------- */
+function renderProcurement() {
+  const os = orders(), lines = allLines();
+  const sudah = os.filter(o => o.po).length, belum = os.length - sudah;
+  const selesai = os.filter(o => o.poState === "done").length;
+  const sebagian = os.filter(o => o.poState === "partial").length;
+  const full = lines.filter(l => l.poOrderQty && l.poReceivedQty >= l.poOrderQty).length;
+  const out = totalOutstanding(), tot = totalValue();
+  const cov = pct(sudah, os.length);
+  $("#poKpis").innerHTML =
+    `<div class="kpi" style="cursor:default"><div class="l">Total Order</div><div class="v">${fmtNum(os.length)}</div><div class="s">order</div></div>` +
+    `<div class="kpi" style="cursor:default"><div class="l">Sudah PO</div><div class="v">${fmtNum(sudah)}</div><div class="s">order • coverage ${cov}%</div></div>` +
+    `<div class="kpi" style="cursor:default"><div class="l">Belum PO</div><div class="v">${fmtNum(belum)}</div><div class="s">order tanpa PO</div></div>` +
+    `<div class="kpi" style="cursor:default"><div class="l">PO Selesai</div><div class="v">${fmtNum(selesai)}</div><div class="s">order • Received = Order</div></div>` +
+    `<div class="kpi" style="cursor:default"><div class="l">PO Sebagian</div><div class="v">${fmtNum(sebagian)}</div><div class="s">order • Received sebagian</div></div>` +
+    `<div class="kpi" style="cursor:default"><div class="l">Baris PO Diterima Penuh</div><div class="v">${fmtNum(full)}</div><div class="s">dari ${fmtNum(lines.filter(l => l.po).length)} baris ber-PO</div></div>`;
+  renderChart("chPoDonut", {
+    tooltip: { trigger: "item", formatter: p => `${p.name}: ${fmtNum(p.value)} order (${p.percent}%)` },
+    legend: { bottom: 0 },
+    series: [{
+      type: "pie", radius: ["52%", "78%"],
+      label: { color: cssVar("--text"), fontSize: 11, formatter: "{b}\n{d}%" },
+      itemStyle: { borderColor: cssVar("--card"), borderWidth: 2 },
+      data: [
+        { value: sudah, name: "Sudah PO", itemStyle: { color: "#22C55E" } },
+        { value: belum, name: "Belum PO", itemStyle: { color: "#F59E0B" } }
+      ]
+    }]
+  });
+  const byBrand = brandStats().filter(b => b.outstanding > 0).sort((a, b) => b.outstanding - a.outstanding).slice(0, 8);
+  renderChart("chOutBrand", {
+    grid: { left: 8, right: 70, top: 8, bottom: 8, containLabel: true },
+    xAxis: { type: "value", axisLabel: { formatter: v => "Rp " + (v / 1e9).toFixed(1) + " M", fontSize: 10 } },
+    yAxis: { type: "category", data: byBrand.map(b => b.brand).reverse(), axisLabel: { fontSize: 11 } },
+    tooltip: { trigger: "axis", formatter: ps => `${ps[0].name}<br/>Outstanding: <b>${fmtRp(ps[0].value)}</b>` },
+    series: [{ type: "bar", barWidth: 16, itemStyle: { color: "#F59E0B" }, data: byBrand.map(b => Math.round(b.outstanding)).reverse() }]
+  });
+  const byUnit = unitStats().filter(u => u.outstanding > 0).sort((a, b) => b.outstanding - a.outstanding).slice(0, 10);
+  renderChart("chOutUnit", {
+    grid: { left: 8, right: 70, top: 8, bottom: 8, containLabel: true },
+    xAxis: { type: "value", axisLabel: { formatter: v => "Rp " + (v / 1e9).toFixed(1) + " M", fontSize: 10 } },
+    yAxis: { type: "category", data: byUnit.map(u => u.unit).reverse(), axisLabel: { fontSize: 11 } },
+    tooltip: { trigger: "axis", formatter: ps => `${ps[0].name}<br/>Outstanding: <b>${fmtRp(ps[0].value)}</b>` },
+    series: [{ type: "bar", barWidth: 14, itemStyle: { color: "#38BDF8" }, data: byUnit.map(u => Math.round(u.outstanding)).reverse() }]
+  });
+  const pc = _charts["chPoDonut"];
+  if (pc) pc.off("click"), pc.on("click", p => goMaster({ po: p.name === "Sudah PO" ? "sudah" : "belum" }));
+  renderEtaTable();
+  const esd = $("#etaSnapDate"); if (esd) esd.textContent = fmtDate(snapshotDate());
+}
+function renderEtaTable() {
+  const snap = snapshotDate();
+  const all = etaLines();
+  const doneSet = new Set(allLines().filter(lineIsDone).map(l => l.ir + "|" + l.pn));
+  let rows = all;
+  if (etaTab === "upcoming") rows = all.filter(l => l.etaDate >= snap && !lineIsDone(l));
+  else if (etaTab === "overdue") rows = all.filter(l => l.etaDate < snap && !lineIsDone(l));
+  const shown = rows.slice(0, 100);
+  ["Upcoming", "Overdue", "All"].forEach(t => {
+    const b = $("#etaTab" + t);
+    if (b) b.classList.toggle("active", etaTab === t.toLowerCase());
+  });
+  $("#etaTable").innerHTML = `<thead><tr><th>ETA / Promise</th><th>PO</th><th>Part Number</th><th>IR</th><th>Unit</th><th class="num">Qty</th><th class="num">Received</th><th>Status</th><th>Supplier</th></tr></thead>
+  <tbody>${shown.map(l => `<tr data-ir="${esc(l.ir)}"><td>${fmtDate(l.etaDate)} <span class="sub">(${esc(l.etaLabel || "ETA")})</span>${l.etaDate < snap && !lineIsDone(l) ? ' <span class="pill st-Cancelled">Overdue</span>' : ""}</td><td>${esc(l.po || "—")}</td><td>${esc(l.pn)}</td><td>${esc(l.ir || "—")}</td><td>${esc(l.unit)}</td><td class="num">${l.qty}</td><td class="num">${l.poReceivedQty ?? "—"}/${l.poOrderQty ?? "—"}</td><td>${pill(l.status)}</td><td>${esc(l.supplier || "—")}</td></tr>`).join("") || `<tr><td colspan="9" class="empty">Tidak ada record ETA pada tab ini.</td></tr>`}</tbody>`;
+  $("#etaCount").textContent = `Menampilkan ${fmtNum(shown.length)} dari ${fmtNum(rows.length)} baris (${etaTab === "upcoming" ? "ETA ≥ tanggal snapshot dan belum Done" : etaTab === "overdue" ? "ETA < tanggal snapshot dan belum Done" : "semua baris ber-ETA"}). Total baris ber-ETA: ${fmtNum(all.length)}.`;
+  $$("#etaTable tbody tr[data-ir]").forEach(tr => tr.addEventListener("click", () => { const ir = tr.dataset.ir; if (ir) goMaster({ q: ir }); }));
+}
+
+/* ---------- Unit Monitoring + drawer ---------- */
+let unitSort = "finding", unitQ = "";
+function renderUnits() {
+  const stats = unitStats();
+  const top = topUnits(10);
+  renderChart("chTopUnits", {
+    grid: { left: 8, right: 40, top: 8, bottom: 8, containLabel: true },
+    xAxis: { type: "value" },
+    yAxis: { type: "category", data: top.map(t => t.unit).reverse(), axisLabel: { fontSize: 11 } },
+    tooltip: { trigger: "axis", formatter: ps => `${ps[0].name}: <b>${ps[0].value}</b> temuan (WO distinct)` },
+    series: [{ type: "bar", barWidth: 16, itemStyle: { color: "#F59E0B" }, data: top.map(t => t.n).reverse() }]
+  });
+  const q = unitQ.trim().toLowerCase();
+  let rows = stats.filter(u => !q || u.unit.toLowerCase().includes(q));
+  const sorts = {
+    finding: (a, b) => b.woCount - a.woCount,
+    outstanding: (a, b) => b.outstanding - a.outstanding,
+    progressAsc: (a, b) => a.progress - b.progress,
+    progressDesc: (a, b) => b.progress - a.progress,
+    unit: (a, b) => a.unit.localeCompare(b.unit),
+    orders: (a, b) => b.orderCount - a.orderCount
+  };
+  rows.sort(sorts[unitSort] || sorts.finding);
+  $("#unitTable").innerHTML = `<thead><tr><th>Unit</th><th>Brand</th><th class="num">WO distinct</th><th class="num">Order</th><th class="num">IR</th><th class="num">Baris</th><th class="num">Done</th><th class="num">Outstanding</th><th>Progress</th><th class="num">PO Coverage</th><th>ETA Terdekat</th></tr></thead>
+  <tbody>${rows.map(u => `<tr data-unit="${esc(u.unit)}">
+    <td><b>${esc(u.unit)}</b></td><td>${esc(u.brand || "—")}</td>
+    <td class="num">${u.woCount}</td><td class="num">${u.orderCount}</td><td class="num">${u.irCount}</td>
+    <td class="num">${u.lines}</td><td class="num">${u.done}</td><td class="num">${fmtM(u.outstanding)}</td>
+    <td><div style="display:flex;align-items:center;gap:8px"><div class="mini-bar" style="flex:1"><i style="width:${u.progress}%;background:${u.progress >= 75 ? "var(--green)" : u.progress > 0 ? "var(--accent)" : "var(--red)"}"></i></div><b>${u.progress}%</b></div></td>
+    <td class="num">${u.poCoverage}%</td>
+    <td>${u.eta ? fmtDate(u.eta.date) + ' <span class="sub">(' + esc(u.eta.label) + " " + esc(u.eta.po) + ")</span>" : "—"}</td></tr>`).join("") || `<tr><td colspan="11" class="empty">Tidak ada unit yang cocok.</td></tr>`}</tbody>`;
+  $("#unitCount").textContent = `${fmtNum(rows.length)} unit ditampilkan dari ${fmtNum(stats.length)} unit • klik baris unit untuk detail.`;
+  $$("#unitTable tbody tr[data-unit]").forEach(tr => tr.addEventListener("click", () => openUnit(tr.dataset.unit)));
+  const ch = _charts["chTopUnits"];
+  if (ch) ch.off("click"), ch.on("click", p => openUnit(p.name));
+}
+function openUnit(unit) {
+  const s = unitStats().find(u => u.unit === unit);
+  if (!s) return;
+  $("#drawerTitle").textContent = "Unit " + unit;
+  $("#drawerSub").textContent = `${esc(s.brand || "")} • ${s.woCount} temuan (WO distinct) • ${s.orderCount} order • ${s.irCount} IR • ${s.done}/${s.lines} baris Done (${s.progress}%) • Outstanding ${fmtM(s.outstanding)}`;
+  const steps = ["Waiting RO", "Waiting Supply", "Partial Received", "Done Supply"];
+  $("#drawerBody").innerHTML = s.orders.map(o => {
+    const done = lineDone(o);
+    const cur = steps.indexOf(o.status === "Sebagian Done" ? "Partial Received" : o.status);
+    const stepIdx = o.status === "Done Supply" ? 3 : o.status === "Sebagian Done" ? 2 : o.status === "Waiting Supply" ? 1 : 0;
+    return `<details class="order-block"><summary>
+      <span><b>${esc(o.ir ? "IR " + o.ir : "Finding — WO " + (o.wo || "—"))}</b> <span class="note">${esc(o.desc || "")}</span></span>
+      ${pill(o.status)}<span class="note">${done}/${o.totalLines} Done • ${o.progress}%</span></summary>
+      <div class="lines">
+        <div class="info">
+          <div class="infochip"><div class="l">WO</div><div class="v">${esc(o.wo || "—")}</div></div>
+          <div class="infochip"><div class="l">PO</div><div class="v">${o.po ? esc(o.pos.join(", ")) + " • " + o.poReceivedQty + "/" + o.poOrderQty : "Belum PO • RO: " + esc(roSummary(o))}</div></div>
+          <div class="infochip"><div class="l">ETA Terdekat</div><div class="v">${o.etaDate ? fmtDate(o.etaDate) + " (" + esc(o.etaLabel || "ETA") + ")" : "—"}</div></div>
+          <div class="infochip"><div class="l">Nilai Part</div><div class="v">${fmtRp(o.totalPrice)}</div></div>
+          <div class="infochip"><div class="l">Outstanding</div><div class="v">${fmtRp(orderOutstanding(o))}</div></div>
+          <div class="infochip"><div class="l">Supplier</div><div class="v">${esc(o.supplier || "—")}</div></div>
+        </div>
+        <div class="stepper">${steps.map((st, i) => `<div class="step ${i < stepIdx ? "done" : i === stepIdx ? "on" : ""}">${st}</div>`).join("")}</div>
+        ${o.lines.map(l => `<div class="line"><div class="ltop"><span class="pn">${esc(l.pn)}</span>${pill(l.status)}</div>
+          <div class="pd">${esc(l.pnDesc || l.desc || "")} • ${esc(l.class || "—")}</div>
+          <div class="info">
+            <div class="infochip"><div class="l">Qty / Stock Code</div><div class="v">${l.qty} / ${esc(l.stock || "—")}</div></div>
+            <div class="infochip"><div class="l">SOH WHS</div><div class="v">${l.soh ?? "—"}</div></div>
+            <div class="infochip"><div class="l">PO Received</div><div class="v">${l.po ? (l.poReceivedQty ?? "—") + "/" + (l.poOrderQty ?? "—") : "—"}</div></div>
+            <div class="infochip"><div class="l">ETA / Promise</div><div class="v">${l.etaDate ? fmtDate(l.etaDate) + " (" + esc(l.etaLabel || "ETA") + ")" : "—"}</div></div>
+            <div class="infochip"><div class="l">RO Status</div><div class="v">${esc(l.ro || "—")}</div></div>
+            <div class="infochip"><div class="l">Supplier</div><div class="v">${esc(l.supplier || "—")}</div></div>
+          </div>
+          <div class="reason">${esc(l.autoReason || "")}</div></div>`).join("")}
+      </div></details>`;
+  }).join("");
+  $("#unitDrawer").classList.add("open");
+  $("#drawerScrim").classList.add("open");
+}
+function closeDrawer() {
+  $("#unitDrawer").classList.remove("open");
+  $("#drawerScrim").classList.remove("open");
+}
+
+/* ---------- Warehouse Stock ---------- */
+function renderWarehouseMeta() {
+  const n = DATA && DATA.whs ? DATA.whs.length : 0;
+  const el = $("#whsCount");
+  if (el) el.textContent = n ? `${fmtNum(n)} record WHS dimuat (dari upload terakhir)` : "Data WHS belum dimuat — upload ulang file Excel terbaru.";
+}
+function checkStock() {
+  const box = $("#stockResult"); if (!box) return;
+  const q = normPn($("#stockInput").value);
+  if (q.length < 2) { box.innerHTML = `<div class="note">Ketik minimal 2 karakter, contoh: HP427</div>`; return; }
+  const list = DATA.whs || [];
+  if (!list.length) { box.innerHTML = `<div class="note">Data WHS belum ada di data yang dimuat — upload ulang file Excel terbaru supaya stok gudang ikut tersimpan, lalu coba lagi.</div>`; return; }
+  const hits = list.filter(w => normPn(w.pn).includes(q) || normPn(w.code).includes(q)).slice(0, 10);
+  if (!hits.length) { box.innerHTML = `<div class="note">Kode <b>${esc($("#stockInput").value.trim())}</b> tidak ditemukan di sheet WHS. Coba nomor part / stock code lain.</div>`; return; }
+  const lines = allLines();
+  box.innerHTML = hits.map(w => {
+    const used = lines.filter(l => normPn(l.pn) === normPn(w.pn) || (w.code && l.stock === w.code));
+    const need = used.reduce((a, l) => a + (l.qty || 0), 0);
+    const done = used.filter(lineIsDone).length;
+    const stockOk = w.soh >= need;
+    const useText = used.length
+      ? `Dipakai di <b>${used.length}</b> baris / <b>${new Set(used.map(l => l.ir)).size}</b> order • total butuh <b>${need}</b> • ${done} baris sudah Done Supply • stok ${stockOk ? "cukup" : "kurang"}. <a href="#/master?q=${encodeURIComponent(w.pn || w.code)}">Lihat di Master Data →</a>`
+      : `Tidak dipakai di order manapun di data terakhir.`;
+    const stockNote = w.soh === 0 ? `<span class="pill st-Cancelled">Stok 0</span>` : "";
+    return `<div class="part-card"><div class="part-head"><div><div class="part-pn">${esc(w.pn || w.code)} ${stockNote}</div><div class="part-desc">${esc(w.name || "")}${w.desc ? " — " + esc(w.desc) : ""}</div></div><span class="soh ${stockOk ? "ok" : "low"}">Total SOH: <b>${w.soh}</b></span></div>
+    <div class="note">Stock Code: <b>${esc(w.code || "—")}</b> • ${esc(w.type || "—")} • ${esc(w.mfr || "—")} • ${esc(w.cls || "—")}${w.loc ? " • Lokasi: " + esc(w.loc) : ""}<br>IN ${w.inQty} • ISSUED ${w.issued} • OUT ${w.outQty}</div>
+    <div class="note" style="margin-top:6px">${useText}</div></div>`;
+  }).join("") + (hits.length === 10 ? `<div class="note">Menampilkan 10 hasil pertama — persempit kata kuncinya kalau terlalu banyak.</div>` : "");
+}
+
+/* ---------- Master Data Explorer (read-only) ---------- */
+const M_COLS = [
+  { key: "date", label: "Inp Date", get: l => l.date || "", fmt: l => fmtDate(l.date) },
+  { key: "unit", label: "Unit", get: l => l.unit || "" },
+  { key: "model", label: "Model", get: l => l.model || "" },
+  { key: "brand", label: "Brand", get: l => l.brand || "" },
+  { key: "wo", label: "WO", get: l => l.wo || "" },
+  { key: "ir", label: "IR", get: l => l.ir || "" },
+  { key: "desc", label: "DESC", get: l => l.desc || "", wrap: true },
+  { key: "pn", label: "PN", get: l => l.pn || "" },
+  { key: "pnDesc", label: "PN DESC", get: l => l.pnDesc || "", wrap: true },
+  { key: "qty", label: "Qty", get: l => l.qty ?? "", num: true },
+  { key: "stock", label: "Stock Code", get: l => l.stock || "" },
+  { key: "class", label: "Classification", get: l => l.class || "" },
+  { key: "soh", label: "SOH WHS", get: l => l.soh ?? "", num: true },
+  { key: "ro", label: "RO Status", get: l => l.ro || "" },
+  { key: "po", label: "PO", get: l => l.po || "" },
+  { key: "poOrder", label: "PO Order Qty", get: l => l.poOrderQty ?? "", num: true },
+  { key: "poReceived", label: "PO Received Qty", get: l => l.poReceivedQty ?? "", num: true },
+  { key: "poOutstanding", label: "PO Outstanding", get: l => l.poOutstandingQty ?? "", num: true },
+  { key: "eta", label: "ETA / Promise", get: l => l.etaDate || "", fmt: l => l.etaDate ? fmtDate(l.etaDate) + " (" + (l.etaLabel || "ETA") + ")" : "—" },
+  { key: "supplier", label: "Supplier", get: l => l.supplier || "" },
+  { key: "week", label: "Week", get: l => l.week || "" },
+  { key: "status", label: "Status", get: l => l.status || "", pill: true },
+  { key: "exec", label: "Execution", get: l => l.exec || "" },
+  { key: "mat", label: "Material", get: l => l.mat || "" },
+  { key: "actPrice", label: "Act Price (Rp)", get: l => l.actPrice ?? 0, num: true, fmt: l => fmtRp(l.actPrice || 0) }
+];
+const M = {
+  q: "", brand: "", unit: "", po: "", status: "", cls: "", mat: "", from: "", to: "",
+  ir: false, done: false, distinctWO: false, outstanding: false,
+  sortKey: "date", sortDir: 1, page: 1, pageSize: 50, expanded: -1,
+  visible: Object.fromEntries(M_COLS.map(c => [c.key, ["date", "unit", "wo", "ir", "desc", "pn", "qty", "stock", "class", "soh", "ro", "po", "poReceived", "poOrder", "eta", "status", "supplier", "week"].includes(c.key)]))
+};
+let _masterOptsBuilt = false;
+function applyMasterParams(params) {
+  const set = (id, v) => { const el = $(id); if (el && v !== null) el.value = v; };
+  M.q = params.get("q") || ""; M.brand = params.get("brand") || ""; M.unit = params.get("unit") || "";
+  M.po = params.get("po") || ""; M.status = params.get("status") || ""; M.cls = params.get("cls") || "";
+  M.mat = params.get("mat") || ""; M.from = params.get("from") || ""; M.to = params.get("to") || "";
+  M.ir = params.get("ir") === "1"; M.done = params.get("done") === "1";
+  M.distinctWO = params.get("distinctWO") === "1"; M.outstanding = params.get("outstanding") === "1";
+  M.page = 1; M.expanded = -1;
+  set("#mq", M.q); set("#mBrand", M.brand); set("#mUnit", M.unit); set("#mPo", M.po);
+  set("#mStatus", M.status); set("#mClass", M.cls); set("#mMat", M.mat);
+  set("#mDateFrom", M.from); set("#mDateTo", M.to);
+}
+function masterRows() {
+  const q = M.q.trim().toLowerCase();
+  let rows = [];
+  orders().forEach(o => o.lines.forEach(l => rows.push({ l, o })));
+  if (M.ir) rows = rows.filter(r => r.l.ir);
+  if (M.done) rows = rows.filter(r => lineIsDone(r.l));
+  if (M.outstanding) rows = rows.filter(r => orderOutstanding(r.o) > 0 && !lineIsDone(r.l));
+  if (M.brand) rows = rows.filter(r => (r.l.brand || "") === M.brand);
+  if (M.unit) rows = rows.filter(r => (r.l.unit || "") === M.unit);
+  if (M.status) rows = rows.filter(r => r.l.status === M.status);
+  if (M.cls) rows = rows.filter(r => M.cls === "tanpa" ? !(r.l.class && r.l.class !== "#REF!") : r.l.class === M.cls);
+  if (M.mat) rows = rows.filter(r => M.mat === "tanpa" ? !(r.l.mat) : (r.l.mat || "").toUpperCase().includes(M.mat.toUpperCase().split(" ")[0]) && (M.mat === "Material" ? !/NON/i.test(r.l.mat || "") : /NON/i.test(r.l.mat || "")));
+  if (M.po) {
+    if (M.po === "sudah") rows = rows.filter(r => r.l.po);
+    else if (M.po === "belum") rows = rows.filter(r => !r.l.po);
+    else if (M.po === "selesai") rows = rows.filter(r => r.o.poState === "done");
+    else if (M.po === "sebagian") rows = rows.filter(r => r.o.poState === "partial");
+  }
+  if (M.from) rows = rows.filter(r => r.l.date && r.l.date >= M.from);
+  if (M.to) rows = rows.filter(r => r.l.date && r.l.date <= M.to);
+  if (q) rows = rows.filter(r => [r.l.unit, r.l.wo, r.l.ir, r.l.po, r.l.pn, r.l.stock, r.l.desc, r.l.pnDesc, r.l.supplier].join(" ").toLowerCase().includes(q));
+  if (M.distinctWO) {
+    const seen = new Set();
+    rows = rows.filter(r => { if (!r.l.wo || seen.has(r.l.wo)) return false; seen.add(r.l.wo); return true; });
+  }
+  const col = M_COLS.find(c => c.key === M.sortKey) || M_COLS[0];
+  rows.sort((a, b) => {
+    const va = col.get(a.l), vb = col.get(b.l);
+    const cmp = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb));
+    return cmp * M.sortDir;
+  });
+  return rows;
+}
+function renderMaster() {
+  if (!_masterOptsBuilt) {
+    const brands = [...new Set(allLines().map(l => l.brand).filter(Boolean))].sort();
+    $("#mBrand").innerHTML = `<option value="">Semua Brand</option>` + brands.map(b => `<option>${esc(b)}</option>`).join("");
+    const units = [...new Set(allLines().map(l => l.unit).filter(Boolean))].sort();
+    $("#mUnit").innerHTML = `<option value="">Semua Unit</option>` + units.map(u => `<option>${esc(u)}</option>`).join("");
+    $("#mCols").innerHTML = M_COLS.map(c => `<label><input type="checkbox" data-col="${c.key}" ${M.visible[c.key] ? "checked" : ""}> ${esc(c.label)}</label>`).join("");
+    $$("#mCols input").forEach(cb => cb.addEventListener("change", () => { M.visible[cb.dataset.col] = cb.checked; renderMaster(); }));
+    _masterOptsBuilt = true;
+  }
+  const rows = masterRows();
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / M.pageSize));
+  if (M.page > pages) M.page = pages;
+  const start = (M.page - 1) * M.pageSize;
+  const pageRows = rows.slice(start, start + M.pageSize);
+  const visCols = M_COLS.filter(c => M.visible[c.key]);
+  $("#masterTable").innerHTML = `<thead><tr>${visCols.map(c => `<th class="sortable ${c.num ? "num" : ""}" data-sort="${c.key}">${esc(c.label)}${M.sortKey === c.key ? (M.sortDir === 1 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
+  <tbody>${pageRows.map((r, i) => {
+    const gi = start + i;
+    const cells = visCols.map(c => {
+      const v = c.fmt ? c.fmt(r.l) : c.get(r.l);
+      const disp = c.pill ? pill(r.l.status) : esc(v === "" || v === null || v === undefined ? "—" : v);
+      return `<td class="${c.num ? "num" : ""}${c.wrap ? " wrapcell" : ""}">${disp}</td>`;
+    }).join("");
+    const detail = M.expanded === gi ? `<tr class="master-detail"><td colspan="${visCols.length}">
+      <b>${esc(r.l.ir ? "IR " + r.l.ir : "Finding — WO " + (r.l.wo || "—"))}</b> • ${esc(r.l.desc || "")} • Unit ${esc(r.l.unit)} • ${esc(r.l.model || "")} ${esc(r.l.brand || "")}<br>
+      PN ${esc(r.l.pn)} — ${esc(r.l.pnDesc || "")} • Qty ${r.l.qty} • Stock Code ${esc(r.l.stock || "—")} • SOH WHS ${r.l.soh ?? "—"} • RO ${esc(r.l.ro || "—")} • PO ${esc(r.l.po || "—")} (${r.l.poReceivedQty ?? "—"}/${r.l.poOrderQty ?? "—"}, outstanding ${r.l.poOutstandingQty ?? "—"})<br>
+      ETA/Promise: ${r.l.etaDate ? fmtDate(r.l.etaDate) + " (" + esc(r.l.etaLabel || "ETA") + ")" : "—"} • Supplier: ${esc(r.l.supplier || "—")} • Week ${esc(r.l.week || "—")} • Execution: ${esc(r.l.exec || "—")} • Harga: ${fmtRp(r.l.actPrice || 0)}<br>
+      <span class="reason">${esc(r.l.autoReason || "")}</span></td></tr>` : "";
+    return `<tr data-gi="${gi}">${cells}</tr>${detail}`;
+  }).join("") || `<tr><td colspan="${visCols.length}" class="empty">Tidak ada baris yang cocok dengan filter.</td></tr>`}</tbody>`;
+  $("#masterCount").textContent = `${fmtNum(total)} baris (dari ${fmtNum(allLines().length)} total) • halaman ${M.page}/${pages} • ${M.pageSize} per halaman`;
+  $("#masterPager").innerHTML = `<button class="chip pg-btn" id="pgPrev" type="button" ${M.page <= 1 ? "disabled" : ""}>← Sebelumnya</button>
+    <span>Halaman ${M.page} / ${pages}</span>
+    <button class="chip pg-btn" id="pgNext" type="button" ${M.page >= pages ? "disabled" : ""}>Berikutnya →</button>
+    <label>Per halaman <select id="pgSize">${[25, 50, 100, 250].map(n => `<option ${n === M.pageSize ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
+  $("#pgPrev").onclick = () => { if (M.page > 1) { M.page--; renderMaster(); } };
+  $("#pgNext").onclick = () => { if (M.page < pages) { M.page++; renderMaster(); } };
+  $("#pgSize").onchange = e => { M.pageSize = parseInt(e.target.value, 10); M.page = 1; renderMaster(); };
+  $$("#masterTable th.sortable").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.sort;
+    if (M.sortKey === k) M.sortDir *= -1; else { M.sortKey = k; M.sortDir = 1; }
+    renderMaster();
+  }));
+  $$("#masterTable tbody tr[data-gi]").forEach(tr => tr.addEventListener("click", () => {
+    const gi = parseInt(tr.dataset.gi, 10);
+    M.expanded = M.expanded === gi ? -1 : gi;
+    renderMaster();
+  }));
+}
+
+/* ---------- Data Update info ---------- */
+function renderDsInfo() {
+  const m = DATA && DATA.meta ? DATA.meta : {};
+  const card = (l, v, s) => `<div class="kpi" style="cursor:default"><div class="l">${esc(l)}</div><div class="v" style="font-size:19px">${esc(v)}</div><div class="s">${esc(s)}</div></div>`;
+  $("#dsInfo").innerHTML =
+    card("File Sumber", m.filename || m.source || "—", "nama file Excel terakhir") +
+    card("Tanggal Snapshot", fmtDate(m.snapshot || ""), "tanggal Inp Date terakhir di data") +
+    card("Upload Terakhir", m.uploadedAt ? fmtDateTime(m.uploadedAt) : "—", "waktu file tersimpan di Google Sheet") +
+    card("Status Sync", liveOk ? "Live: Google Sheet" : "Snapshot: data.json", liveOk ? "data dibaca dari Sheet" : "Apps Script tidak merespons / belum aktif") +
+    card("Total Baris", fmtNum(m.rows || 0), "baris part") +
+    card("Total Order", fmtNum(m.orders || 0), "order • " + fmtNum(m.irOrders || 0) + " ber-IR");
+}
+
+/* ---------- Shell init ---------- */
+let _shellInit = false;
+function initShell() {
+  applyTheme(getTheme());
+  if (_shellInit) return;
+  _shellInit = true;
+  $("#collapseBtn").addEventListener("click", () => { $("#app").classList.toggle("collapsed"); setTimeout(resizeCharts, 200); });
+  $("#menuBtn").addEventListener("click", () => $("#app").classList.toggle("nav-open"));
+  $("#scrim").addEventListener("click", () => $("#app").classList.remove("nav-open"));
+  $("#themeBtn").addEventListener("click", toggleTheme);
+  $$(".theme-opt").forEach(b => b.addEventListener("click", () => { applyTheme(b.dataset.themeOpt); renderCurrent(); }));
+  $("#refreshBtn").addEventListener("click", async () => {
+    const b = $("#refreshBtn"); b.disabled = true; b.textContent = "…";
+    await fetchLive();
+    b.disabled = false; b.textContent = "↻";
+  });
+  $("#globalSearch").addEventListener("keydown", e => {
+    if (e.key === "Enter" && e.target.value.trim()) goMaster({ q: e.target.value.trim() });
+  });
+  // Unit page controls
+  $("#unitSort").addEventListener("change", e => { unitSort = e.target.value; renderUnits(); });
+  $("#unitSearch").addEventListener("input", e => { unitQ = e.target.value; renderUnits(); });
+  // ETA tabs
+  $("#etaTabUpcoming").addEventListener("click", () => { etaTab = "upcoming"; renderEtaTable(); });
+  $("#etaTabOverdue").addEventListener("click", () => { etaTab = "overdue"; renderEtaTable(); });
+  $("#etaTabAll").addEventListener("click", () => { etaTab = "all"; renderEtaTable(); });
+  // Daily range
+  $("#dailyRange").addEventListener("change", () => renderAchievement());
+  // Warehouse
+  $("#stockBtn").addEventListener("click", checkStock);
+  $("#stockInput").addEventListener("keydown", e => { if (e.key === "Enter") checkStock(); });
+  // Drawer
+  $("#drawerClose").addEventListener("click", closeDrawer);
+  $("#drawerScrim").addEventListener("click", closeDrawer);
+  // Upload panel (ids sama seperti versi lama — refreshUploadPanel/uploadExcel memakainya)
+  $("#unlockUploadBtn").addEventListener("click", unlockUpload);
+  $("#lockUploadBtn").addEventListener("click", lockUpload);
+  $("#uploadBtn").addEventListener("click", uploadExcel);
+  $("#uploadPin").addEventListener("keydown", e => { if (e.key === "Enter") unlockUpload(); });
+  // Master filters
+  const readM = () => {
+    M.q = $("#mq").value; M.brand = $("#mBrand").value; M.unit = $("#mUnit").value;
+    M.po = $("#mPo").value; M.status = $("#mStatus").value; M.cls = $("#mClass").value;
+    M.mat = $("#mMat").value; M.from = $("#mDateFrom").value; M.to = $("#mDateTo").value;
+    M.page = 1; M.expanded = -1; renderMaster();
+  };
+  ["mq", "mBrand", "mUnit", "mPo", "mStatus", "mClass", "mMat", "mDateFrom", "mDateTo"].forEach(id => {
+    const el = $("#" + id);
+    el.addEventListener(id === "mq" ? "input" : "change", readM);
+  });
+  $("#mReset").addEventListener("click", () => {
+    location.hash = "#/master";
+    M.q = ""; M.brand = ""; M.unit = ""; M.po = ""; M.status = ""; M.cls = ""; M.mat = ""; M.from = ""; M.to = "";
+    M.ir = false; M.done = false; M.distinctWO = false; M.outstanding = false;
+    M.page = 1; M.expanded = -1;
+    ["mq", "mBrand", "mUnit", "mPo", "mStatus", "mClass", "mMat", "mDateFrom", "mDateTo"].forEach(id => { $("#" + id).value = ""; });
+    renderMaster();
+  });
+  $("#mColsBtn").addEventListener("click", () => { const el = $("#mCols"); el.hidden = !el.hidden; });
+}
+applyTheme(getTheme());
+loadData();

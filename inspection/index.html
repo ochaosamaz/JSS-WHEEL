@@ -1,128 +1,317 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monitoring Daily Inspection | Operations Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <div class="wrap head">
-    <div>
-      <h1>MONITORING <span>DAILY INSPECTION</span> | OPERATIONS CONTROL</h1>
-      <div class="sub">Snapshot Excel 30 Nov 2026 — diperbarui tiap upload harian &nbsp;•&nbsp; <span id="lastUpdate">—</span></div>
+<div class="app" id="app">
+  <div class="scrim" id="scrim"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">OC</div>
+      <div class="brand-text">
+        <div class="brand-name">OPERATIONS CONTROL</div>
+        <div class="brand-sub">Monitoring Daily Inspection</div>
+      </div>
+      <button class="icon-btn sidebar-collapse" id="collapseBtn" type="button" title="Ciutkan sidebar">«</button>
     </div>
-    <a class="home-btn" href="../">← Panel Utama</a>
-    <span class="badge view">VIEW-ONLY — tanpa edit / login</span>
+    <nav class="nav" id="mainNav">
+      <div class="nav-section">OVERVIEW</div>
+      <a class="nav-item" href="#/dashboard" data-route="dashboard"><span class="nav-ico">▦</span><span class="nav-label">Dashboard</span></a>
+      <a class="nav-item" href="#/achievement" data-route="achievement"><span class="nav-ico">▲</span><span class="nav-label">Inspection Achievement</span></a>
+      <a class="nav-item" href="#/pipeline" data-route="pipeline"><span class="nav-ico">⇢</span><span class="nav-label">Order Pipeline</span></a>
+      <a class="nav-item" href="#/procurement" data-route="procurement"><span class="nav-ico">▤</span><span class="nav-label">Procurement &amp; PO</span></a>
+      <a class="nav-item" href="#/units" data-route="units"><span class="nav-ico">▦</span><span class="nav-label">Unit Monitoring</span></a>
+      <div class="nav-section">DATA MANAGEMENT</div>
+      <a class="nav-item" href="#/master" data-route="master"><span class="nav-ico">☰</span><span class="nav-label">Master Data</span></a>
+      <a class="nav-item" href="#/warehouse" data-route="warehouse"><span class="nav-ico">▣</span><span class="nav-label">Warehouse Stock</span></a>
+      <a class="nav-item" href="#/update" data-route="update"><span class="nav-ico">⇪</span><span class="nav-label">Data Update</span></a>
+      <div class="nav-section">SYSTEM</div>
+      <a class="nav-item" href="#/theme" data-route="theme"><span class="nav-ico">◐</span><span class="nav-label">Theme Settings</span></a>
+      <a class="nav-item" href="../"><span class="nav-ico">←</span><span class="nav-label">Back to Main Panel</span></a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="sync-mini" id="syncMini">—</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn" id="menuBtn" type="button" title="Menu">☰</button>
+      <div class="page-head">
+        <h1 id="pageTitle">Dashboard</h1>
+        <div class="crumbs" id="crumbs">Overview / Dashboard</div>
+      </div>
+      <div class="top-search">
+        <input id="globalSearch" type="search" placeholder="Cari IR / WO / Unit / PN / PO…" autocomplete="off">
+      </div>
+      <div class="top-status">
+        <span class="sync-dot" id="syncDot" title="Status sinkronisasi"></span>
+        <span id="syncText" class="sync-text">Memuat data…</span>
+        <span class="sync-sep">•</span>
+        <span id="lastUpdate" class="sync-text">—</span>
+      </div>
+      <button class="icon-btn" id="refreshBtn" type="button" title="Refresh data dari Google Sheet">↻</button>
+      <button class="icon-btn" id="themeBtn" type="button" title="Ganti tema">◐</button>
+      <span class="badge view">VIEW-ONLY</span>
+    </header>
+
+    <main class="content" id="content">
+      <!-- ============ DASHBOARD ============ -->
+      <section class="page" id="page-dashboard" data-page="dashboard">
+        <div class="kpi-grid" id="kpiGrid"></div>
+        <div class="grid12">
+          <div class="card span8">
+            <div class="card-head"><h3>Order Pipeline</h3><span class="note" id="pipeNote"></span></div>
+            <div class="chart" id="chPipeDash"></div>
+            <div class="pipe-cards" id="pipeCardsDash"></div>
+          </div>
+          <div class="card span4">
+            <div class="card-head"><h3>Material vs Non Material</h3></div>
+            <div class="chart" id="chMatDash"></div>
+            <div class="note" id="matNoteDash"></div>
+          </div>
+          <div class="card span4">
+            <div class="card-head"><h3>Brand Terbanyak</h3><span class="note">per baris part</span></div>
+            <div id="brandTop"></div>
+          </div>
+          <div class="card span4">
+            <div class="card-head"><h3>Temuan Harian</h3><span class="note" id="dailyNote"></span></div>
+            <div class="chart" id="chDailyDash"></div>
+          </div>
+          <div class="card span4">
+            <div class="card-head"><h3>Top 10 Unit — Temuan Terbanyak</h3></div>
+            <div id="topUnits"></div>
+          </div>
+        </div>
+        <p class="foot-note">Tanggal temuan = Inp Date per baris. Tanggal snapshot = <span id="snapDateDash">—</span>. Angka dihitung dari data yang dimuat (snapshot / live Google Sheet).</p>
+      </section>
+
+      <!-- ============ ACHIEVEMENT ============ -->
+      <section class="page" id="page-achievement" data-page="achievement" hidden>
+        <div class="grid12">
+          <div class="card span12">
+            <div class="card-head"><h3>Monthly Achievement — Aktual vs Target</h3>
+              <div class="row-end"><label class="note" for="monthSel">Bulan</label>
+              <select id="monthSel"></select></div>
+            </div>
+            <div class="chart tall" id="chMonth"></div>
+            <div class="ach-summary" id="monthSummary"></div>
+          </div>
+          <div class="card span6">
+            <div class="card-head"><h3>Weekly Achievement</h3><span class="note">garis = target mingguan</span></div>
+            <div class="chart" id="chWeek"></div>
+          </div>
+          <div class="card span6">
+            <div class="card-head"><h3>Cumulative Achievement</h3><span class="note">aktual kumulatif vs target kumulatif</span></div>
+            <div class="chart" id="chCum"></div>
+          </div>
+          <div class="card span12">
+            <div class="card-head"><h3>Daily Finding Trend</h3>
+              <div class="row-end"><label class="note" for="dailyRange">Rentang</label>
+              <select id="dailyRange"><option value="14">14 hari terakhir</option><option value="30" selected>30 hari terakhir</option><option value="90">90 hari terakhir</option><option value="all">Semua</option></select></div>
+            </div>
+            <div class="chart tall" id="chDaily"></div>
+            <div class="note" id="dailyMeta"></div>
+          </div>
+        </div>
+        <p class="foot-note">Finding = WO distinct per tanggal input. Target: harian 13, mingguan 94, bulanan 400.
+        Jumlah mingguan bisa lebih besar dari jumlah bulanan karena minggu lintas batas bulan dan WO yang muncul di dua minggu terhitung 2x di agregasi mingguan tapi 1x di agregasi bulanan.
+        Tanggal inspeksi terakhir: <b id="lastInspDate">—</b>.</p>
+      </section>
+
+      <!-- ============ PIPELINE ============ -->
+      <section class="page" id="page-pipeline" data-page="pipeline" hidden>
+        <div class="card">
+          <div class="card-head"><h3>Order Pipeline — Distribusi Status Order</h3><span class="note" id="pipeTotal"></span></div>
+          <div class="chart tall" id="chPipeFull"></div>
+          <div class="pipe-cards" id="pipeCardsFull"></div>
+          <p class="note" style="margin-top:10px">Status order = status terburuk dari baris part-nya (worst line). Klik satu status untuk membuka Master Data dengan filter status tersebut.
+          Kategori Cancelled (RO CANCELLED) ditampilkan eksplisit agar jumlah semua kategori sama dengan total order.</p>
+        </div>
+        <div class="card" style="margin-top:12px">
+          <div class="card-head"><h3>Progress per Status</h3></div>
+          <div id="pipeProgress"></div>
+        </div>
+      </section>
+
+      <!-- ============ PROCUREMENT ============ -->
+      <section class="page" id="page-procurement" data-page="procurement" hidden>
+        <div class="kpi-grid" id="poKpis"></div>
+        <div class="grid12">
+          <div class="card span4">
+            <div class="card-head"><h3>PO Coverage</h3></div>
+            <div class="chart" id="chPoDonut"></div>
+          </div>
+          <div class="card span4">
+            <div class="card-head"><h3>Outstanding Value by Brand</h3></div>
+            <div class="chart" id="chOutBrand"></div>
+          </div>
+          <div class="card span4">
+            <div class="card-head"><h3>Outstanding Value by Unit (Top 10)</h3></div>
+            <div class="chart" id="chOutUnit"></div>
+          </div>
+          <div class="card span12">
+            <div class="card-head"><h3>ETA Monitoring</h3>
+              <div class="row-end">
+                <button class="chip" id="etaTabUpcoming" type="button">Upcoming</button>
+                <button class="chip" id="etaTabOverdue" type="button">Overdue</button>
+                <button class="chip" id="etaTabAll" type="button">Semua ber-ETA</button>
+              </div>
+            </div>
+            <div class="table-scroll"><table class="tbl" id="etaTable"></table></div>
+            <div class="note" id="etaCount"></div>
+          </div>
+        </div>
+        <p class="foot-note">ETA = PO ETA (kolom BL) bila ada, fallback PO Promise Date (kolom BK), dilabeli ETA / Promise.
+        Overdue = ETA/Promise sudah lewat dari tanggal snapshot data (<span id="etaSnapDate">—</span>) dan baris belum Done Supply. SOH ditampilkan dari WHS.</p>
+      </section>
+
+      <!-- ============ UNITS ============ -->
+      <section class="page" id="page-units" data-page="units" hidden>
+        <div class="card" style="margin-bottom:12px">
+          <div class="card-head"><h3>Top 10 Units by Findings</h3><span class="note">WO distinct per unit</span></div>
+          <div class="chart" id="chTopUnits"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Unit Monitoring</h3>
+            <div class="row-end">
+              <input id="unitSearch" type="search" placeholder="Cari unit…" autocomplete="off" style="max-width:180px">
+              <label class="note" for="unitSort">Urutkan</label>
+              <select id="unitSort">
+                <option value="finding">Temuan terbanyak</option>
+                <option value="outstanding">Outstanding tertinggi</option>
+                <option value="progressAsc">Progress terendah</option>
+                <option value="progressDesc">Progress tertinggi</option>
+                <option value="unit">Nomor unit</option>
+                <option value="orders">Order terbanyak</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-scroll"><table class="tbl" id="unitTable"></table></div>
+          <div class="note" id="unitCount"></div>
+        </div>
+        <p class="foot-note">Unit Progress (%) = baris Done Supply/Executed ÷ total baris unit × 100. Klik satu unit untuk membuka detail (drawer): ringkasan, semua order WO/IR, dan baris part-nya.</p>
+      </section>
+
+      <!-- ============ MASTER DATA ============ -->
+      <section class="page" id="page-master" data-page="master" hidden>
+        <div class="card">
+          <div class="card-head"><h3>Master Data Explorer</h3><span class="note" id="masterCount">—</span></div>
+          <div class="filters">
+            <input id="mq" type="search" placeholder="Cari Unit / WO / IR / PO / PN / Stock Code / Deskripsi…">
+            <select id="mBrand"><option value="">Semua Brand</option></select>
+            <select id="mUnit"><option value="">Semua Unit</option></select>
+            <select id="mPo">
+              <option value="">Semua PO</option>
+              <option value="sudah">Sudah PO</option>
+              <option value="belum">Belum PO</option>
+              <option value="selesai">PO Selesai</option>
+              <option value="sebagian">PO Sebagian</option>
+            </select>
+            <select id="mStatus">
+              <option value="">Semua Status</option>
+              <option>Waiting RO</option><option>Waiting Supply</option>
+              <option>Partial Received</option><option>Sebagian Done</option>
+              <option>Done Supply</option><option>Executed</option><option>No Status</option><option>Cancelled</option>
+            </select>
+            <select id="mClass">
+              <option value="">Semua Classification</option>
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="PURCHASE AS">PURCHASE AS</option>
+              <option value="ROTABLE">ROTABLE</option>
+              <option value="tanpa">Tanpa Classification</option>
+            </select>
+            <select id="mMat">
+              <option value="">Material &amp; Non Material</option>
+              <option value="Material">Material</option>
+              <option value="Non Material">Non Material</option>
+              <option value="tanpa">Tanpa label</option>
+            </select>
+            <input id="mDateFrom" type="date" title="Tanggal dari">
+            <input id="mDateTo" type="date" title="Tanggal sampai">
+            <button class="chip" id="mReset" type="button">Reset Filter</button>
+            <button class="chip" id="mColsBtn" type="button">Kolom ▾</button>
+          </div>
+          <div class="col-picker" id="mCols" hidden></div>
+          <div class="table-scroll master-scroll"><table class="tbl compact" id="masterTable"></table></div>
+          <div class="pager" id="masterPager"></div>
+        </div>
+        <p class="foot-note">Read-only. Satu baris = satu baris part dari MASTER DATA. Klik baris untuk melihat detail lengkap (termasuk harga, supplier, dan alasan auto-status).</p>
+      </section>
+
+      <!-- ============ WAREHOUSE ============ -->
+      <section class="page" id="page-warehouse" data-page="warehouse" hidden>
+        <div class="card">
+          <div class="card-head"><h3>Cek Stok Gudang (WHS)</h3><span class="note" id="whsCount">—</span></div>
+          <p class="note">Masukkan nomor part atau stock code — datanya langsung dari sheet <b>WHS</b> (Total SOH). Bedakan: stok 0, tidak ada record, atau data WHS belum dimuat (upload ulang file Excel terbaru).</p>
+          <div class="upload-row">
+            <input id="stockInput" type="search" placeholder="Contoh: HP427" autocomplete="off">
+            <button id="stockBtn" class="chip" type="button">🔍 Cek Stok</button>
+          </div>
+          <div id="stockResult" style="margin-top:12px"></div>
+        </div>
+      </section>
+
+      <!-- ============ DATA UPDATE ============ -->
+      <section class="page" id="page-update" data-page="update" hidden>
+        <div class="kpi-grid" id="dsInfo"></div>
+        <div class="card">
+          <div class="card-head"><h3>Update Data Harian</h3><span class="note">PIN-gated • dicek server-side</span></div>
+          <div id="uploadStatus" class="note">Memeriksa status upload…</div>
+          <div id="uploadLock" style="margin-top:10px">
+            <div class="note">Upload Excel harian dikunci PIN — PIN yang sama dengan update Shutdown. PIN dicek di server (Apps Script), tidak disimpan di situs ini.</div>
+            <div class="upload-row">
+              <input id="uploadPin" type="password" inputmode="numeric" placeholder="Masukkan PIN" autocomplete="off">
+              <button id="unlockUploadBtn" class="chip" type="button">Buka Kunci Upload</button>
+            </div>
+          </div>
+          <div id="uploadForm" hidden style="margin-top:10px">
+            <div class="upload-row">
+              <input id="excelFile" type="file" accept=".xlsx,.xls">
+              <button id="uploadBtn" class="chip" type="button">⬆ Upload Excel Terbaru</button>
+              <button id="lockUploadBtn" class="chip" type="button">🔒 Kunci Lagi</button>
+            </div>
+            <div id="uploadMsg" class="note" style="margin-top:8px"></div>
+          </div>
+          <div id="uploadMeta" class="note" style="margin-top:8px"></div>
+          <p class="note" style="margin-top:12px">Validasi: sheet MASTER DATA, 14V, dan WHS wajib ada dengan header yang dikenali (kolom dicari dari nama header, baris header dicari otomatis). Jika parse atau upload gagal, dataset terakhir yang valid TIDAK ditimpa. Setelah upload berhasil, dashboard, chart, dan Master Data diperbarui otomatis.</p>
+        </div>
+      </section>
+
+      <!-- ============ THEME ============ -->
+      <section class="page" id="page-theme" data-page="theme" hidden>
+        <div class="card">
+          <div class="card-head"><h3>Theme Settings</h3></div>
+          <p class="note">Pilih tema tampilan. Preferensi tersimpan di browser ini.</p>
+          <div class="theme-opts">
+            <button class="chip theme-opt" data-theme-opt="dark" type="button">🌙 Dark (default)</button>
+            <button class="chip theme-opt" data-theme-opt="light" type="button">☀️ Light</button>
+          </div>
+          <p class="note" style="margin-top:12px">Tema aktif: <b id="themeCurrent">Dark</b></p>
+        </div>
+      </section>
+    </main>
+    <footer class="app-foot">Monitoring Daily Inspection — Operations Control • Data: MASTER_INSPECTION_WHEEL (MASTER DATA + 14V + WHS) • SOH dari WHS • ETA = PO ETA, fallback PO Promise Date</footer>
   </div>
-</header>
-<main class="wrap">
-  <section id="dashboard">
-    <h2>Dashboard</h2>
-    <div class="kpis" id="kpis"></div>
-    <div class="card" style="margin-top:10px">
-      <h3>Pipeline order — sampai mana?</h3>
-      <div class="bar" id="pipeBar"></div>
-      <div class="pipe" id="pipeStages"></div>
-      <div class="note" style="margin-top:8px">Klik satu tahap untuk memfilter daftar order di bawah.</div>
-    </div>
-    <div class="card" style="margin-top:10px">
-      <h3>Achievement Temuan — Mingguan &amp; Bulanan</h3>
-      <div class="chips" id="monthChips" style="margin:10px 0"></div>
-      <div id="achievement"></div>
-    </div>
-    <div class="card" style="margin-top:10px">
-      <h3>PO &amp; Nilai</h3>
-      <div id="poSummary" class="note"></div>
-    </div>
-    <div class="card" style="margin-top:10px">
-      <h3>Brand Terbanyak</h3>
-      <div class="note" style="margin-bottom:8px">Brand dengan baris part terbanyak di data terakhir.</div>
-      <div id="brandTop"></div>
-    </div>
-    <div class="card" style="margin-top:10px">
-      <h3>Material vs Non Material</h3>
-      <div id="matSplit"></div>
-    </div>
-    <div class="card" style="margin-top:10px">
-      <h3>Temuan Harian</h3>
-      <div id="dailyFinding"></div>
-    </div>
-    <div class="card" style="margin-top:10px">
-      <h3>Top 10 Unit — Temuan Terbanyak</h3>
-      <div class="note" style="margin-bottom:8px">Dihitung dari WO distinct (temuan) per unit.</div>
-      <div id="topUnits"></div>
-    </div>
-    <div class="card" style="margin-top:10px">
-      <h3>Cek Stok Gudang (WHS)</h3>
-      <div class="note" style="margin-bottom:8px">Masukkan nomor part atau stock code — datanya langsung dari sheet <b>WHS</b> (Total SOH).</div>
-      <div class="upload-row">
-        <input id="stockInput" type="search" placeholder="Contoh: HP427" autocomplete="off">
-        <button id="stockBtn" class="chip" type="button">🔍 Cek Stok</button>
-      </div>
-      <div id="stockResult" style="margin-top:10px"></div>
-    </div>
-  </section>
+</div>
 
+<!-- Unit detail drawer -->
+<div class="drawer-scrim" id="drawerScrim"></div>
+<aside class="drawer" id="unitDrawer" aria-label="Detail unit">
+  <div class="drawer-head">
+    <div><h2 id="drawerTitle">Unit</h2><div class="note" id="drawerSub">—</div></div>
+    <button class="icon-btn" id="drawerClose" type="button" title="Tutup">✕</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
 
-  <section id="updatePanel" class="card" style="margin-top:14px">
-    <h3>Update Data Harian</h3>
-    <div id="uploadStatus" class="note">Memeriksa status upload…</div>
-    <div id="uploadLock" style="margin-top:10px">
-      <div class="note">Upload Excel harian dikunci PIN — PIN yang sama dengan update Shutdown. PIN dicek di server (Apps Script), tidak disimpan di situs ini.</div>
-      <div class="upload-row">
-        <input id="uploadPin" type="password" inputmode="numeric" placeholder="Masukkan PIN" autocomplete="off">
-        <button id="unlockUploadBtn" class="chip" type="button">Buka Kunci Upload</button>
-      </div>
-    </div>
-    <div id="uploadForm" hidden style="margin-top:10px">
-      <div class="upload-row">
-        <input id="excelFile" type="file" accept=".xlsx,.xls">
-        <button id="uploadBtn" class="chip" type="button">⬆ Upload Excel Terbaru</button>
-        <button id="lockUploadBtn" class="chip" type="button">🔒 Kunci Lagi</button>
-      </div>
-      <div id="uploadMsg" class="note" style="margin-top:8px"></div>
-    </div>
-    <div id="uploadMeta" class="note" style="margin-top:8px"></div>
-  </section>
-
-  <section id="listView">
-    <h2>Order per Unit</h2>
-    <div class="filters">
-      <input id="q" type="search" placeholder="Cari IR / WO / Unit / deskripsi / PN…">
-      <select id="unitSel"><option value="">Semua Unit</option></select>
-      <select id="poSel">
-        <option value="">Semua PO</option>
-        <option value="sudah">Sudah PO</option>
-        <option value="belum">Belum PO</option>
-        <option value="selesai">PO Selesai</option>
-        <option value="sebagian">PO Sebagian</option>
-      </select>
-      <select id="statusSel">
-        <option value="">Semua Status</option>
-        <option>Waiting RO</option><option>Waiting Supply</option>
-        <option>Partial Received</option><option>Sebagian Done</option>
-        <option>Done Supply</option><option>No Status</option><option>Cancelled</option>
-      </select>
-      <select id="classSel">
-        <option value="">Semua Classification</option>
-        <option value="ACTIVE">ACTIVE</option>
-        <option value="PURCHASE AS">PURCHASE AS</option>
-        <option value="ROTABLE">ROTABLE</option>
-        <option value="tanpa">Tanpa Classification</option>
-      </select>
-    </div>
-    <div id="units" style="margin-top:12px"></div>
-    <div id="countNote" class="note"></div>
-  </section>
-
-  <section id="detailView" hidden>
-    <button class="back" id="backBtn">← Semua Order</button>
-    <div id="detail" style="margin-top:12px"></div>
-  </section>
-</main>
-<footer>Monitoring Daily Inspection — Operations Control • Data: MASTER_INSPECTION_WHEEL (MASTER DATA + 14V + WHS) • SOH dari WHS • ETA = PO ETA, fallback PO Promise Date</footer>
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>
