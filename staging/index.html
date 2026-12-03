@@ -44,6 +44,17 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
 .f-count{color:var(--muted);font-size:13px;margin:0 0 10px}
 .check-done{color:var(--green);font-weight:700}
 .check-todo{color:var(--amber2);font-weight:700}
+.check-btn{background:none;border:none;font-size:18px;cursor:pointer;padding:2px 6px;line-height:1}
+.check-btn.locked{cursor:not-allowed;opacity:.85}
+.pin-box{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.pin-box input{padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px;min-width:160px}
+.pin-box button{padding:9px 14px;border-radius:10px;border:1px solid var(--amber);background:var(--amber);color:#111827;font-weight:700;font-size:14px;cursor:pointer}
+.pin-box .pin-hint{color:var(--muted);font-size:13px}
+.pin-box .pin-err{color:#f87171;font-size:13px;font-weight:700}
+.tf-progress{height:10px;border-radius:999px;background:var(--card2);overflow:hidden;margin:0 0 6px}
+.tf-progress-bar{height:100%;width:0%;background:var(--green);border-radius:999px;transition:width .3s}
+.tf-progress-text{color:var(--muted);font-size:13px;margin:0 0 10px}
+.tf-progress-text b{color:var(--text)}
 </style>
 </head>
 <body>
@@ -145,6 +156,20 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
   <h2 class="sec-title">TIMEFRAME — <span>REPAIR SCHEDULE</span></h2>
   <p class="sec-sub">Jadwal yang dibuat dari Staging. Durasi masih kosong, diisi / di-adjust di web Muse (Start sesuai tanggal temuan, Status WAIT CALL).</p>
 
+  <div class="pin-box" id="tfPinBox">
+    <input type="password" id="tfPin" inputmode="numeric" placeholder="Masukkan PIN" autocomplete="off">
+    <button onclick="unlockTf()">Buka Kunci Checklist</button>
+    <span class="pin-hint">PIN yang sama seperti update Shutdown / Inspection. Checklist terkunci sampai PIN benar.</span>
+    <span class="pin-err" id="tfPinErr"></span>
+  </div>
+  <div class="pin-box" id="tfUnlockedBox" hidden>
+    <span class="pin-hint">🔓 Checklist terbuka — klik ○ / ✓ di tabel untuk menandai selesai / belum. Centangan tersimpan di Google Sheet.</span>
+    <button onclick="lockTf()">Kunci Lagi</button>
+  </div>
+
+  <div class="tf-progress"><div class="tf-progress-bar" id="tfProgressBar"></div></div>
+  <p class="tf-progress-text" id="tfProgressText">Progress: <b>0 dari 5 selesai • 0%</b></p>
+
   <div class="filters">
     <button class="f-btn active" data-fstatus="all" onclick="setTfStatus('all',this)">Semua</button>
     <button class="f-btn" data-fstatus="done" onclick="setTfStatus('done',this)">✓ Sudah Selesai</button>
@@ -163,31 +188,31 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
         </thead>
         <tbody>
           <tr>
-            <td class="check-todo">○</td><td>1</td><td>HDT2043</td><td>RTH100</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="HDT2043|01-12-2026" onclick="toggleTf(this)">○</button></td><td>1</td><td>HDT2043</td><td>RTH100</td>
             <td>Seal Output differential midle Leak (On Progres); Lock Tailgate Bent (On Progres)</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>01-12-2026</td><td>—</td><td>0%</td>
           </tr>
           <tr>
-            <td class="check-todo">○</td><td>2</td><td>DT2440</td><td>785-7</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2440|01-12-2026" onclick="toggleTf(this)">○</button></td><td>2</td><td>DT2440</td><td>785-7</td>
             <td>Vessel Broken; Sensor Oil Pressure Engine Leak; Hose Cooling to Under Tank Radiator Fatigue; Hose Cylinder Steering RH Fatigue 1ea; Hose Pump Brake Leak; Hose Filter Hydraulic Fatigue; Sensor Flow Screen Leak; Bushing Suspension Rear LH Worn Out; Final Drive LH Leak; Dumping Pad RH Crack</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>01-12-2026</td><td>—</td><td>0%</td>
           </tr>
           <tr>
-            <td class="check-todo">○</td><td>3</td><td>HDT1145</td><td>TX480</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="HDT1145|01-12-2026" onclick="toggleTf(this)">○</button></td><td>3</td><td>HDT1145</td><td>TX480</td>
             <td>Bolt Bracket Tank Hydraulic Missing (Done)</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>01-12-2026</td><td>—</td><td>0%</td>
           </tr>
           <tr>
-            <td class="check-todo">○</td><td>4</td><td>DT2367</td><td>785-7</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2367|02-12-2026" onclick="toggleTf(this)">○</button></td><td>4</td><td>DT2367</td><td>785-7</td>
             <td>Bushing Torquerod RH Broken; Bushing Torquerod LH Worn Out; Coupling Pipe Filter Hydraulic Leak; Base Filter T/M Leak; Housing Filter Screen Damage; Pipe Pump Hoist Leak; Bushing Linkage Steering LH Worn Out; Fuel Tank Bottom Crack; Hose Oil Brake Return Leak; Coupling Pipe B/C Rear LH Leak; Cover Safety Drain Fuel Tank Missing; Front Hub Wheel RH LH Leak; Hose Slack Adjuster LH Fatigue 2ea; Regulator Window Not Fuction; Front Vessel Crack; Spring Loaded Mufler Corossion; Seal Input Differential Leak</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>02-12-2026</td><td>—</td><td>0%</td>
           </tr>
           <tr>
-            <td class="check-todo">○</td><td>5</td><td>HDT2054</td><td>RTH100</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="HDT2054|02-12-2026" onclick="toggleTf(this)">○</button></td><td>5</td><td>HDT2054</td><td>RTH100</td>
             <td>Output Diff Midle Leak; Cup Tank Wiper Missing; Safety Guard Drive Shaft Rear Bent</td>
             <td>—</td><td>—</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>02-12-2026</td><td>—</td><td>0%</td>
@@ -201,6 +226,7 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
   <p class="note">Temuan baru dari WA akan ditambahkan di sini setelah di-forward. Sumber: Catatan_Temuan_WA.md (Staging).</p>
 </main>
 <footer>ecielbot.my.id — Staging Temuan WA • View-only</footer>
+<script src="../inspection/config.js"></script>
 <script>
 function showTab(name){
   document.getElementById('tab-temuan').hidden = (name !== 'temuan');
@@ -259,6 +285,111 @@ function applyTfFilter(){
 }
 buildTfMonths();
 applyTfFilter();
+
+/* Checklist Timeframe publik (PIN + Google Sheet, via Apps Script Inspection). */
+var TF_URL = (window.INSPECTION_CONFIG && window.INSPECTION_CONFIG.APPS_SCRIPT_URL) || '';
+var tfPin = '';
+var tfUnlocked = false;
+
+function tfApiUrl(){
+  return TF_URL;
+}
+function tfRowKey(btn){
+  return btn.getAttribute('data-tfkey') || '';
+}
+function tfSetRow(row, done){
+  var btn = row.querySelector('.check-btn');
+  if(btn){
+    btn.textContent = done ? '✓' : '○';
+    btn.classList.toggle('check-done', done);
+    btn.classList.toggle('check-todo', !done);
+  }
+  var st = row.cells[9], pct = row.cells[12];
+  if(st){
+    st.textContent = done ? 'DONE' : 'WAIT CALL';
+    st.classList.toggle('status-wait', !done);
+    st.style.color = done ? 'var(--green)' : '';
+    st.style.fontWeight = done ? '700' : '';
+  }
+  if(pct) pct.textContent = done ? '100%' : '0%';
+}
+function updateTfProgress(){
+  var rows = document.querySelectorAll('#tfTable tbody tr');
+  var done = 0;
+  rows.forEach(function(r){ if(tfRowDone(r)) done++; });
+  var total = rows.length;
+  var pct = total ? Math.round(done / total * 100) : 0;
+  document.getElementById('tfProgressBar').style.width = pct + '%';
+  document.getElementById('tfProgressText').innerHTML = 'Progress: <b>' + done + ' dari ' + total + ' selesai • ' + pct + '%</b>';
+}
+function loadTfDone(){
+  updateTfProgress();
+  if(!TF_URL) return;
+  fetch(TF_URL + '?action=timeframe').then(function(r){ return r.json(); }).then(function(res){
+    if(!res || !res.ok || !res.done) return;
+    document.querySelectorAll('#tfTable tbody tr').forEach(function(row){
+      var btn = row.querySelector('.check-btn');
+      if(!btn) return;
+      var key = tfRowKey(btn);
+      if(res.done[key]) tfSetRow(row, true);
+    });
+    applyTfFilter();
+    updateTfProgress();
+  }).catch(function(){ /* tetap tampil dari snapshot statis */ });
+}
+function unlockTf(){
+  var pin = document.getElementById('tfPin').value.trim();
+  var err = document.getElementById('tfPinErr');
+  if(!pin){ err.textContent = 'Masukkan PIN dulu.'; return; }
+  if(!TF_URL){ err.textContent = 'Backend belum aktif.'; return; }
+  err.textContent = 'Mengecek PIN…';
+  fetch(TF_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'checkPin', pin: pin }) })
+    .then(function(r){ return r.json(); }).then(function(res){
+      if(res && res.ok){
+        tfPin = pin; tfUnlocked = true;
+        document.getElementById('tfPinBox').hidden = true;
+        document.getElementById('tfUnlockedBox').hidden = false;
+        document.querySelectorAll('.check-btn').forEach(function(b){ b.classList.remove('locked'); });
+        err.textContent = '';
+      } else {
+        err.textContent = 'PIN salah.';
+      }
+    }).catch(function(){ err.textContent = 'Gagal menghubungi server, coba lagi.'; });
+}
+function lockTf(){
+  tfPin = ''; tfUnlocked = false;
+  document.getElementById('tfPin').value = '';
+  document.getElementById('tfPinErr').textContent = '';
+  document.getElementById('tfPinBox').hidden = false;
+  document.getElementById('tfUnlockedBox').hidden = true;
+  document.querySelectorAll('.check-btn').forEach(function(b){ b.classList.add('locked'); });
+}
+function toggleTf(btn){
+  if(!tfUnlocked){
+    document.getElementById('tfPinErr').textContent = 'Buka kunci pakai PIN dulu untuk checklist.';
+    document.getElementById('tfPin').focus();
+    return;
+  }
+  var row = btn.closest('tr');
+  var key = tfRowKey(btn);
+  var parts = key.split('|');
+  btn.disabled = true;
+  fetch(TF_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'toggleTimeframe', pin: tfPin, key: key, equipment: parts[0] || '', startDate: parts[1] || '' }) })
+    .then(function(r){ return r.json(); }).then(function(res){
+      if(res && res.ok){
+        tfSetRow(row, !!res.done);
+        applyTfFilter();
+        updateTfProgress();
+      } else if(res && res.error === 'PIN salah'){
+        document.getElementById('tfPinErr').textContent = 'PIN salah.';
+        lockTf();
+      } else {
+        alert('Gagal menyimpan: ' + (res && res.error ? res.error : 'coba lagi'));
+      }
+    }).catch(function(){ alert('Gagal menghubungi server, coba lagi.'); })
+    .finally(function(){ btn.disabled = false; });
+}
+loadTfDone();
 </script>
 </body>
 </html>
