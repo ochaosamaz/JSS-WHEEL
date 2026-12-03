@@ -87,6 +87,35 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
 .tf-form .full{grid-column:1/-1}
 .del-btn{border-color:#7f1d1d;color:#fca5a5}
 @media (max-width:560px){.tf-form{grid-template-columns:1fr}}
+
+/* Gantt bulanan */
+.gantt-wrap{overflow-x:auto}
+.gantt-inner{min-width:680px}
+.gantt-head,.gantt-row{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center}
+.gantt-head{font-size:11px;color:var(--muted);margin-bottom:4px}
+.gantt-days{display:flex}
+.gantt-days span{flex:1;text-align:center;font-size:10px}
+.gantt-label{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gantt-label small{display:block;color:var(--muted);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gantt-row{margin:6px 0}
+.gantt-track{position:relative;height:22px;background:var(--card2);border-radius:6px;background-image:repeating-linear-gradient(to right,transparent 0,transparent calc(100%/31 - 1px),var(--border) calc(100%/31 - 1px),var(--border) calc(100%/31))}
+.gantt-bar{position:absolute;top:3px;height:16px;border-radius:999px;font-size:11px;font-weight:700;color:#052e16;display:flex;align-items:center;justify-content:center;min-width:22px;overflow:hidden;white-space:nowrap}
+.gantt-bar.done{background:var(--green)}
+.gantt-bar.progress{background:var(--amber)}
+.gantt-bar.wait{background:transparent;border:2px dashed var(--amber2);color:var(--amber2);top:2px;height:18px}
+.gantt-today{position:absolute;top:0;bottom:0;width:2px;background:#f87171;opacity:.9}
+.gantt-unsched{margin-top:12px}
+.gantt-unsched .u-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--border);border-radius:10px;margin:6px 0;font-size:13px;background:var(--card2)}
+.gantt-unsched .u-row b{white-space:nowrap}
+.gantt-unsched .u-row span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tfTable{min-width:980px}
+#tfTable td:nth-child(4){min-width:200px}
+#tfTable td:nth-child(11),#tfTable td:nth-child(12){white-space:nowrap}
+
+
+.tf-group td{background:var(--card2);font-weight:800;font-size:13px;color:var(--amber2);text-transform:uppercase;letter-spacing:.03em}
+.f-search{flex:1;min-width:200px;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px}
+.badge.closed{border-color:#14532d;background:#052e16;color:var(--green)}
 </style>
 </head>
 <body>
@@ -105,6 +134,11 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
   </div>
 
   <div class="tab-panel" id="tab-temuan">
+  <div class="filters">
+    <input class="f-search" id="temuanSearch" type="search" placeholder="Cari unit / model / jenis / HM / temuan…" oninput="filterTemuan()">
+    <button class="f-btn" onclick="resetTemuanSearch()">Reset</button>
+  </div>
+  <p class="f-count" id="temuanCount"></p>
   <section class="card">
     <span class="badge">Status: Staging</span>
     <h2>03-12-2026 — HDT2023</h2>
@@ -206,7 +240,7 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
 
   <div class="tab-panel" id="tab-timeframe" hidden>
   <h2 class="sec-title">TIMEFRAME — <span>REPAIR SCHEDULE</span></h2>
-  <p class="sec-sub">Jadwal repair HD785-7 dari file Timeframe (Okt–Nov &amp; Des 2026) + jadwal dari Staging. Semua bisa diedit di web ini setelah buka kunci PIN — tidak perlu edit Excel lagi.</p>
+  <p class="sec-sub">Dikelompokkan per bulan (Oktober, November, Desember 2026). Semua bisa diedit di web ini setelah buka kunci PIN — tambah jadwal baru lewat + Tambah Baris, tidak perlu edit Excel lagi.</p>
 
   <div class="pin-box" id="tfPinBox">
     <input type="password" id="tfPin" inputmode="numeric" placeholder="Masukkan PIN" autocomplete="off">
@@ -228,8 +262,10 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
   </section>
 
   <section class="card">
-    <h2>Progress per Unit</h2>
-    <div id="tfChartProgress"></div>
+    <h2>Timeframe Bulanan</h2>
+    <div class="filters" id="tfGanttMonths" style="margin-bottom:8px"></div>
+    <div class="gantt-wrap"><div class="gantt-inner" id="tfGantt"></div></div>
+    <div class="gantt-unsched" id="tfGanttUnscheduled"></div>
     <h2 style="margin-top:18px">Plan vs Aktual (hari)</h2>
     <div id="tfChartPlan"></div>
   </section>
@@ -239,10 +275,7 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
     <button class="f-btn" data-fstatus="done" onclick="setTfStatus('done',this)">✓ Sudah Selesai</button>
     <button class="f-btn" data-fstatus="todo" onclick="setTfStatus('todo',this)">○ Belum Selesai</button>
     <span class="f-sep"></span>
-    <button class="f-btn active" data-fsection="all" onclick="setTfSection('all',this)">Semua Bagian</button>
-    <button class="f-btn" data-fsection="Staging" onclick="setTfSection('Staging',this)">Staging</button>
-    <button class="f-btn" data-fsection="Okt-Nov 2026" onclick="setTfSection('Okt-Nov 2026',this)">Okt–Nov 2026</button>
-    <button class="f-btn" data-fsection="Des 2026" onclick="setTfSection('Des 2026',this)">Des 2026</button>
+    <span id="tfSectionChips" style="display:contents"></span>
   </div>
   <p class="f-count" id="tfCount"></p>
 
@@ -255,150 +288,153 @@ th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacin
           <tr><th>✓</th><th>No</th><th>Equipment</th><th>Model</th><th>Description Action</th><th>IR</th><th>Status Part</th><th>Est Dur</th><th>Day</th><th>Status</th><th>Start Date</th><th>Finish Date</th><th>%</th><th>Plan</th><th>Aktual</th><th>Aksi</th></tr>
         </thead>
         <tbody>
+          <tr class="tf-group"><td colspan="16">Oktober 2026 • 2 baris • 2 selesai</td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="HDT2043|01-12-2026" onclick="toggleTf(this)">○</button></td><td>1</td><td>HDT2043</td><td>RTH100</td>
-            <td>Seal Output differential midle Leak (On Progres); Lock Tailgate Bent (On Progres)</td>
-            <td>—</td><td>—</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>01-12-2026</td><td>—</td><td>0%</td>
-            <td>—</td><td>—</td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="HDT1145|01-12-2026" onclick="toggleTf(this)">○</button></td><td>2</td><td>HDT1145</td><td>TX480</td>
-            <td>Bolt Bracket Tank Hydraulic Missing (Done)</td>
-            <td>—</td><td>—</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>01-12-2026</td><td>—</td><td>0%</td>
-            <td>—</td><td>—</td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="HDT2054|02-12-2026" onclick="toggleTf(this)">○</button></td><td>3</td><td>HDT2054</td><td>RTH100</td>
-            <td>Output Diff Midle Leak; Cup Tank Wiper Missing; Safety Guard Drive Shaft Rear Bent</td>
-            <td>—</td><td>—</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>02-12-2026</td><td>—</td><td>0%</td>
-            <td>—</td><td>—</td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="HDT1137|03-12-2026" onclick="toggleTf(this)">○</button></td><td>4</td><td>HDT1137</td><td>TX480</td>
-            <td>Mudguar Rear LH Missing</td>
-            <td>—</td><td>—</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>03-12-2026</td><td>—</td><td>0%</td>
-            <td>—</td><td>—</td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="HDT2023|03-12-2026" onclick="toggleTf(this)">○</button></td><td>5</td><td>HDT2023</td><td>RTH100</td>
-            <td>Clamp Hose Cooling TMS Corossion</td>
-            <td>—</td><td>—</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>03-12-2026</td><td>—</td><td>0%</td>
-            <td>—</td><td>—</td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2355|21-10-2026" onclick="toggleTf(this)">✓</button></td><td>6</td><td>DT2355</td><td>HD785-7</td>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2355|21-10-2026" onclick="toggleTf(this)">✓</button></td><td>1</td><td>DT2355</td><td>HD785-7</td>
             <td>Schedule Line Booring Torque Rod&amp; Welding Hinge Radius ROD</td>
-            <td>—</td><td>READY</td><td>320 jam</td><td>13.33</td>
+            <td>—</td><td>READY</td><td>320 jam</td><td>—</td>
             <td style="color:var(--green);font-weight:700">DONE</td><td>21-10-2026</td><td>02-11-2026</td><td>89%</td>
             <td>9</td><td>8</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2404|24-10-2026" onclick="toggleTf(this)">✓</button></td><td>7</td><td>DT2404</td><td>HD785-7</td>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2404|24-10-2026" onclick="toggleTf(this)">✓</button></td><td>2</td><td>DT2404</td><td>HD785-7</td>
             <td>Schedule Line Booring Radius Rod</td>
-            <td>—</td><td>READY</td><td>300 jam</td><td>12.5</td>
+            <td>—</td><td>READY</td><td>300 jam</td><td>—</td>
             <td style="color:var(--green);font-weight:700">DONE</td><td>24-10-2026</td><td>04-11-2026</td><td>100%</td>
             <td>4</td><td>4</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr class="tf-group"><td colspan="16">November 2026 • 5 baris • 4 selesai</td></tr>
           <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2375|06-11-2026" onclick="toggleTf(this)">✓</button></td><td>8</td><td>DT2375</td><td>HD785-7</td>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2375|06-11-2026" onclick="toggleTf(this)">✓</button></td><td>3</td><td>DT2375</td><td>HD785-7</td>
             <td>PCR REPLACE FINAL DRIVE &amp; RESEAL FRONT SUSP LH</td>
             <td>—</td><td>READY</td><td>96 jam</td><td>4</td>
             <td style="color:var(--green);font-weight:700">DONE</td><td>06-11-2026</td><td>09-11-2026</td><td>100%</td>
             <td>3</td><td>3</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2344|08-11-2026" onclick="toggleTf(this)">✓</button></td><td>9</td><td>DT2344</td><td>HD785-7</td>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2344|08-11-2026" onclick="toggleTf(this)">✓</button></td><td>4</td><td>DT2344</td><td>HD785-7</td>
             <td>PCR REPLACE FINAL DRIVE LH</td>
             <td>—</td><td>READY</td><td>72 jam</td><td>3</td>
             <td style="color:var(--green);font-weight:700">DONE</td><td>08-11-2026</td><td>10-11-2026</td><td>0%</td>
-            <td>—</td><td>—</td>
+            <td>0</td><td>0</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="GR3050|11-11-2026" onclick="toggleTf(this)">○</button></td><td>10</td><td>GR3050</td><td>14M3</td>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2375|10-11-2026" onclick="toggleTf(this)">✓</button></td><td>5</td><td>DT2375</td><td>HD785-7</td>
+            <td>REPLACE STEERING VALVE ASSY</td>
+            <td>—</td><td>—</td><td>24 jam</td><td>1</td>
+            <td style="color:var(--green);font-weight:700">DONE</td><td>10-11-2026</td><td>10-11-2026</td><td>0%</td>
+            <td>4</td><td>0</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="GR3050|11-11-2026" onclick="toggleTf(this)">○</button></td><td>6</td><td>GR3050</td><td>14M3</td>
             <td>RESEAL TANDEM RH LH &amp; REPLACE FINAL DRIVE LH</td>
             <td>—</td><td>—</td><td>48 jam</td><td>2</td>
             <td style="color:var(--amber2);font-weight:700">In Progress</td><td>11-11-2026</td><td>12-11-2026</td><td>0%</td>
-            <td>—</td><td>—</td>
+            <td>0</td><td>0</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2358|20-11-2026" onclick="toggleTf(this)">✓</button></td><td>11</td><td>DT2358</td><td>HD785-7</td>
+            <td><button class="check-btn check-done locked" data-tfkey="DT2358|20-11-2026" onclick="toggleTf(this)">✓</button></td><td>7</td><td>DT2358</td><td>HD785-7</td>
             <td>REBUSHING PIN PIVOT VESSEL
 RECONDISI VESSEL
 RESEAL &amp; REBUSHING CYLINDER STEERING LH LEAK</td>
             <td>U00343</td><td>—</td><td>—</td><td>—</td>
             <td style="color:var(--green);font-weight:700">DONE</td><td>20-11-2026</td><td>—</td><td>0%</td>
+            <td>0</td><td>0</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr class="tf-group"><td colspan="16">Desember 2026 • 13 baris • 0 selesai</td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="HDT1145|01-12-2026" onclick="toggleTf(this)">○</button></td><td>8</td><td>HDT1145</td><td>TX480</td>
+            <td>Bolt Bracket Tank Hydraulic Missing (Done)</td>
+            <td>—</td><td>—</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>01-12-2026</td><td>—</td><td>0%</td>
+            <td>0</td><td>0</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="HDT2043|01-12-2026" onclick="toggleTf(this)">○</button></td><td>9</td><td>HDT2043</td><td>RTH100</td>
+            <td>Seal Output differential midle Leak (On Progres); Lock Tailgate Bent (On Progres)</td>
+            <td>—</td><td>—</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>01-12-2026</td><td>—</td><td>0%</td>
+            <td>0</td><td>0</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="HDT2054|02-12-2026" onclick="toggleTf(this)">○</button></td><td>10</td><td>HDT2054</td><td>RTH100</td>
+            <td>Output Diff Midle Leak; Cup Tank Wiper Missing; Safety Guard Drive Shaft Rear Bent</td>
+            <td>—</td><td>—</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>02-12-2026</td><td>—</td><td>0%</td>
+            <td>0</td><td>0</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="HDT1137|03-12-2026" onclick="toggleTf(this)">○</button></td><td>11</td><td>HDT1137</td><td>TX480</td>
+            <td>Mudguar Rear LH Missing</td>
+            <td>—</td><td>—</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>03-12-2026</td><td>—</td><td>0%</td>
+            <td>0</td><td>0</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="HDT2023|03-12-2026" onclick="toggleTf(this)">○</button></td><td>12</td><td>HDT2023</td><td>RTH100</td>
+            <td>Clamp Hose Cooling TMS Corossion</td>
+            <td>—</td><td>—</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>03-12-2026</td><td>—</td><td>0%</td>
             <td>—</td><td>—</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-done locked" data-tfkey="DT2375|10-11-2026" onclick="toggleTf(this)">✓</button></td><td>12</td><td>DT2375</td><td>HD785-7</td>
-            <td>REPLACE STEERING VALVE ASSY</td>
-            <td>—</td><td>—</td><td>24 jam</td><td>1</td>
-            <td style="color:var(--green);font-weight:700">DONE</td><td>10-11-2026</td><td>10-11-2026</td><td>0%</td>
-            <td>4</td><td>—</td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2360|DES2026" onclick="toggleTf(this)">○</button></td><td>13</td><td>DT2360</td><td>HD785-7</td>
-            <td>REBUSHING TORQUE ROD RH LH &amp; REBUSHING PIN VESSEL</td>
-            <td>U00303</td><td>READY</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
-            <td>—</td><td>—</td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2338|DES2026" onclick="toggleTf(this)">○</button></td><td>14</td><td>DT2338</td><td>HD785-7</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2338|DES2026" onclick="toggleTf(this)">○</button></td><td>13</td><td>DT2338</td><td>HD785-7</td>
             <td>Resperical bearing ,Torque Rod RH,LH,a frame worn out
 REBEARING STEERING CYL RH LH</td>
             <td>C00191</td><td>READY</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
-            <td>—</td><td>—</td>
+            <td>0</td><td>0</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2371|DES2026" onclick="toggleTf(this)">○</button></td><td>15</td><td>DT2371</td><td>HD785-7</td>
-            <td>REPLACE MOUNTING CABIN WORN OUT
-RESEAL &amp; REBUSHING CYLINDER STEERING RH LH
-RESEAL INPUT DIFFERENTIAL LEAK</td>
-            <td>G00150</td><td>READY</td><td>—</td><td>—</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2357|DES2026" onclick="toggleTf(this)">○</button></td><td>14</td><td>DT2357</td><td>HD785-7</td>
+            <td>REBUSHING TORQUEROD WORN OUT</td>
+            <td>H00346</td><td>READY</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
-            <td>—</td><td>—</td>
+            <td>4</td><td>0</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2360|DES2026" onclick="toggleTf(this)">○</button></td><td>15</td><td>DT2360</td><td>HD785-7</td>
+            <td>REBUSHING TORQUE ROD RH LH &amp; REBUSHING PIN VESSEL</td>
+            <td>U00303</td><td>READY</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
+            <td>0</td><td>0</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
             <td><button class="check-btn check-todo locked" data-tfkey="DT2367|DES2026" onclick="toggleTf(this)">○</button></td><td>16</td><td>DT2367</td><td>HD785-7</td>
             <td>REBUSHING TORQUE ROD RH LH</td>
             <td>L00448</td><td>READY</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
-            <td>—</td><td>—</td>
+            <td>0</td><td>0</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2444|DES2026" onclick="toggleTf(this)">○</button></td><td>17</td><td>DT2444</td><td>HD785-7</td>
-            <td>REBUSHING TORQUE ROD RH LH</td>
-            <td>G00520</td><td>READY</td><td>—</td><td>—</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2371|DES2026" onclick="toggleTf(this)">○</button></td><td>17</td><td>DT2371</td><td>HD785-7</td>
+            <td>REPLACE MOUNTING CABIN WORN OUT
+RESEAL &amp; REBUSHING CYLINDER STEERING RH LH
+RESEAL INPUT DIFFERENTIAL LEAK</td>
+            <td>G00150</td><td>READY</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
-            <td>—</td><td>—</td>
+            <td>0</td><td>0</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
           <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2440|DES2026" onclick="toggleTf(this)">○</button></td><td>18</td><td>DT2440</td><td>HD785-7</td>
-            <td>REBUSHING TORQUEROD LOWER RH WORN OUT</td>
-            <td>U00533</td><td>READY</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
-            <td>—</td><td>—</td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2357|DES2026" onclick="toggleTf(this)">○</button></td><td>19</td><td>DT2357</td><td>HD785-7</td>
-            <td>REBUSHING TORQUEROD WORN OUT</td>
-            <td>H00346</td><td>READY</td><td>—</td><td>—</td>
-            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
-            <td>4</td><td>—</td>
-            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
-          <tr>
-            <td><button class="check-btn check-todo locked" data-tfkey="DT2403|DES2026" onclick="toggleTf(this)">○</button></td><td>20</td><td>DT2403</td><td>HD785-7</td>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2403|DES2026" onclick="toggleTf(this)">○</button></td><td>18</td><td>DT2403</td><td>HD785-7</td>
             <td>REBUSHING TORQUEROD LOWER RH WORN OUT</td>
             <td>C00473</td><td>READY</td><td>—</td><td>—</td>
             <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
-            <td>—</td><td>—</td>
+            <td>0</td><td>0</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2440|DES2026" onclick="toggleTf(this)">○</button></td><td>19</td><td>DT2440</td><td>HD785-7</td>
+            <td>REBUSHING TORQUEROD LOWER RH WORN OUT</td>
+            <td>U00533</td><td>READY</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
+            <td>0</td><td>0</td>
+            <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
+          <tr>
+            <td><button class="check-btn check-todo locked" data-tfkey="DT2444|DES2026" onclick="toggleTf(this)">○</button></td><td>20</td><td>DT2444</td><td>HD785-7</td>
+            <td>REBUSHING TORQUE ROD RH LH</td>
+            <td>G00520</td><td>READY</td><td>—</td><td>—</td>
+            <td class="status-wait">WAIT CALL</td><td>—</td><td>—</td><td>0%</td>
+            <td>0</td><td>0</td>
             <td><button class="edit-btn" onclick="editTfRow(this)">✎ Edit</button> <button class="edit-btn del-btn" onclick="deleteTfRowBtn(this)">🗑</button></td></tr>
         </tbody>
       </table>
@@ -416,7 +452,7 @@ RESEAL INPUT DIFFERENTIAL LEAK</td>
       <div><label>Est Dur (jam)</label><input id="f-estDur" type="number" min="0" step="1" placeholder="96"></div>
       <div><label>Day (hari)</label><input id="f-day" type="number" min="0" step="0.5" placeholder="4"></div>
       <div><label>Status</label><select id="f-status"><option>WAIT CALL</option><option>In Progress</option><option>DONE</option></select></div>
-      <div><label>Bagian</label><select id="f-section"><option>Staging</option><option>Okt-Nov 2026</option><option>Des 2026</option></select></div>
+      <div><label>Bagian / Bulan</label><input id="f-section" list="tfSectionList" value="Staging"><datalist id="tfSectionList"><option value="Staging"></option><option value="Okt-Nov 2026"></option><option value="Des 2026"></option></datalist></div>
       <div><label>Start Date</label><input id="f-startDate" type="date"></div>
       <div><label>Finish Date</label><input id="f-finishDate" type="date"></div>
       <div><label>Progress (%)</label><input id="f-percent" type="number" min="0" max="100" step="1" placeholder="0"></div>
@@ -529,12 +565,46 @@ function fmtDurCell(d){
   var v = Math.round(Number(d) * 100) / 100;
   return v + ' jam';
 }
+var MONTH_FULL = { '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April', '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus', '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember' };
+function tfGroupOf(x){
+  var m = String(x.startDate || '').match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if(m) return m[3] + '-' + m[2];
+  if(x.section === 'Des 2026') return '2026-12';
+  if(x.section === 'Okt-Nov 2026') return '2026-11';
+  var sm = String(x.section || '').match(/^(Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des) (\d{4})$/);
+  if(sm){
+    var num = MONTH_NAMES.indexOf(sm[1]) + 1;
+    return sm[2] + '-' + (num < 10 ? '0' + num : num);
+  }
+  return 'unsched';
+}
+function tfGroupLabel(g){
+  if(g === 'unsched') return 'Belum terjadwal';
+  var p = g.split('-');
+  return MONTH_FULL[p[1]] + ' ' + p[0];
+}
 function renderTfTable(){
   var tb = document.querySelector('#tfTable tbody');
   var html = '';
   var shown = 0;
-  tfData.forEach(function(x){
+  var ordered = tfData.slice().sort(function(a, b){
+    var ga = tfGroupOf(a), gb = tfGroupOf(b);
+    var ka = ga === 'unsched' ? '9999' : ga, kb = gb === 'unsched' ? '9999' : gb;
+    if(ka !== kb) return ka < kb ? -1 : 1;
+    var da = a.startDate || '99-99-9999', db = b.startDate || '99-99-9999';
+    if(da !== db) return da < db ? -1 : 1;
+    return a.equipment < b.equipment ? -1 : 1;
+  });
+  var curGroup = null;
+  ordered.forEach(function(x){
     if(!tfRowVisible(x)) return;
+    var g = tfGroupOf(x);
+    if(g !== curGroup){
+      curGroup = g;
+      var grow = ordered.filter(function(y){ return tfGroupOf(y) === g && tfRowVisible(y); });
+      var gdone = grow.filter(function(y){ return y.done; }).length;
+      html += '<tr class="tf-group"><td colspan="16">' + escHtml(tfGroupLabel(g)) + ' • ' + grow.length + ' baris • ' + gdone + ' selesai</td></tr>';
+    }
     shown++;
     var check = x.done ? '✓' : '○';
     var cls = x.done ? 'check-btn check-done' : 'check-btn check-todo';
@@ -560,7 +630,27 @@ function renderTfTable(){
   var done = tfData.filter(function(x){ return x.done; }).length;
   document.getElementById('tfCount').textContent = 'Menampilkan ' + shown + ' dari ' + tfData.length + ' baris • ' + done + ' sudah selesai';
 }
+function renderTfSectionChips(){
+  var box = document.getElementById('tfSectionChips');
+  if(!box) return;
+  var known = ['Staging', 'Okt-Nov 2026', 'Des 2026'];
+  var secs = [];
+  tfData.forEach(function(x){ if(x.section && secs.indexOf(x.section) < 0) secs.push(x.section); });
+  secs.sort(function(a, b){
+    var ia = known.indexOf(a), ib = known.indexOf(b);
+    if(ia >= 0 && ib >= 0) return ia - ib;
+    if(ia >= 0) return -1;
+    if(ib >= 0) return 1;
+    return a < b ? -1 : 1;
+  });
+  var html = '<button class="f-btn' + (tfSectionFilter === 'all' ? ' active' : '') + '" data-fsection="all" onclick="setTfSection(\'all\',this)">Semua Bagian</button>';
+  secs.forEach(function(sec){
+    html += '<button class="f-btn' + (tfSectionFilter === sec ? ' active' : '') + '" data-fsection="' + escHtml(sec) + '" onclick="setTfSection(\'' + escHtml(sec) + '\',this)">' + escHtml(sec) + '</button>';
+  });
+  box.innerHTML = html;
+}
 function renderTfStats(){
+  renderTfSectionChips();
   var total = tfData.length;
   var done = tfData.filter(function(x){ return x.done; }).length;
   var pct = total ? Math.round(done / total * 100) : 0;
@@ -578,17 +668,10 @@ function renderTfStats(){
     ach += '<div class="ach-box"><div class="n">' + d + ' / ' + rows.length + '</div><div class="l">' + sec + '</div><div class="s">' + a + '% rata-rata • ' + rows.filter(function(x){ return x.status === 'In Progress'; }).length + ' in progress</div></div>';
   });
   document.getElementById('tfAchieve').innerHTML = ach;
-  /* Chart: progress per unit */
+  renderTfGantt();
+  /* Chart: plan vs aktual */
   var order = { 'Okt-Nov 2026': 0, 'Des 2026': 1, 'Staging': 2 };
   var sorted = tfData.slice().sort(function(a, b){ return (order[a.section] - order[b.section]) || (a.equipment < b.equipment ? -1 : 1); });
-  var ch = '';
-  sorted.forEach(function(x){
-    var p = x.percent || 0;
-    var cls = p >= 100 ? '' : (p > 0 ? ' mid' : ' low');
-    ch += '<div class="bar-row"><span class="bl">' + escHtml(x.equipment) + '</span><div class="bar-track"><div class="bar-fill' + cls + '" style="width:' + Math.min(100, p) + '%"></div></div><span class="bar-val">' + p + '%</span></div>';
-  });
-  document.getElementById('tfChartProgress').innerHTML = ch || '<p class="f-count">Belum ada data.</p>';
-  /* Chart: plan vs aktual */
   var withPlan = sorted.filter(function(x){ return (x.planDays || 0) > 0 || (x.actualDays || 0) > 0; });
   var maxD = 1;
   withPlan.forEach(function(x){ maxD = Math.max(maxD, x.planDays || 0, x.actualDays || 0); });
@@ -602,6 +685,109 @@ function renderTfStats(){
       + '</div></div>';
   });
   document.getElementById('tfChartPlan').innerHTML = ph || '<p class="f-count">Belum ada hari Plan / Aktual yang terisi.</p>';
+}
+var MONTH_NAMES = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+var tfGanttMonth = '';
+function tfMonthOf(dateStr){
+  var m = String(dateStr || '').match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  return m ? m[3] + '-' + m[2] : '';
+}
+function tfDayOf(dateStr){
+  var m = String(dateStr || '').match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  return m ? parseInt(m[1], 10) : null;
+}
+function tfDaysInMonth(ym){
+  var p = ym.split('-');
+  return new Date(parseInt(p[0], 10), parseInt(p[1], 10), 0).getDate();
+}
+function tfOverlapsMonth(x, ym){
+  if(!x.startDate) return false;
+  var sm = tfMonthOf(x.startDate), fm = tfMonthOf(x.finishDate || x.startDate);
+  return ym >= sm && ym <= fm;
+}
+function tfGanttMonths(){
+  var set = {};
+  tfData.forEach(function(x){
+    if(x.startDate) set[tfMonthOf(x.startDate)] = 1;
+    if(x.finishDate) set[tfMonthOf(x.finishDate)] = 1;
+    if(!x.startDate && x.section === 'Des 2026') set['2026-12'] = 1;
+    if(!x.startDate && x.section === 'Okt-Nov 2026') set['2026-11'] = 1;
+  });
+  return Object.keys(set).sort();
+}
+function tfPickDefaultMonth(){
+  var months = tfGanttMonths();
+  var best = months[0] || '', bestN = -1;
+  months.forEach(function(ym){
+    var n = tfData.filter(function(x){ return tfOverlapsMonth(x, ym); }).length;
+    if(n > bestN){ bestN = n; best = ym; }
+  });
+  return best;
+}
+function setTfGanttMonth(ym){
+  tfGanttMonth = ym;
+  renderTfGantt();
+}
+function renderTfGantt(){
+  var box = document.getElementById('tfGantt');
+  if(!box) return;
+  var months = tfGanttMonths();
+  if(!months.length){ box.innerHTML = '<p class="f-count">Belum ada jadwal bertanggal.</p>'; return; }
+  if(!tfGanttMonth || months.indexOf(tfGanttMonth) < 0) tfGanttMonth = tfPickDefaultMonth();
+  var chips = months.map(function(ym){
+    var p = ym.split('-');
+    var label = MONTH_NAMES[parseInt(p[1], 10) - 1] + ' ' + p[0];
+    return '<button class="f-btn' + (ym === tfGanttMonth ? ' active' : '') + '" onclick="setTfGanttMonth(\'' + ym + '\')">' + label + '</button>';
+  }).join('');
+  document.getElementById('tfGanttMonths').innerHTML = chips;
+  var dim = tfDaysInMonth(tfGanttMonth);
+  var rows = tfData.filter(function(x){ return tfOverlapsMonth(x, tfGanttMonth); });
+  rows.sort(function(a, b){
+    var da = a.startDate || '', db = b.startDate || '';
+    if(da !== db) return da < db ? -1 : 1;
+    return a.equipment < b.equipment ? -1 : 1;
+  });
+  var days = '';
+  for(var d = 1; d <= dim; d++) days += '<span>' + d + '</span>';
+  var html = '<div class="gantt-head"><span class="gantt-label">Unit / Pekerjaan</span><span class="gantt-days">' + days + '</span></div>';
+  var now = new Date();
+  var todayMark = (now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0')) === tfGanttMonth ? now.getDate() : null;
+  rows.forEach(function(x){
+    var sm = tfMonthOf(x.startDate), fm = tfMonthOf(x.finishDate || x.startDate);
+    var startDay = sm === tfGanttMonth ? (tfDayOf(x.startDate) || 1) : 1;
+    var endDay = fm === tfGanttMonth ? (tfDayOf(x.finishDate || x.startDate) || dim) : dim;
+    if(endDay < startDay) endDay = startDay;
+    var left = (startDay - 1) / dim * 100;
+    var width = (endDay - startDay + 1) / dim * 100;
+    var cls = x.status.toUpperCase() === 'DONE' ? 'done' : (x.status === 'In Progress' ? 'progress' : 'wait');
+    var pct = x.percent === null ? 0 : x.percent;
+    var barLabel = width > 12 ? pct + '%' : '';
+    var today = todayMark ? '<span class="gantt-today" style="left:' + ((todayMark - 0.5) / dim * 100) + '%"></span>' : '';
+    var shortDesc = x.description.length > 42 ? x.description.slice(0, 42) + '…' : x.description;
+    html += '<div class="gantt-row"><span class="gantt-label">' + escHtml(x.equipment) + ' <small>' + escHtml(shortDesc) + '</small></span>'
+      + '<div class="gantt-track">' + today
+      + '<span class="gantt-bar ' + cls + '" style="left:' + left + '%;width:' + width + '%">' + barLabel + '</span></div></div>';
+  });
+  if(!rows.length) html += '<p class="f-count">Tidak ada pekerjaan bertanggal di bulan ini.</p>';
+  box.innerHTML = html;
+  /* Baris tanpa tanggal (masuk bulan ini lewat bagiannya) */
+  var unsched = tfData.filter(function(x){
+    if(x.startDate) return false;
+    if(x.section === 'Des 2026') return tfGanttMonth === '2026-12';
+    if(x.section === 'Okt-Nov 2026') return tfGanttMonth === '2026-11';
+    return false;
+  });
+  var ubox = document.getElementById('tfGanttUnscheduled');
+  if(ubox){
+    if(!unsched.length){ ubox.innerHTML = ''; }
+    else {
+      var uh = '<p class="f-count" style="margin-bottom:2px">Belum terjadwal (belum ada tanggal):</p>';
+      unsched.forEach(function(x){
+        uh += '<div class="u-row"><b>' + escHtml(x.equipment) + '</b><span>' + escHtml(x.description) + '</span><button class="edit-btn" onclick="openTfForm(\'' + escHtml(x.key) + '\')">✎ Edit</button></div>';
+      });
+      ubox.innerHTML = uh;
+    }
+  }
 }
 function renderTfAll(){
   renderTfTable();
@@ -658,6 +844,13 @@ function loadTfFull(){
       };
     });
     renderTfAll();
+    var dl = document.getElementById('tfSectionList');
+    if(dl){
+      var secs = [];
+      tfData.forEach(function(x){ if(x.section && secs.indexOf(x.section) < 0) secs.push(x.section); });
+      dl.innerHTML = secs.map(function(sec){ return '<option value="' + escHtml(sec) + '"></option>'; }).join('');
+    }
+    markTemuanClosed();
   }).catch(function(){ /* tetap tampil dari snapshot statis */ });
 }
 function unlockTf(){
@@ -706,6 +899,7 @@ function toggleTf(btn){
         tfSetRowDom(row, !!res.done);
         renderTfStats();
         renderTfTable();
+        markTemuanClosed();
       } else if(res && res.error === 'PIN salah'){
         document.getElementById('tfPinErr').textContent = 'PIN salah.';
         lockTf();
@@ -715,7 +909,42 @@ function toggleTf(btn){
     }).catch(function(){ alert('Gagal menghubungi server, coba lagi.'); })
     .finally(function(){ btn.disabled = false; });
 }
+/* Temuan WA: search box + tanda Closed (semua baris Timeframe unit itu DONE). */
+function filterTemuan(){
+  var q = (document.getElementById('temuanSearch').value || '').toLowerCase().trim();
+  var cards = document.querySelectorAll('#tab-temuan .card');
+  var shown = 0;
+  cards.forEach(function(c){
+    var ok = !q || c.textContent.toLowerCase().indexOf(q) >= 0;
+    c.style.display = ok ? '' : 'none';
+    if(ok) shown++;
+  });
+  var closed = document.querySelectorAll('#tab-temuan .badge.closed').length;
+  document.getElementById('temuanCount').textContent = 'Menampilkan ' + shown + ' dari ' + cards.length + ' entri • ' + closed + ' closed';
+}
+function resetTemuanSearch(){
+  document.getElementById('temuanSearch').value = '';
+  filterTemuan();
+}
+function markTemuanClosed(){
+  document.querySelectorAll('#tab-temuan .card').forEach(function(card){
+    var h2 = card.querySelector('h2');
+    if(!h2) return;
+    var m = h2.textContent.match(/—\s*(\S+)/);
+    if(!m) return;
+    var eq = m[1];
+    var rows = tfData.filter(function(x){ return x.equipment === eq; });
+    var badge = card.querySelector('.badge');
+    var metas = card.querySelectorAll('.meta');
+    if(rows.length && rows.every(function(x){ return x.done; })){
+      if(badge){ badge.textContent = '✓ Closed'; badge.classList.add('closed'); }
+      if(metas[1]) metas[1].textContent = 'Status: Closed — perbaikan selesai (semua baris Timeframe DONE)';
+    }
+  });
+  filterTemuan();
+}
 tfData = parseStaticTf();
+filterTemuan();
 loadTfFull();
 
 /* Kalkulasi durasi dua arah: Day = hari inklusif Start->Finish, EstDur = Day x 24, Finish = Start + (Day-1) hari. */
@@ -803,6 +1032,11 @@ function tfFormSync(from){
     var r3 = tfCalcFromStartDay(s, d);
     document.getElementById('f-estDur').value = r3.estDur;
     document.getElementById('f-finishDate').value = tfFmtISO(r3.finish);
+    var mm = s.getMonth() + 1, yy = s.getFullYear();
+    var secEl = document.getElementById('f-section');
+    if(yy === 2026 && (mm === 10 || mm === 11)) secEl.value = 'Okt-Nov 2026';
+    else if(yy === 2026 && mm === 12) secEl.value = 'Des 2026';
+    else secEl.value = MONTH_NAMES[mm - 1] + ' ' + yy;
   } else if(from === 'finish' && f){
     var r4 = tfCalcFromStartFinish(s, f);
     document.getElementById('f-day').value = r4.day;
