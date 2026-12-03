@@ -1,217 +1,358 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shutdown Report — DT2445 &amp; GR3050 | DH</title>
-<link rel="stylesheet" href="style.css">
+<title>Shutdown Control Center — JSS | ECIEL OPS</title>
+<script>
+/* Tema: mekanisme yang sama dengan hub (jss-wheel-root/hub.js):
+   localStorage "hub-theme", default dark, disimpan di <html data-theme>. */
+(function(){try{var t=localStorage.getItem("hub-theme")||"dark";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261203a">
+<link rel="stylesheet" href="report.css?v=20261203a">
 </head>
 <body>
-<header>
-  <a class="home-btn" href="../">← Panel Utama</a>
-  <img class="logo" src="../logo.png" alt="Logo DH">
-  <div class="title">
-    <h1 id="reportTitle">Shutdown DT2445 — Engine Swap</h1>
-    <p id="reportSubtitle">Unit HD785-7 &middot; DT2445 &middot; SN 30007</p>
-  </div>
-  <div class="selector">
-    <label for="shutdownSelect">Shutdown</label>
-    <select id="shutdownSelect" aria-label="Pilih shutdown"></select>
-    <button id="newShutdownBtn" type="button" disabled title="Buka kunci dulu untuk buat shutdown baru">+ Shutdown Baru</button>
-  </div>
-  <div class="lock">
-    <span id="lockState">Terkunci — lihat saja</span>
-    <button id="unlockBtn" type="button">Buka Kunci Update</button>
-    <button id="lockBtn" type="button" hidden>Kunci Lagi</button>
-  </div>
-</header>
-<main>
-  <div class="notice" id="syncNote" role="status">Memuat data…</div>
+<div class="app" id="app">
+  <div class="scrim" id="scrim"></div>
 
-  <!-- Screenshot report: toggle mode bersih, isi judul, simpan PNG landscape -->
-  <section class="card shot-controls" aria-label="Screenshot report">
-    <h2 style="margin-top:0">Screenshot Report</h2>
-    <p style="color:var(--muted);margin-top:0">Buat kirim ke boss: nyalain <b>Mode Screenshot</b>, tulis judulnya, terus pencet <b>Simpan PNG</b> — filenya langsung ke-download (landscape), tinggal kirim.</p>
-    <div class="shot-row">
-      <label for="shotTitle">Judul Report</label>
-      <input id="shotTitle" type="text" autocomplete="off" placeholder="Contoh: GR3050 REPLACE FINAL DRIVE RH">
-      <button id="shotToggle" type="button">Mode Screenshot: Mati</button>
-      <button id="shotBtn" type="button" class="primary">Simpan Screenshot (Landscape)</button>
-      <button id="excelBtn" type="button">Download Excel (.xlsx)</button>
-    </div>
-    <p id="shotMsg" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
-  </section>
-
-  <!-- Tombol keluar Mode Screenshot: di luar #reportSheet supaya
-       tidak ikut ke-capture di PNG, dan tidak ikut ke-print -->
-  <button id="shotExit" type="button" hidden>← Kembali</button>
-
-  <!-- Area yang di-screenshot: report + scope ringkas -->
-  <div id="reportSheet">
-  <div id="shotBanner" class="shot-only" hidden>
-    <img class="logo" src="../logo.png" alt="Logo DH">
-    <div><div id="shotBannerTitle">SHUTDOWN REPORT</div><div id="shotBannerSub"></div></div>
-  </div>
-  <!-- Report seperti foto DH: 1 Unit + jadwal, Progress Job besar, Problem/Pending, Today Job -->
-  <section class="card" aria-label="Laporan shutdown">
-    <h2 style="margin-top:0">1 Unit</h2>
-    <div class="report-grid">
-      <div>
-        <table class="report-table">
-          <thead><tr><th>Model</th><th>Unit Number</th><th>SN Unit</th><th>HM</th></tr></thead>
-          <tbody><tr id="unitRow"><td>–</td><td>–</td><td>–</td><td>–</td></tr></tbody>
-        </table>
-        <div class="grid" id="unitGrid" style="margin-top:10px"></div>
-      </div>
-      <div>
-        <table class="report-table">
-          <tbody id="scheduleRows"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Edit Info & Jadwal (hanya saat terbuka / PIN) -->
-    <div id="editInfoWrap" class="add-form" hidden>
-      <button id="editInfoBtn" type="button">Edit Info &amp; Jadwal</button>
-      <button id="deleteShutdownBtn" type="button" class="danger">Hapus Shutdown</button>
-      <p id="deleteShutdownMsg" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
-      <form id="editInfoForm" hidden>
-        <h3 style="margin:12px 0 8px">Edit Info &amp; Jadwal</h3>
-        <div class="form-row">
-          <label>Judul <input id="editTitle" type="text" autocomplete="off" placeholder="Contoh: Tandem &amp; Final Drive"></label>
-          <label>Model <input id="editModel" type="text" autocomplete="off" placeholder="Contoh: 14M"></label>
-          <label>Unit Number <input id="editUnitNumber" type="text" disabled> <small style="color:var(--muted);font-weight:400">Unit Number tidak bisa diubah (kunci shutdown).</small></label>
-          <label>SN Unit <input id="editSn" type="text" autocomplete="off"></label>
-          <label>HM <input id="editHm" type="number" min="0" step="any"></label>
-          <label>HM Unit <input id="editHmUnit" type="number" min="0" step="any"></label>
-          <label>Date Report <input id="editDateReport" type="date"></label>
-          <label>Start Date <input id="editStart" type="datetime-local"></label>
-          <label>Est. Finish <input id="editEstFinish" type="datetime-local"></label>
-          <label>Actual Finish <input id="editActualFinish" type="datetime-local"></label>
-          <button type="submit" class="primary">Simpan</button>
-          <button id="editInfoCancel" type="button">Batal</button>
+  <!-- ============ Sidebar ============ -->
+  <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
+    <div class="brand">
+      <a class="brand-link" href="../" title="ECIEL OPS — Panel Utama">
+        <div class="brand-mark">E</div>
+        <div class="brand-text">
+          <div class="brand-name">ECIEL OPS</div>
+          <div class="brand-sub">Integrated Maintenance &amp; Operations Control</div>
         </div>
-        <p style="color:var(--muted);font-size:13px;margin:8px 0 0">Duration otomatis dari Start Date &amp; Est. Finish, jadi tidak ada kolom Duration di sini.</p>
-        <p id="editInfoMsg" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
-      </form>
+      </a>
+      <button class="icon-btn sidebar-collapse" id="collapseBtn" type="button" title="Ciutkan sidebar">«</button>
     </div>
-
-    <h2>Progress Job</h2>
-    <div class="progress-wrap">
-      <div style="flex:1;min-width:220px;text-align:center">
-        <div class="big" id="totalPct">–</div>
-        <div class="bar" aria-hidden="true"><div id="totalBar"></div></div>
-        <p id="totalText" style="color:var(--muted)"></p>
-      </div>
-      <div class="donut-wrap">
-        <svg class="donut" viewBox="0 0 120 120" role="img" aria-label="Donut chart komposisi job">
-          <circle cx="60" cy="60" r="48" fill="none" stroke="#e5e7eb" stroke-width="18"/>
-          <circle id="donutDone" cx="60" cy="60" r="48" fill="none" stroke="#16a34a" stroke-width="18" stroke-dasharray="0 302" transform="rotate(-90 60 60)"/>
-          <circle id="donutPart" cx="60" cy="60" r="48" fill="none" stroke="#ea580c" stroke-width="18" stroke-dasharray="0 302" transform="rotate(-90 60 60)"/>
-          <circle id="donutNone" cx="60" cy="60" r="48" fill="none" stroke="#dc2626" stroke-width="18" stroke-dasharray="0 302" transform="rotate(-90 60 60)"/>
-          <text id="donutText" x="60" y="66" text-anchor="middle" font-size="22" font-weight="800">–</text>
-        </svg>
-        <ul class="legend">
-          <li><span class="dot green"></span><span id="legDone"></span></li>
-          <li><span class="dot orange"></span><span id="legPart"></span></li>
-          <li><span class="dot red"></span><span id="legNone"></span></li>
-        </ul>
-      </div>
+    <nav class="nav" id="mainNav">
+      <div class="nav-section">WORKSPACE</div>
+      <a class="nav-item" href="../"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span><span class="nav-label">Operations Overview</span></a>
+      <a class="nav-item active" href="./" aria-current="page"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span><span class="nav-label">JSS Shutdown</span></a>
+      <a class="nav-item" href="../inspection/"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span><span class="nav-label">Daily Inspection</span></a>
+      <a class="nav-item" href="../staging/"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span class="nav-label">Staging Temuan WA</span></a>
+      <a class="nav-item" href="../bse/"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span><span class="nav-label">Monitoring Daily Order BSE</span></a>
+      <div class="nav-section">SYSTEM</div>
+      <a class="nav-item" href="../#sources"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg></span><span class="nav-label">Data Source Status</span></a>
+      <button class="nav-item" id="themeSettingsBtn" type="button"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></span><span class="nav-label">Theme Settings</span></button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="sync-mini" id="syncMini">Memuat data…</div>
+      <div class="sync-mini" style="margin-top:6px">Sertifikat https masih dalam perbaikan — untuk sementara akses lewat http.</div>
     </div>
+  </aside>
 
-    <div class="report-grid" style="margin-top:16px">
-      <div>
-        <table class="report-table">
-          <thead><tr><th>Problem/Pending</th><th>Duration (Hours)</th></tr></thead>
-          <tbody><tr><td id="problemText">–</td><td id="problemDuration">–</td></tr></tbody>
-          <tfoot><tr><td style="text-align:right">Total Delay</td><td id="totalDelay">0</td></tr></tfoot>
-        </table>
-        <!-- Edit Problem/Pending + Total Delay (hanya saat terbuka / PIN) -->
-        <form id="problemForm" class="add-form" hidden>
-          <h3 style="margin:0 0 8px">Edit Problem / Pending &amp; Delay</h3>
-          <div class="form-row">
-            <label>Problem / Pending <input id="ppText" type="text" autocomplete="off" placeholder="Contoh: Waiting Quot &amp; Recommended Part From TU" style="min-width:260px"></label>
-            <label>Duration (jam) <input id="ppDuration" type="number" min="0" step="any" placeholder="0"></label>
-            <label>Total Delay (jam) <input id="ppTotalDelay" type="number" min="0" step="any" placeholder="0"></label>
-            <button type="submit" class="primary">Simpan</button>
+  <!-- ============ Main ============ -->
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn" id="menuBtn" type="button" title="Menu">☰</button>
+      <div class="page-head">
+        <h1 id="pageTitle">Shutdown Control Center</h1>
+        <div class="crumbs" id="crumbs">Operations Overview / JSS Shutdown / —</div>
+      </div>
+      <div class="top-spacer"></div>
+      <div class="top-status">
+        <span class="sync-dot" id="syncDot" title="Status sinkronisasi"></span>
+        <span id="syncText" class="sync-text">Memuat data…</span>
+        <span class="sync-sep">•</span>
+        <span id="lastUpdate" class="sync-text">—</span>
+      </div>
+      <button class="icon-btn" id="refreshBtn" type="button" title="Refresh data dari Google Sheet">↻</button>
+      <button class="icon-btn" id="themeBtn" type="button" title="Ganti tema">◐</button>
+      <span class="badge view" id="lockBadge">Terkunci</span>
+      <button class="btn btn-accent" id="unlockBtn" type="button">Buka Kunci Update</button>
+      <button class="btn" id="lockBtn" type="button" hidden>Kunci Lagi</button>
+    </header>
+
+    <main class="content" id="content">
+      <div class="notice" id="syncNote" role="status">Memuat data…</div>
+
+      <!-- Project selector + info -->
+      <section class="card project-card" aria-label="Pilih shutdown">
+        <div class="project-top">
+          <img class="logo" src="../logo.png" alt="Logo DH">
+          <div class="project-titles">
+            <h2 id="reportTitle">Shutdown DT2445 — Engine Swap</h2>
+            <p id="reportSubtitle">Unit HD785-7 · DT2445 · SN 30007</p>
           </div>
-          <p id="problemMsg" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
-        </form>
-      </div>
-      <div>
-        <table class="report-table">
-          <thead><tr><th>Today Job</th><th>Duration (Hours)</th></tr></thead>
-          <tbody id="todayJobRows"><tr><td>–</td><td>–</td></tr></tbody>
-        </table>
-        <!-- Tambah Today Job (hanya saat terbuka / PIN) -->
-        <form id="todayJobForm" class="add-form" hidden>
-          <h3 style="margin:0 0 8px">+ Tambah Today Job</h3>
-          <div class="form-row">
-            <label>Nama Today Job * <input id="todayJobName" type="text" autocomplete="off" placeholder="Contoh: Install Final Drive Rh" required style="min-width:260px"></label>
-            <label>Duration (jam) <input id="todayJobDuration" type="number" min="0" step="any" placeholder="0"></label>
-            <button type="submit" class="primary">Tambah</button>
+          <div class="selector">
+            <label for="shutdownSelect">Shutdown</label>
+            <select id="shutdownSelect" aria-label="Pilih shutdown"></select>
+            <button id="newShutdownBtn" type="button" class="btn" disabled title="Buka kunci dulu untuk buat shutdown baru">+ Shutdown Baru</button>
           </div>
-          <p id="todayJobMsg" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
-        </form>
-      </div>
-    </div>
-  </section>
+        </div>
+        <div class="project-meta" id="projectMeta"><!-- diisi render(): equipment no, model, title, total jobs, progress, status --></div>
+        <p class="note" id="lockState">Terkunci — lihat saja. Klik “Buka Kunci Update” dan masukkan PIN untuk mengubah data. PIN dicek di server Apps Script, bukan di file publik.</p>
+      </section>
 
-  <section class="card" aria-label="Scope of job">
-    <h2 style="margin-top:0" id="scopeTitle">2 Scope of Job DT2445</h2>
-    <p id="scopeHelp" style="color:var(--muted);margin-top:0">Setiap bar = satu Plan Job. Hijau 100%, oranye 1–99%, merah 0%. Klik Buka Kunci Update dulu untuk mengubah status, tambah job, atau buat shutdown baru.</p>
-    <div id="jobList"></div>
-    <!-- Tambah job (hanya saat terbuka / PIN) -->
-    <form id="addJobForm" class="add-form" hidden>
-      <h3 style="margin:0 0 8px">+ Tambah Job</h3>
-      <div class="form-row">
-        <label>IR <input id="addJobIr" type="text" autocomplete="off" placeholder="opsional"></label>
-        <label>Nama Job * <input id="addJobName" type="text" autocomplete="off" placeholder="Contoh: Install Final Drive Rh" required></label>
-        <label>Jenis
-          <select id="addJobKind">
-            <option value="plan">Plan Job</option>
-            <option value="additional">Additional (Non-Plan)</option>
-          </select>
-        </label>
-        <label>Status awal (%)
-          <input id="addJobStatus" type="number" min="0" max="100" value="0">
-        </label>
-        <button id="addJobBtn" type="submit" class="primary">Tambah Job</button>
-      </div>
-      <p id="addJobMsg" style="color:var(--muted);font-size:13px;margin:8px 0 0"></p>
-    </form>
-    <!-- Tabel ringkas khusus screenshot: 2 kolom, muat di landscape -->
-    <div id="shotScope" class="shot-only" hidden>
-      <h3 style="margin:12px 0 8px">Scope of Job</h3>
-      <div class="shot-scope-grid" id="shotScopeBody"></div>
-    </div>
-  </section>
-  </div><!-- /#reportSheet -->
+      <!-- Tabs -->
+      <nav class="tabs" role="tablist" aria-label="Bagian shutdown">
+        <button class="tab active" role="tab" data-tab="overview" type="button">Overview</button>
+        <button class="tab" role="tab" data-tab="scope" type="button">Scope of Job</button>
+        <button class="tab" role="tab" data-tab="schedule" type="button">Schedule</button>
+        <button class="tab" role="tab" data-tab="today" type="button">Today Job</button>
+        <button class="tab" role="tab" data-tab="problem" type="button">Problem / Pending</button>
+        <button class="tab" role="tab" data-tab="report" type="button">Report Center</button>
+      </nav>
 
-  <section class="card" id="howToCard">
-    <h2 style="margin-top:0">Cara Update</h2>
-    <ol>
-      <li>Pilih shutdown di atas (DT2445 atau GR3050).</li>
-      <li>Klik <b>Buka Kunci Update</b> dan masukkan PIN.</li>
-      <li>Ubah status job lewat slider, ketik angka 0–100, atau tombol cepat.</li>
-      <li>Klik <b>Simpan</b>. Kalau Apps Script sudah terpasang, perubahan tersimpan ke Google Sheet. Kalau belum, perubahan hanya tampil di layar ini.</li>
-      <li><b>Tambah Job</b>: di bawah daftar job, isi nama job (IR boleh kosong), pilih Plan / Additional, klik Tambah Job.</li>
-      <li><b>Shutdown Baru</b>: klik <b>+ Shutdown Baru</b> di samping pilihan shutdown, isi unit &amp; jadwal, klik Buat Shutdown.</li>
-      <li><b>Today Job</b>: di bawah tabel Today Job, isi nama + durasi jam, klik Tambah. Klik ✕ di samping Today Job untuk menghapusnya.</li>
-      <li><b>Problem / Pending &amp; Total Delay</b>: di bawah tabel Problem/Pending, isi teks problem, durasi, dan total delay (jam), klik Simpan. Kosongkan teks problem untuk menghapusnya.</li>
-      <li><b>Edit Info &amp; Jadwal</b>: di bawah tabel 1 Unit, klik <b>Edit Info &amp; Jadwal</b> untuk ubah Judul, Model, SN, HM, Date Report, dan jadwal (Start, Est. Finish, Actual Finish). Duration otomatis dari tanggal. Unit Number tidak bisa diubah.</li>
-      <li><b>Hapus Shutdown</b>: di samping tombol Edit Info &amp; Jadwal, klik <b>Hapus Shutdown</b>, lalu konfirmasi. Shutdown beserta semua job dan today job-nya terhapus permanen dari Google Sheet.</li>
-      <li><b>Download Excel</b>: di kartu Screenshot Report, klik <b>Download Excel (.xlsx)</b> untuk mengunduh report shutdown yang sedang tampil sebagai file .xlsx (tanpa perlu PIN).</li>
-    </ol>
-    <p style="color:var(--muted)">PIN tidak disimpan di situs ini. PIN dicek di server Apps Script, bukan di file publik.</p>
-  </section>
-</main>
-<footer id="pageFooter">Shutdown DT2445 &amp; GR3050 &middot; Sumber data utama: Google Sheet “Shutdown DT2445”</footer>
+      <!-- ===== Tab: Overview ===== -->
+      <section class="tab-panel" id="tab-overview" role="tabpanel">
+        <div class="kpi-grid" id="kpiGrid"></div>
+        <div class="grid12">
+          <article class="card span7">
+            <div class="card-head"><h3>Overall Progress</h3><span class="note" id="ovProgressNote"></span></div>
+            <div class="progress-hero">
+              <div class="big-wrap">
+                <div class="big" id="totalPct">–</div>
+                <div class="bar" aria-hidden="true"><div id="totalBar"></div></div>
+                <p id="totalText" class="note"></p>
+                <p class="note">Progress = rata-rata (equal-weight) % semua job, dibulatkan — <b>bukan</b> rasio jumlah job selesai.</p>
+              </div>
+              <div class="donut-wrap">
+                <svg class="donut" viewBox="0 0 120 120" role="img" aria-label="Donut chart komposisi job">
+                  <circle cx="60" cy="60" r="48" fill="none" stroke="var(--elev)" stroke-width="18"/>
+                  <circle id="donutDone" cx="60" cy="60" r="48" fill="none" stroke="#22C55E" stroke-width="18" stroke-dasharray="0 302" transform="rotate(-90 60 60)"/>
+                  <circle id="donutPart" cx="60" cy="60" r="48" fill="none" stroke="#F59E0B" stroke-width="18" stroke-dasharray="0 302" transform="rotate(-90 60 60)"/>
+                  <circle id="donutNone" cx="60" cy="60" r="48" fill="none" stroke="#DC2626" stroke-width="18" stroke-dasharray="0 302" transform="rotate(-90 60 60)"/>
+                  <text id="donutText" x="60" y="66" text-anchor="middle" font-size="22" font-weight="800" fill="currentColor">–</text>
+                </svg>
+                <ul class="legend">
+                  <li><span class="dot green"></span><span id="legDone"></span></li>
+                  <li><span class="dot amber"></span><span id="legPart"></span></li>
+                  <li><span class="dot grey"></span><span id="legNone"></span></li>
+                </ul>
+                <p class="note">Donut ini menunjukkan <b>jumlah job</b> per status, bukan rata-rata %.</p>
+              </div>
+            </div>
+          </article>
+          <article class="card span5">
+            <div class="card-head"><h3>Unit Information</h3></div>
+            <table class="report-table"><tbody id="unitRows"></tbody></table>
+            <div class="card-head" style="margin-top:14px"><h3>Shutdown Schedule</h3></div>
+            <table class="report-table"><tbody id="scheduleRows"></tbody></table>
+          </article>
+        </div>
+        <div class="grid12">
+          <article class="card span6">
+            <div class="card-head"><h3>Problem / Pending</h3><button class="btn btn-sm" type="button" data-goto-tab="problem">Lihat detail →</button></div>
+            <div id="ovProblem"></div>
+          </article>
+          <article class="card span6">
+            <div class="card-head"><h3>Today Job</h3><button class="btn btn-sm" type="button" data-goto-tab="today">Lihat detail →</button></div>
+            <div id="ovToday"></div>
+          </article>
+        </div>
+        <div class="grid12">
+          <article class="card span12">
+            <div class="card-head"><h3>Scope Preview</h3><button class="btn btn-sm" type="button" data-goto-tab="scope">Buka Scope of Job →</button></div>
+            <div id="ovScope"></div>
+          </article>
+        </div>
+        <section class="card" id="howToCard">
+          <div class="card-head"><h3>Cara Update</h3></div>
+          <ol class="howto">
+            <li>Pilih shutdown di atas (DT2445 atau GR3050).</li>
+            <li>Klik <b>Buka Kunci Update</b> dan masukkan PIN.</li>
+            <li>Ubah status job lewat slider, ketik angka 0–100, atau tombol cepat.</li>
+            <li>Klik <b>Simpan</b>. Kalau Apps Script sudah terpasang, perubahan tersimpan ke Google Sheet. Kalau belum, perubahan hanya tampil di layar ini.</li>
+            <li><b>Tambah Job</b>: di tab Scope of Job, isi nama job (IR boleh kosong), pilih Plan / Additional, klik Tambah Job.</li>
+            <li><b>Shutdown Baru</b>: klik <b>+ Shutdown Baru</b> di samping pilihan shutdown, isi unit &amp; jadwal, klik Buat Shutdown.</li>
+            <li><b>Today Job</b>: di tab Today Job, isi nama + durasi jam, klik Tambah. Klik ✕ di samping Today Job untuk menghapusnya.</li>
+            <li><b>Problem / Pending &amp; Total Delay</b>: di tab Problem / Pending, isi teks problem, durasi, dan total delay (jam), klik Simpan. Kosongkan teks problem untuk menghapusnya.</li>
+            <li><b>Edit Info &amp; Jadwal</b>: di tab Schedule, klik <b>Edit Info &amp; Jadwal</b> untuk ubah Judul, Model, SN, HM, Date Report, dan jadwal (Start, Est. Finish, Actual Finish). Duration otomatis dari tanggal. Unit Number tidak bisa diubah.</li>
+            <li><b>Hapus Shutdown</b>: di samping tombol Edit Info &amp; Jadwal, klik <b>Hapus Shutdown</b>, lalu konfirmasi. Shutdown beserta semua job dan today job-nya terhapus permanen dari Google Sheet.</li>
+            <li><b>Download Excel</b>: di tab Report Center, klik <b>Download Excel (.xlsx)</b> untuk mengunduh report shutdown yang sedang tampil sebagai file .xlsx (tanpa perlu PIN).</li>
+          </ol>
+          <p class="note">PIN tidak disimpan di situs ini. PIN dicek di server Apps Script, bukan di file publik.</p>
+        </section>
+      </section>
 
+      <!-- ===== Tab: Scope of Job ===== -->
+      <section class="tab-panel" id="tab-scope" role="tabpanel" hidden>
+        <article class="card">
+          <div class="card-head"><h3 id="scopeTitle">Scope of Job</h3><span class="note" id="scopeCount"></span></div>
+          <p class="note" id="scopeHelp" style="margin-top:0">Setiap bar = satu job, urutan asli dari Sheet. Hijau 100%, amber 1–99%, abu-abu 0%. Klik Buka Kunci Update dulu untuk mengubah status, tambah job, atau buat shutdown baru. Klik baris job untuk melihat detail (IR, jenis, nomor urut).</p>
+          <div class="scope-toolbar">
+            <input id="scopeSearch" type="search" placeholder="Cari nama job / IR…" aria-label="Cari job" autocomplete="off">
+            <select id="scopeFilter" aria-label="Filter status">
+              <option value="all">Semua status</option>
+              <option value="done">Completed (100%)</option>
+              <option value="part">In Progress (1–99%)</option>
+              <option value="none">Not Started (0%)</option>
+              <option value="with-ir">With IR</option>
+              <option value="without-ir">Without IR</option>
+            </select>
+            <select id="scopeSort" aria-label="Urutan">
+              <option value="orig">Urutan asli (Sheet)</option>
+              <option value="pct-desc">Progress: tinggi → rendah</option>
+              <option value="pct-asc">Progress: rendah → tinggi</option>
+              <option value="name">Nama job (A–Z)</option>
+            </select>
+            <span class="col-toggles" aria-label="Kolom yang ditampilkan">
+              <label><input type="checkbox" id="colIr" checked> IR</label>
+              <label><input type="checkbox" id="colKind" checked> Jenis</label>
+              <label><input type="checkbox" id="colBar" checked> Progress bar</label>
+            </span>
+          </div>
+          <div id="jobList"></div>
+          <p class="note" id="scopeEmpty" hidden>Tidak ada job yang cocok dengan pencarian / filter.</p>
+          <form id="addJobForm" class="add-form" hidden>
+            <h3 style="margin:0 0 8px">+ Tambah Job</h3>
+            <div class="form-row">
+              <label>IR <input id="addJobIr" type="text" autocomplete="off" placeholder="opsional"></label>
+              <label>Nama Job * <input id="addJobName" type="text" autocomplete="off" placeholder="Contoh: Install Final Drive Rh" required></label>
+              <label>Jenis
+                <select id="addJobKind">
+                  <option value="plan">Plan Job</option>
+                  <option value="additional">Additional (Non-Plan)</option>
+                </select>
+              </label>
+              <label>Status awal (%)
+                <input id="addJobStatus" type="number" min="0" max="100" value="0">
+              </label>
+              <button id="addJobBtn" type="submit" class="primary">Tambah Job</button>
+            </div>
+            <p id="addJobMsg" class="note" style="margin:8px 0 0"></p>
+          </form>
+        </article>
+      </section>
+
+      <!-- ===== Tab: Schedule ===== -->
+      <section class="tab-panel" id="tab-schedule" role="tabpanel" hidden>
+        <article class="card">
+          <div class="card-head"><h3>Jadwal Shutdown — Timeline Proyek</h3><span class="note">Timeline tingkat proyek (Start → Est. Finish → Actual Finish). Tidak ada tanggal per job di data sumber, jadi tidak ada Gantt per job.</span></div>
+          <div id="timelineWrap"></div>
+          <table class="report-table" style="margin-top:16px"><tbody id="scheduleDetailRows"></tbody></table>
+          <div class="grid12" style="margin-top:12px">
+            <div class="card span4 inner"><div class="l">Waktu berjalan (kalender)</div><div class="v" id="elapsedVal">–</div><div class="note">Dari Start sampai hari ini — waktu kalender, bukan progress pekerjaan.</div></div>
+            <div class="card span4 inner"><div class="l">Sisa waktu ke Est. Finish</div><div class="v" id="remainingVal">–</div><div class="note">Dari hari ini sampai Est. Finish — waktu kalender, bukan progress pekerjaan.</div></div>
+            <div class="card span4 inner"><div class="l">Planned Duration (otomatis)</div><div class="v" id="durationVal">–</div><div class="note">Duration = Est. Finish − Start Date, dibulatkan ke jam.</div></div>
+          </div>
+          <div id="editInfoWrap" class="add-form" hidden>
+            <button id="editInfoBtn" type="button" class="btn">Edit Info &amp; Jadwal</button>
+            <button id="deleteShutdownBtn" type="button" class="btn danger">Hapus Shutdown</button>
+            <p id="deleteShutdownMsg" class="note" style="margin:8px 0 0"></p>
+            <form id="editInfoForm" hidden>
+              <h3 style="margin:12px 0 8px">Edit Info &amp; Jadwal</h3>
+              <div class="form-row">
+                <label>Judul <input id="editTitle" type="text" autocomplete="off" placeholder="Contoh: Tandem &amp; Final Drive"></label>
+                <label>Model <input id="editModel" type="text" autocomplete="off" placeholder="Contoh: 14M"></label>
+                <label>Unit Number <input id="editUnitNumber" type="text" disabled> <small class="note" style="font-weight:400">Unit Number tidak bisa diubah (kunci shutdown).</small></label>
+                <label>SN Unit <input id="editSn" type="text" autocomplete="off"></label>
+                <label>HM <input id="editHm" type="number" min="0" step="any"></label>
+                <label>HM Unit <input id="editHmUnit" type="number" min="0" step="any"></label>
+                <label>Date Report <input id="editDateReport" type="date"></label>
+                <label>Start Date <input id="editStart" type="datetime-local"></label>
+                <label>Est. Finish <input id="editEstFinish" type="datetime-local"></label>
+                <label>Actual Finish <input id="editActualFinish" type="datetime-local"></label>
+                <button type="submit" class="primary">Simpan</button>
+                <button id="editInfoCancel" type="button">Batal</button>
+              </div>
+              <p class="note" style="margin:8px 0 0">Duration otomatis dari Start Date &amp; Est. Finish, jadi tidak ada kolom Duration di sini.</p>
+              <p id="editInfoMsg" class="note" style="margin:8px 0 0"></p>
+            </form>
+          </div>
+        </article>
+      </section>
+
+      <!-- ===== Tab: Today Job ===== -->
+      <section class="tab-panel" id="tab-today" role="tabpanel" hidden>
+        <article class="card">
+          <div class="card-head"><h3>Today Job</h3><span class="note" id="todayTotal"></span></div>
+          <p class="note" style="margin-top:0">Daftar pekerjaan hari ini untuk shutdown yang dipilih. Total di bawah adalah <b>jumlah durasi yang tercantum</b> (total listed duration) — bukan waktu kerja yang sudah berjalan.</p>
+          <table class="report-table">
+            <thead><tr><th>Today Job</th><th>Duration (Hours)</th></tr></thead>
+            <tbody id="todayJobRows"><tr><td>–</td><td>–</td></tr></tbody>
+            <tfoot><tr><td style="text-align:right">Total listed duration</td><td id="todayJobTotal">0</td></tr></tfoot>
+          </table>
+          <form id="todayJobForm" class="add-form" hidden>
+            <h3 style="margin:0 0 8px">+ Tambah Today Job</h3>
+            <div class="form-row">
+              <label>Nama Today Job * <input id="todayJobName" type="text" autocomplete="off" placeholder="Contoh: Install Final Drive Rh" required style="min-width:260px"></label>
+              <label>Duration (jam) <input id="todayJobDuration" type="number" min="0" step="any" placeholder="0"></label>
+              <button type="submit" class="primary">Tambah</button>
+            </div>
+            <p id="todayJobMsg" class="note" style="margin:8px 0 0"></p>
+          </form>
+        </article>
+      </section>
+
+      <!-- ===== Tab: Problem / Pending ===== -->
+      <section class="tab-panel" id="tab-problem" role="tabpanel" hidden>
+        <article class="card">
+          <div class="card-head"><h3>Problem / Pending</h3><span class="pill" id="problemStatusPill">—</span></div>
+          <table class="report-table">
+            <thead><tr><th>Problem / Pending</th><th>Duration (Hours)</th></tr></thead>
+            <tbody><tr><td id="problemText">–</td><td id="problemDuration">–</td></tr></tbody>
+            <tfoot><tr><td style="text-align:right">Total Delay</td><td id="totalDelay">0</td></tr></tfoot>
+          </table>
+          <dl class="kv-list" id="problemMeta"></dl>
+          <p class="note">Status penyelesaian: data sumber tidak punya kolom “resolved / critical” — masalah yang masih tercantum di Sheet dianggap <b>Pending</b> (amber). Merah hanya dipakai untuk critical yang terkonfirmasi, dan saat ini tidak ada penanda critical di data.</p>
+          <form id="problemForm" class="add-form" hidden>
+            <h3 style="margin:0 0 8px">Edit Problem / Pending &amp; Delay</h3>
+            <div class="form-row">
+              <label>Problem / Pending <input id="ppText" type="text" autocomplete="off" placeholder="Contoh: Waiting Quot &amp; Recommended Part From TU" style="min-width:260px"></label>
+              <label>Duration (jam) <input id="ppDuration" type="number" min="0" step="any" placeholder="0"></label>
+              <label>Total Delay (jam) <input id="ppTotalDelay" type="number" min="0" step="any" placeholder="0"></label>
+              <button type="submit" class="primary">Simpan</button>
+            </div>
+            <p id="problemMsg" class="note" style="margin:8px 0 0"></p>
+          </form>
+        </article>
+      </section>
+
+      <!-- ===== Tab: Report Center ===== -->
+      <section class="tab-panel" id="tab-report" role="tabpanel" hidden>
+        <article class="card">
+          <div class="card-head"><h3>Report Center</h3><span class="note">Preview, PNG, dan Excel memakai data shutdown yang sama dengan dashboard.</span></div>
+          <div class="report-controls">
+            <label>Judul Report <input id="shotTitle" type="text" autocomplete="off" placeholder="Contoh: GR3050 REPLACE FINAL DRIVE RH"></label>
+            <label>Report Date <input id="reportDateInput" type="date"></label>
+            <label>Mode Report
+              <select id="reportMode">
+                <option value="full">Mode B — Full Shutdown Report (lengkap + Scope)</option>
+                <option value="summary">Mode A — Executive Summary (tanpa Scope)</option>
+              </select>
+            </label>
+            <label>Ukuran PNG
+              <select id="pngSize">
+                <option value="1920">Standar — 1920 px</option>
+                <option value="2560">High-res — 2560 px</option>
+              </select>
+            </label>
+          </div>
+          <div class="report-actions">
+            <button id="shotBtn" type="button" class="btn btn-accent">Simpan PNG</button>
+            <button id="excelBtn" type="button" class="btn">Download Excel (.xlsx)</button>
+            <button id="printBtn" type="button" class="btn">Print / Save as PDF</button>
+          </div>
+          <p id="shotMsg" class="note" style="margin:8px 0 0"></p>
+          <p class="note">Judul default = “&lt;Unit&gt; &lt;Judul Shutdown&gt;” huruf besar; judul yang sudah diketik tidak pernah ditimpa. Export PNG memakai rendering report khusus (bukan DOM dashboard) — tema gelap/terang tidak mengubah warna report. Report Date di atas hanya mengubah tanggal yang tampil di header report; data jadwal tetap dari Sheet.</p>
+        </article>
+        <article class="card">
+          <div class="card-head"><h3>Preview Report</h3><span class="note" id="reportPreviewNote"></span></div>
+          <div class="report-preview-scroll">
+            <div id="reportPreview" aria-label="Preview report"></div>
+          </div>
+        </article>
+      </section>
+
+      <p class="foot-note" id="pageFooter">Shutdown DT2445 &amp; GR3050 · Sumber data utama: Google Sheet “Shutdown DT2445”</p>
+    </main>
+  </div>
+</div>
+
+<!-- Dialog: Shutdown Baru -->
 <dialog id="newShutdownDialog">
   <form id="newShutdownForm" method="dialog">
     <h3 style="margin-top:0">+ Shutdown Baru</h3>
-    <p style="color:var(--muted)">Shutdown baru langsung tersimpan ke Google Sheet. Unit Number jadi kuncinya, misal GR3060.</p>
+    <p class="note">Shutdown baru langsung tersimpan ke Google Sheet. Unit Number jadi kuncinya, misal GR3060.</p>
     <div class="dialog-grid">
       <label>Model <input id="nsModel" type="text" autocomplete="off" placeholder="Contoh: 14M"></label>
       <label>Unit Number * <input id="nsUnitNumber" type="text" autocomplete="off" placeholder="Contoh: GR3060" required></label>
@@ -221,10 +362,10 @@
       <label>HM Unit <input id="nsHmUnit" type="number" min="0" step="any"></label>
       <label>Date Report <input id="nsDateReport" type="date"></label>
       <label>Start Date <input id="nsStart" type="datetime-local"></label>
-      <label>Duration (jam) <input id="nsDuration" type="number" min="0" step="any"> <small style="color:var(--muted)">Otomatis dari Start &amp; Est. Finish — ubah angka ini kalau mau Est. Finish ikut berubah.</small></label>
+      <label>Duration (jam) <input id="nsDuration" type="number" min="0" step="any"> <small class="note">Otomatis dari Start &amp; Est. Finish — ubah angka ini kalau mau Est. Finish ikut berubah.</small></label>
       <label>Est. Finish <input id="nsEstFinish" type="datetime-local"></label>
     </div>
-    <p id="newShutdownMsg" style="color:var(--muted);font-size:13px"></p>
+    <p id="newShutdownMsg" class="note"></p>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button value="cancel" formnovalidate>Batal</button>
       <button id="nsSubmit" class="primary" value="ok">Buat Shutdown</button>
@@ -232,12 +373,13 @@
   </form>
 </dialog>
 
+<!-- Dialog: PIN -->
 <dialog id="pinDialog">
   <form method="dialog">
     <h3 style="margin-top:0">Masukkan PIN Update</h3>
-    <p style="color:var(--muted)">PIN hanya dipakai untuk sekali sesi ini dan tidak disimpan di file situs.</p>
+    <p class="note">PIN hanya dipakai untuk sekali sesi ini dan tidak disimpan di file situs. PIN dicek di server Apps Script saat menyimpan, bukan saat membuka kunci.</p>
     <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" aria-label="PIN update">
-    <p id="pinError" style="color:#dc2626" hidden>PIN salah atau server belum merespons. Coba lagi.</p>
+    <p id="pinError" style="color:#EF4444" hidden>PIN salah atau server belum merespons. Coba lagi.</p>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button value="cancel" formnovalidate>Batal</button>
       <button id="pinSubmit" class="primary" value="ok">Buka Kunci</button>
@@ -245,7 +387,15 @@
   </form>
 </dialog>
 
+<!-- Theme popover (mekanisme sama dengan hub) -->
+<div class="theme-pop" id="themePop" hidden>
+  <h4>Theme Settings</h4>
+  <button class="theme-opt" data-theme-opt="dark" type="button">Dark</button>
+  <button class="theme-opt" data-theme-opt="light" type="button">Light</button>
+</div>
+
 <script src="config.js"></script>
-<script src="app.js"></script>
+<script src="report.js?v=20261203a"></script>
+<script src="app.js?v=20261203a"></script>
 </body>
 </html>

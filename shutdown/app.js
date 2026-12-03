@@ -1,16 +1,28 @@
-/* Shutdown public site — DT2445 & GR3050.
- * Reads data.json (shutdowns array; legacy single-shutdown shape is
- * also accepted). If APPS_SCRIPT_URL is set, it can fetch live data
- * for the selected shutdown (?action=get&shutdownKey=...) and post
- * updates with the shutdown key so the server can tell DT2445 jobs
- * from GR3050 jobs. PIN is held only in memory for this browser
- * session (never written to a file, localStorage, or the repo).
+/* Shutdown Control Center — JSS (redesign 2026-12-03).
+ * Data layer dipertahankan dari app.js lama (baca data.json, live GET
+ * Apps Script, 8 aksi POST PIN-gated, PIN hanya di memori sesi).
+ * Yang berubah: render() — dashboard baru bertab (Overview / Scope /
+ * Schedule / Today Job / Problem / Report Center) dengan konteks
+ * shutdown terpilih yang sama di semua tab. Report (preview/PNG/Excel)
+ * dipindah ke report.js sebagai komponen khusus.
+ * Progress = rata-rata equal-weight % job, Math.round (BUKAN rasio
+ * jumlah selesai). Duration otomatis = Est. Finish − Start.
  */
 let DATA = null;
 let shutdowns = [];
 let currentKey = "DT2445";
 let unlocked = false;
 let sessionPin = "";
+let lastSyncAt = null;
+let lastSyncLive = false;
+let lastReportKey = "";
+/* Judul report: true = pengguna sudah mengetik sendiri di #shotTitle.
+ * Selama false, judul mengikuti shutdown yang dipilih (default baru
+ * saat ganti shutdown); kalau true, ketikan pengguna tidak pernah
+ * ditimpa — termasuk saat ganti shutdown (verifikasi 2026-12-03:
+ * tanpa ini, judul default DT2445 ikut ke report GR3050 + nama file
+ * PNG-nya, padahal isi report sudah GR3050). */
+let shotTitleDirty = false;
 const CFG = window.SHUTDOWN_CONFIG || { APPS_SCRIPT_URL: "" };
 
 function fmtDate(s) {
@@ -68,6 +80,60 @@ function normalise(data) {
     jobs: Array.isArray(s.jobs) ? s.jobs : []
   }));
 }
+function escHtml(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function fmtHours(h) {
+  if (h === null || h === undefined || isNaN(h)) return "–";
+  const sign = h < 0 ? "−" : "";
+  const abs = Math.abs(Math.round(h));
+  const d = Math.floor(abs / 24), hh = abs % 24;
+  if (d > 0) return sign + d + " hari " + hh + " jam";
+  return sign + abs + " jam";
+}
+
+/* ---------- Tema (mekanisme sama dengan hub) ---------- */
+function getTheme() { try { return localStorage.getItem("hub-theme") || "dark"; } catch (e) { return "dark"; } }
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  try { localStorage.setItem("hub-theme", t); } catch (e) {}
+  const b = document.getElementById("themeBtn");
+  if (b) b.textContent = t === "dark" ? "☾" : "☀";
+  document.querySelectorAll(".theme-opt").forEach(x => x.classList.toggle("active", x.dataset.themeOpt === t));
+}
+function toggleTheme() { applyTheme(getTheme() === "dark" ? "light" : "dark"); }
+
+/* ---------- Tabs (konteks shutdown terpilih TIDAK pernah direset) ---------- */
+let activeTab = "overview";
+function showTab(name) {
+  if (!document.getElementById("tab-" + name)) name = "overview";
+  activeTab = name;
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll(".tab-panel").forEach(p => { p.hidden = (p.id !== "tab-" + name); });
+  try { history.replaceState(null, "", "#/" + name); } catch (e) {}
+  if (name === "report") renderReportPreview(current(), reportOpts());
+}
+function tabFromHash() {
+  const m = (location.hash || "").match(/^#\/(\w+)/);
+  return m ? m[1] : "overview";
+}
+
+/* ---------- Sync ---------- */
+function setSyncNote(text, live) {
+  const note = document.getElementById("syncNote");
+  if (note) { note.textContent = text; note.classList.toggle("live", !!live); }
+  const st = document.getElementById("syncText");
+  if (st) st.textContent = text;
+  const mini = document.getElementById("syncMini");
+  if (mini) mini.textContent = text;
+  const dot = document.getElementById("syncDot");
+  if (dot) dot.className = "sync-dot" + (live ? " live" : " part");
+  const lu = document.getElementById("lastUpdate");
+  if (lu) lu.textContent = lastSyncAt
+    ? "Update terakhir: " + lastSyncAt.toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    : "—";
+  lastSyncLive = !!live;
+}
 
 async function loadData() {
   const note = document.getElementById("syncNote");
@@ -75,12 +141,12 @@ async function loadData() {
     const res = await fetch("data.json", { cache: "no-store" });
     DATA = await res.json();
   } catch (e) {
-    note.textContent = "Gagal memuat data.json. Periksa apakah file data.json ada di folder yang sama.";
+    setSyncNote("Gagal memuat data.json. Periksa apakah file data.json ada di folder yang sama.", false);
     return;
   }
   shutdowns = normalise(DATA);
   if (!shutdowns.length) {
-    note.textContent = "data.json tidak berisi shutdown apa pun.";
+    setSyncNote("data.json tidak berisi shutdown apa pun.", false);
     return;
   }
   currentKey = DATA.default_shutdown_key || shutdowns[0].key;
@@ -96,9 +162,8 @@ async function loadData() {
 // Total Delay (kolom Q) dibaca dari tab Shutdowns; kalau live
 // kosong, nilai dipertahankan dari snapshot data.json.
 async function fetchLiveAll() {
-  const note = document.getElementById("syncNote");
   if (!CFG.APPS_SCRIPT_URL) {
-    note.textContent = "Live sync belum aktif — menampilkan snapshot data.json. Update tersimpan lokal saja sampai APPS_SCRIPT_URL di config.js diisi setelah deploy Apps Script.";
+    setSyncNote("Live sync belum aktif — menampilkan snapshot data.json. Update tersimpan lokal saja sampai APPS_SCRIPT_URL di config.js diisi setelah deploy Apps Script.", false);
     return false;
   }
   try {
@@ -122,15 +187,16 @@ async function fetchLiveAll() {
         currentKey = "";
       }
       buildSelector();
-      note.textContent = shutdowns.length
+      lastSyncAt = new Date();
+      setSyncNote(shutdowns.length
         ? "Live sync aktif: data dibaca dari Google Sheet."
-        : "Live sync aktif: tidak ada shutdown di Sheet — buat baru lewat + Shutdown Baru.";
+        : "Live sync aktif: tidak ada shutdown di Sheet — buat baru lewat + Shutdown Baru.", true);
       return true;
     }
-    note.textContent = "Apps Script merespons tapi data live tidak tersedia — menampilkan snapshot data.json.";
+    setSyncNote("Apps Script merespons tapi data live tidak tersedia — menampilkan snapshot data.json.", false);
     return false;
   } catch (e) {
-    note.textContent = "Live sync belum aktif / Apps Script tidak merespons — menampilkan snapshot data.json. Isi APPS_SCRIPT_URL di config.js setelah deploy Apps Script.";
+    setSyncNote("Live sync belum aktif / Apps Script tidak merespons — menampilkan snapshot data.json. Isi APPS_SCRIPT_URL di config.js setelah deploy Apps Script.", false);
     return false;
   }
 }
@@ -140,14 +206,13 @@ function buildSelector() {
   // Label memakai Unit Number (DT2445), bukan Key Sheet-nya
   // ("DT2445-1") — value tetap key agar cocok dengan kolom Sheet.
   sel.innerHTML = shutdowns.map(s =>
-    `<option value="${s.key}">${s.unit.unit_number} — ${s.unit.model} (${s.jobs.length} job)</option>`).join("");
+    `<option value="${escHtml(s.key)}">${escHtml(s.unit.unit_number)} — ${escHtml(s.unit.model)} (${s.jobs.length} job)</option>`).join("");
   sel.value = currentKey;
 }
 
 async function fetchLive() {
-  const note = document.getElementById("syncNote");
   if (!CFG.APPS_SCRIPT_URL) {
-    note.textContent = "Live sync belum aktif — menampilkan snapshot data.json. Update tersimpan lokal saja sampai APPS_SCRIPT_URL di config.js diisi setelah deploy Apps Script.";
+    setSyncNote("Live sync belum aktif — menampilkan snapshot data.json. Update tersimpan lokal saja sampai APPS_SCRIPT_URL di config.js diisi setelah deploy Apps Script.", false);
     return;
   }
   try {
@@ -166,13 +231,42 @@ async function fetchLive() {
         if (live.unit) cur.unit = live.unit;
         if (live.schedule) cur.schedule = live.schedule;
       }
-      note.textContent = "Live sync aktif: data dibaca dari Google Sheet.";
+      lastSyncAt = new Date();
+      setSyncNote("Live sync aktif: data dibaca dari Google Sheet.", true);
     } else {
-      note.textContent = "Apps Script merespons tapi data live tidak tersedia — menampilkan snapshot data.json.";
+      setSyncNote("Apps Script merespons tapi data live tidak tersedia — menampilkan snapshot data.json.", false);
     }
   } catch (e) {
-    note.textContent = "Live sync belum aktif / Apps Script tidak merespons — menampilkan snapshot data.json. Isi APPS_SCRIPT_URL di config.js setelah deploy Apps Script.";
+    setSyncNote("Live sync belum aktif / Apps Script tidak merespons — menampilkan snapshot data.json. Isi APPS_SCRIPT_URL di config.js setelah deploy Apps Script.", false);
   }
+}
+
+/* ---------- Render ---------- */
+function jobCounts(jobs) {
+  return {
+    done: jobs.filter(j => j.status >= 100).length,
+    part: jobs.filter(j => j.status > 0 && j.status < 100).length,
+    none: jobs.filter(j => j.status <= 0).length
+  };
+}
+function todayTotalHours(today) {
+  return (today || []).reduce((a, t) => {
+    const d = typeof t === "object" ? Number(t.duration_hours ?? t.duration ?? 0) : 0;
+    return a + (isNaN(d) ? 0 : d);
+  }, 0);
+}
+function reportOpts() {
+  const titleEl = document.getElementById("shotTitle");
+  const dateEl = document.getElementById("reportDateInput");
+  const modeEl = document.getElementById("reportMode");
+  const sizeEl = document.getElementById("pngSize");
+  return {
+    mode: modeEl ? modeEl.value : "full",
+    title: titleEl ? titleEl.value : "",
+    reportDate: dateEl ? dateEl.value : "",
+    pngWidth: sizeEl ? Number(sizeEl.value) : 1920,
+    liveNote: lastSyncLive ? "Live dari Google Sheet" : "Snapshot data.json"
+  };
 }
 
 function render() {
@@ -181,15 +275,19 @@ function render() {
     // Empty state: tidak ada shutdown sama sekali (misal yang
     // terakhir baru dihapus). Kosongkan tampilan, jangan biarkan
     // report shutdown lama tertinggal di layar.
-    document.title = "Belum ada shutdown | DH";
+    document.title = "Belum ada shutdown | ECIEL OPS";
     document.getElementById("reportTitle").textContent = "Belum ada shutdown";
     document.getElementById("reportSubtitle").textContent = "Buat shutdown baru lewat + Shutdown Baru di atas (butuh PIN).";
+    document.getElementById("crumbs").textContent = "Operations Overview / JSS Shutdown / —";
     document.getElementById("shutdownSelect").value = "";
-    document.getElementById("scopeTitle").textContent = "2 Scope of Job";
+    document.getElementById("projectMeta").innerHTML = "";
+    document.getElementById("kpiGrid").innerHTML = "";
+    document.getElementById("scopeTitle").textContent = "Scope of Job";
     document.getElementById("pageFooter").textContent = "Belum ada shutdown · Sumber data utama: Google Sheet “Shutdown DT2445”";
-    document.getElementById("unitRow").innerHTML = "<td>–</td><td>–</td><td>–</td><td>–</td>";
-    document.getElementById("unitGrid").innerHTML = "";
+    document.getElementById("unitRows").innerHTML = "";
     document.getElementById("scheduleRows").innerHTML = "";
+    document.getElementById("scheduleDetailRows").innerHTML = "";
+    document.getElementById("timelineWrap").innerHTML = '<div class="empty">Belum ada shutdown.</div>';
     document.getElementById("totalPct").textContent = "–";
     document.getElementById("totalBar").style.width = "0%";
     document.getElementById("totalText").textContent = "Belum ada shutdown — buat baru lewat + Shutdown Baru.";
@@ -204,9 +302,22 @@ function render() {
     document.getElementById("problemDuration").textContent = "–";
     document.getElementById("totalDelay").textContent = "0";
     document.getElementById("todayJobRows").innerHTML = "<tr><td>–</td><td>–</td></tr>";
+    document.getElementById("todayJobTotal").textContent = "0 jam";
+    document.getElementById("todayTotal").textContent = "—";
+    document.getElementById("scopeCount").textContent = "";
+    document.getElementById("ovProgressNote").textContent = "";
+    document.getElementById("elapsedVal").textContent = "–";
+    document.getElementById("remainingVal").textContent = "–";
+    document.getElementById("durationVal").textContent = "–";
+    const pill0 = document.getElementById("problemStatusPill");
+    pill0.textContent = "—"; pill0.className = "pill";
+    document.getElementById("problemMeta").innerHTML = "";
     document.getElementById("jobList").innerHTML =
-      "<p style=\"color:var(--muted)\">Belum ada shutdown. Buat shutdown baru lewat tombol + Shutdown Baru di atas (butuh PIN).</p>";
-    renderShotScope();
+      "<p class=\"note\">Belum ada shutdown. Buat shutdown baru lewat tombol + Shutdown Baru di atas (butuh PIN).</p>";
+    document.getElementById("ovProblem").innerHTML = '<p class="note">Belum ada shutdown.</p>';
+    document.getElementById("ovToday").innerHTML = '<p class="note">Belum ada shutdown.</p>';
+    document.getElementById("ovScope").innerHTML = "";
+    renderReportPreview(null, reportOpts());
     setShotTitleDefault();
     refreshAddUI();
     return;
@@ -214,44 +325,56 @@ function render() {
   const u = cur.unit, s = cur.schedule, jobs = cur.jobs || [];
   const pp = cur.problemPending || { text: "", duration_hours: null };
   const today = cur.todayJobs || [];
+  const total = avg(jobs);
+  const { done, part, none } = jobCounts(jobs);
+  const dur = autoDurationHours(s);
+  const tTotal = todayTotalHours(today);
 
-  document.title = (cur.title || ("Shutdown " + cur.key)) + " | DH";
+  document.title = (cur.title || ("Shutdown " + cur.key)) + " | ECIEL OPS";
   document.getElementById("reportTitle").textContent = cur.title || ("Shutdown " + cur.key);
   document.getElementById("reportSubtitle").textContent =
     "Unit " + u.model + " · " + u.unit_number + " · SN " + u.sn_unit;
+  document.getElementById("crumbs").textContent =
+    "Operations Overview / JSS Shutdown / " + u.unit_number;
   document.getElementById("shutdownSelect").value = cur.key;
-  document.getElementById("scopeTitle").textContent = "2 Scope of Job " + u.unit_code;
+  document.getElementById("scopeTitle").textContent = "Scope of Job " + u.unit_code;
   document.getElementById("pageFooter").textContent =
     "Shutdown " + cur.key + " · Date Report " + fmtDateOnly(s.date_report) +
     " · Sumber data utama: Google Sheet “Shutdown DT2445”";
 
-  document.getElementById("unitRow").innerHTML =
-    `<td>${u.model}</td><td>${u.unit_number}</td><td>${u.sn_unit}</td><td>${u.hm}</td>`;
-  document.getElementById("unitGrid").innerHTML = [
-    ["HM Unit", u.hm_unit],
-    ["Unit Code", u.unit_code]
-  ].map(([k, v]) => `<div class="kv"><b>${k}</b><span>${v}</span></div>`).join("");
+  // Project meta chips (semua dari data — tidak ada yang hardcode)
+  const projStatus = total >= 100 ? "Selesai" : done > 0 || part > 0 ? "Berjalan" : "Belum mulai";
+  document.getElementById("projectMeta").innerHTML = [
+    ["Equipment No", u.unit_number],
+    ["Model", u.model],
+    ["Judul", cur.title || ("Shutdown " + cur.key)],
+    ["Total Job", jobs.length + " job"],
+    ["Progress", total + "%"],
+    ["Status", projStatus]
+  ].map(([k, v]) => `<span class="chip">${escHtml(k)}: <b>${escHtml(String(v))}</b></span>`).join("");
 
-  document.getElementById("scheduleRows").innerHTML = [
-    ["Date Report", fmtDateOnly(s.date_report)],
-    ["Unit Code", u.unit_code],
-    ["HM Unit", u.hm_unit],
-    ["Start Date", fmtDate(s.start_datetime)],
-    ["Duration", (autoDurationHours(s) ?? "–") + " jam"],
-    ["Est. Finish", fmtDate(s.est_finish_datetime)],
-    ["Actual Finish", s.actual_finish_datetime ? fmtDate(s.actual_finish_datetime) : "–"]
-  ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+  // KPI Overview — 8 kartu, semua dari data nyata
+  const kpis = [
+    ["Overall Progress", total + "%", "rata-rata % semua job", "var(--module)"],
+    ["Total Plan Jobs", String(jobs.length), "job di Scope of Job", "var(--module)"],
+    ["Completed", String(done), "job 100%", "var(--green)"],
+    ["In Progress", String(part), "job 1–99%", "var(--accent)"],
+    ["Not Started", String(none), "job 0%", "var(--dim)"],
+    ["Planned Duration", dur === null || dur === undefined ? "–" : dur + " jam", "Est. Finish − Start (otomatis)", "var(--info)"],
+    ["Total Delay", (s.total_delay ?? 0) + " jam", "Problem / Pending", "var(--accent)"],
+    ["Estimated Finish", fmtDate(s.est_finish_datetime), "target manual", "var(--teal)"]
+  ];
+  document.getElementById("kpiGrid").innerHTML = kpis.map(([l, v, sub, c]) =>
+    `<div class="kpi" style="--kc:${c}"><div class="l">${escHtml(l)}</div><div class="v">${escHtml(v)}</div><div class="s">${escHtml(sub)}</div></div>`).join("");
 
-  const total = avg(jobs);
-  const done = jobs.filter(j => j.status >= 100).length;
-  const part = jobs.filter(j => j.status > 0 && j.status < 100).length;
-  const none = jobs.filter(j => j.status <= 0).length;
+  // Overall progress + donut (donut = JUMLAH job, bukan rata-rata %)
   document.getElementById("totalPct").textContent = total + "%";
   document.getElementById("totalBar").style.width = total + "%";
   document.getElementById("totalText").textContent = `${done} selesai · ${part} berjalan · ${none} belum mulai · dari ${jobs.length} Plan Job`;
+  document.getElementById("ovProgressNote").textContent = jobs.length + " job · rata-rata " + total + "%";
   document.getElementById("donutText").textContent = total + "%";
   const C = 2 * Math.PI * 48;
-  const seg = (n) => (n / jobs.length) * C;
+  const seg = (n) => jobs.length ? (n / jobs.length) * C : 0;
   const dDone = document.getElementById("donutDone"), dPart = document.getElementById("donutPart"), dNone = document.getElementById("donutNone");
   dDone.setAttribute("stroke-dasharray", `${seg(done)} ${C - seg(done)}`);
   dPart.setAttribute("stroke-dasharray", `${seg(part)} ${C - seg(part)}`);
@@ -262,21 +385,77 @@ function render() {
   document.getElementById("legPart").textContent = `Berjalan 1–99% — ${part} job`;
   document.getElementById("legNone").textContent = `Belum mulai 0% — ${none} job`;
 
-  document.getElementById("problemText").textContent = pp.text || "–";
-  document.getElementById("problemDuration").textContent =
-    (pp.duration_hours === null || pp.duration_hours === undefined || pp.duration_hours === "") ? "–" : pp.duration_hours;
-  document.getElementById("totalDelay").textContent = (s.total_delay ?? 0) + "";
+  // Unit Information — HM dan HM Unit keduanya ditampilkan dengan
+  // label aslinya (artinya tidak terdokumentasi — jangan digabung).
+  const kv = (k, v) => `<tr><td>${escHtml(k)}</td><td>${escHtml(String(v ?? "–"))}</td></tr>`;
+  document.getElementById("unitRows").innerHTML =
+    kv("Model", u.model) + kv("Unit Number", u.unit_number) + kv("SN Unit", u.sn_unit) +
+    kv("HM", u.hm) + kv("HM Unit", u.hm_unit) + kv("Unit Code", u.unit_code);
+  const schedRows = [
+    ["Date Report", fmtDateOnly(s.date_report)],
+    ["Start Date", fmtDate(s.start_datetime)],
+    ["Duration", (dur ?? "–") + " jam"],
+    ["Est. Finish", fmtDate(s.est_finish_datetime)],
+    ["Actual Finish", s.actual_finish_datetime ? fmtDate(s.actual_finish_datetime) : "–"]
+  ];
+  document.getElementById("scheduleRows").innerHTML =
+    schedRows.map(([k, v]) => `<tr><td>${escHtml(k)}</td><td>${escHtml(v)}</td></tr>`).join("");
+  document.getElementById("scheduleDetailRows").innerHTML =
+    [["Date Report", fmtDateOnly(s.date_report)], ["Unit Code", u.unit_code], ["HM Unit", u.hm_unit],
+     ["Start Date", fmtDate(s.start_datetime)], ["Duration", (dur ?? "–") + " jam"],
+     ["Est. Finish", fmtDate(s.est_finish_datetime)],
+     ["Actual Finish", s.actual_finish_datetime ? fmtDate(s.actual_finish_datetime) : "–"]]
+    .map(([k, v]) => `<tr><td>${escHtml(k)}</td><td>${escHtml(v)}</td></tr>`).join("");
 
+  // Timeline proyek + elapsed / remaining (waktu kalender saja)
+  renderTimeline(cur);
+  const now = Date.now();
+  const startMs = s.start_datetime ? new Date(s.start_datetime).getTime() : NaN;
+  const estMs = s.est_finish_datetime ? new Date(s.est_finish_datetime).getTime() : NaN;
+  document.getElementById("elapsedVal").textContent =
+    isNaN(startMs) ? "–" : (now < startMs ? "Belum mulai" : fmtHours((now - startMs) / 3600000));
+  document.getElementById("remainingVal").textContent =
+    isNaN(estMs) ? "–" : (now > estMs ? "Lewat Est. Finish " + fmtHours((now - estMs) / 3600000) : fmtHours((estMs - now) / 3600000));
+  document.getElementById("durationVal").textContent = (dur ?? "–") + (dur === null || dur === undefined ? "" : " jam");
+
+  // Problem / Pending
+  const ppDurMissing = pp.duration_hours === null || pp.duration_hours === undefined || pp.duration_hours === "";
+  document.getElementById("problemText").textContent = pp.text || "–";
+  document.getElementById("problemDuration").textContent = ppDurMissing ? "durasi belum dicatat" : String(pp.duration_hours);
+  document.getElementById("totalDelay").textContent = (s.total_delay ?? 0) + "";
+  const pill = document.getElementById("problemStatusPill");
+  if (pp.text) { pill.textContent = "Pending"; pill.className = "pill pending"; }
+  else { pill.textContent = "Tidak ada problem"; pill.className = "pill clear"; }
+  document.getElementById("problemMeta").innerHTML = [
+    ["Related Job", "— (tidak ada kolom terkait di data sumber)"],
+    ["Duration", ppDurMissing ? "durasi belum dicatat" : pp.duration_hours + " jam"],
+    ["Total Delay", (s.total_delay ?? 0) + " jam"],
+    ["Resolution Status", pp.text ? "Pending" : "Tidak ada problem"]
+  ].map(([k, v]) => `<div><dt>${escHtml(k)}</dt><dd>${escHtml(String(v))}</dd></div>`).join("");
+  document.getElementById("ovProblem").innerHTML = pp.text
+    ? `<p style="margin:0 0 6px"><b>${escHtml(pp.text)}</b></p><p class="note" style="margin:0">Duration: ${ppDurMissing ? "durasi belum dicatat" : escHtml(String(pp.duration_hours)) + " jam"} · Total Delay: ${s.total_delay ?? 0} jam · Status: Pending</p>`
+    : '<p class="note" style="margin:0">Tidak ada Problem / Pending yang tercantum.</p>';
+
+  // Today Job (+ total listed duration — jumlah durasi tercantum saja)
   document.getElementById("todayJobRows").innerHTML = today.length
     ? today.map(t => {
         const name = typeof t === "string" ? t : (t.name || t.job || "");
-        const dur = typeof t === "object" ? (t.duration_hours ?? t.duration ?? "–") : "–";
+        const durV = typeof t === "object" ? (t.duration_hours ?? t.duration ?? "–") : "–";
         const del = unlocked
           ? ` <button type="button" class="today-del" data-today-name="${escHtml(name)}" title="Hapus Today Job ini">✕</button>`
           : "";
-        return `<tr><td>${escHtml(name)}${del}</td><td>${dur}</td></tr>`;
+        return `<tr><td>${escHtml(name)}${del}</td><td>${escHtml(String(durV))}</td></tr>`;
       }).join("")
     : `<tr><td>–</td><td>–</td></tr>`;
+  document.getElementById("todayJobTotal").textContent = tTotal + " jam";
+  document.getElementById("todayTotal").textContent = today.length + " Today Job · total listed duration " + tTotal + " jam";
+  document.getElementById("ovToday").innerHTML = today.length
+    ? `<ul style="margin:0;padding-left:18px">${today.map(t => {
+        const name = typeof t === "string" ? t : (t.name || t.job || "");
+        const durV = typeof t === "object" ? (t.duration_hours ?? t.duration ?? "–") : "–";
+        return `<li>${escHtml(name)} — ${escHtml(String(durV))} jam</li>`;
+      }).join("")}</ul><p class="note" style="margin:8px 0 0">Total listed duration: ${tTotal} jam</p>`
+    : '<p class="note" style="margin:0">Tidak ada Today Job.</p>';
   document.querySelectorAll(".today-del").forEach(b =>
     b.addEventListener("click", () => deleteTodayJob(b.dataset.todayName)));
 
@@ -293,25 +472,136 @@ function render() {
   const editForm = document.getElementById("editInfoForm");
   if (editForm && !editForm.hidden && !editForm.contains(document.activeElement)) fillEditInfoForm();
 
-  document.getElementById("jobList").innerHTML = jobs.map((j) => `
-    <article class="job" data-id="${j.id}">
-      <div class="job-head"><span><strong>${j.id}. ${j.name}</strong>${j.ir ? `<span class="ir">${j.ir}</span>` : ""}</span>
+  // Scope preview (Overview): 5 job pertama + sisanya diringkas
+  const preview = jobs.slice(0, 5);
+  document.getElementById("ovScope").innerHTML = jobs.length
+    ? `<table class="report-table"><thead><tr><th>No</th><th>IR</th><th>Job</th><th>Status</th></tr></thead><tbody>${
+        preview.map(j => `<tr><td>${j.id}</td><td>${escHtml(j.ir || "–")}</td><td>${escHtml(j.name)}</td><td><span class="status ${statusClass(j.status)}">${j.status}%</span></td></tr>`).join("")
+      }</tbody></table>${jobs.length > 5 ? `<p class="note" style="margin:8px 0 0">+ ${jobs.length - 5} job lagi — buka tab Scope of Job untuk daftar lengkap.</p>` : ""}`
+    : '<p class="note" style="margin:0">Belum ada job.</p>';
+
+  renderJobs();
+  // Report Center: Report Date mengikuti shutdown yang dipilih
+  // (hanya di-reset saat ganti shutdown, bukan saat render biasa).
+  if (lastReportKey !== cur.key) {
+    lastReportKey = cur.key;
+    const rd = document.getElementById("reportDateInput");
+    if (rd) rd.value = (s.date_report || "").slice(0, 10);
+    // Judul default ikut ganti shutdown — kecuali pengguna sudah
+    // mengetik judul sendiri (shotTitleDirty). Kosongkan dulu supaya
+    // setShotTitleDefault() di bawah mengisi default shutdown baru.
+    if (!shotTitleDirty) {
+      const ti = document.getElementById("shotTitle");
+      if (ti) ti.value = "";
+    }
+  }
+  renderReportPreview(cur, reportOpts());
+  document.getElementById("reportPreviewNote").textContent =
+    (reportOpts().mode === "summary" ? "Mode A — Executive Summary" : "Mode B — Full Shutdown Report") + " · " + u.unit_number + " · " + total + "%";
+  setShotTitleDefault();
+  refreshAddUI();
+}
+
+/* Timeline tingkat proyek: Start → Report Date → Est. Finish →
+ * Actual Finish (jika ada). TIDAK ada Gantt per job — data sumber
+ * tidak punya tanggal per job. Fill = waktu kalender yang berjalan. */
+function renderTimeline(cur) {
+  const wrap = document.getElementById("timelineWrap");
+  const s = cur.schedule;
+  const startMs = s.start_datetime ? new Date(s.start_datetime).getTime() : NaN;
+  const estMs = s.est_finish_datetime ? new Date(s.est_finish_datetime).getTime() : NaN;
+  const repMs = s.date_report ? new Date(s.date_report.length > 10 ? s.date_report : s.date_report + "T00:00:00").getTime() : NaN;
+  const actMs = s.actual_finish_datetime ? new Date(s.actual_finish_datetime).getTime() : NaN;
+  if (isNaN(startMs) || isNaN(estMs) || estMs <= startMs) {
+    wrap.innerHTML = '<div class="empty">Timeline tidak bisa digambar — Start / Est. Finish tidak lengkap atau tidak valid.</div>';
+    return;
+  }
+  let endMs = estMs;
+  if (!isNaN(actMs) && actMs > endMs) endMs = actMs;
+  const pos = (ms) => Math.max(0, Math.min(100, (ms - startMs) / (endMs - startMs) * 100));
+  const now = Date.now();
+  const fillPct = Math.max(0, Math.min(100, (now - startMs) / (endMs - startMs) * 100));
+  const marker = (ms, cls, label, sub) => {
+    const p = pos(ms);
+    // Marker di ujung (0% / 100%) tidak boleh terpotong: label rata kiri/
+    // kanan supaya tetap di dalam kartu (verifikasi 2026-12-03: label
+    // Start & Est. Finish terpotong 51px di kedua sisi).
+    const edge = p <= 0 ? " edge-l" : p >= 100 ? " edge-r" : "";
+    return `<div class="timeline-marker ${cls}${edge}" style="left:${p}%"><div class="mk"></div><b>${escHtml(label)}</b><span>${escHtml(sub)}</span></div>`;
+  };
+  wrap.innerHTML = `<div class="timeline" role="img" aria-label="Timeline proyek">
+    <div class="timeline-track"><div class="timeline-fill" style="width:${fillPct}%" title="Waktu kalender berjalan"></div></div>
+    ${marker(startMs, "", "Start", fmtDate(s.start_datetime))}
+    ${!isNaN(repMs) ? marker(repMs, "report", "Report Date", fmtDateOnly(s.date_report)) : ""}
+    ${marker(estMs, "", "Est. Finish", fmtDate(s.est_finish_datetime))}
+    ${!isNaN(actMs) ? marker(actMs, "actual", "Actual Finish", fmtDate(s.actual_finish_datetime)) : ""}
+    <div class="timeline-ends"><span>${escHtml(fmtDate(s.start_datetime))}</span><span>${escHtml(fmtDate(s.est_finish_datetime))}</span></div>
+  </div>
+  <p class="note" style="margin:6px 0 0">Garis biru = waktu kalender yang sudah berjalan dari Start sampai hari ini — bukan progress pekerjaan (progress pekerjaan = rata-rata % job di atas).</p>`;
+}
+
+/* ---------- Scope of Job: search / filter / sort / kolom ---------- */
+function scopeFilteredJobs() {
+  const cur = current();
+  const jobs = (cur && cur.jobs) || [];
+  const q = (document.getElementById("scopeSearch").value || "").trim().toLowerCase();
+  const f = document.getElementById("scopeFilter").value;
+  const sort = document.getElementById("scopeSort").value;
+  let list = jobs.filter(j => {
+    if (q && !(String(j.name || "").toLowerCase().includes(q) || String(j.ir || "").toLowerCase().includes(q))) return false;
+    if (f === "done") return j.status >= 100;
+    if (f === "part") return j.status > 0 && j.status < 100;
+    if (f === "none") return j.status <= 0;
+    if (f === "with-ir") return !!(j.ir || "").trim();
+    if (f === "without-ir") return !(j.ir || "").trim();
+    return true;
+  });
+  if (sort === "pct-desc") list = [...list].sort((a, b) => b.status - a.status);
+  else if (sort === "pct-asc") list = [...list].sort((a, b) => a.status - b.status);
+  else if (sort === "name") list = [...list].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  // "orig": urutan asli dari Sheet (id 1..n) — jangan di-sort ulang.
+  return list;
+}
+function renderJobs() {
+  const host = document.getElementById("jobList");
+  const cur = current();
+  const jobs = (cur && cur.jobs) || [];
+  const list = scopeFilteredJobs();
+  const showIr = document.getElementById("colIr").checked;
+  const showKind = document.getElementById("colKind").checked;
+  const showBar = document.getElementById("colBar").checked;
+  document.getElementById("scopeCount").textContent =
+    list.length + " dari " + jobs.length + " job" + (list.length !== jobs.length ? " (difilter)" : "");
+  document.getElementById("scopeEmpty").hidden = list.length > 0;
+  host.innerHTML = list.map((j) => `
+    <article class="job${showIr ? "" : " hide-col-ir"}${showKind ? "" : " hide-col-kind"}${showBar ? "" : " hide-col-bar"}" data-id="${j.id}">
+      <div class="job-head" data-toggle="${j.id}" title="Klik untuk detail"><span><strong>${j.id}. ${escHtml(j.name)}</strong>${j.ir ? `<span class="ir">${escHtml(j.ir)}</span>` : ""}<span class="kind-tag">${j.kind === "additional" ? "Additional" : "Plan"}</span></span>
       <span class="status ${statusClass(j.status)}">${j.status}%</span></div>
       <div class="job-bar"><div style="width:${j.status}%;background:${statusColor(j.status)}"></div></div>
+      <div class="job-detail" hidden>
+        <dl>
+          <div><dt>No. Urut</dt><dd>${j.id} dari ${jobs.length}</dd></div>
+          <div><dt>IR</dt><dd>${escHtml(j.ir || "–")}</dd></div>
+          <div><dt>Jenis</dt><dd>${j.kind === "additional" ? "Additional (Non-Plan)" : "Plan Job"}</dd></div>
+          <div><dt>Status</dt><dd>${j.status}% — ${j.status >= 100 ? "Selesai" : j.status <= 0 ? "Belum mulai" : "Berjalan"}</dd></div>
+        </dl>
+        <p style="margin:8px 0 0">Tidak ada tanggal / durasi / remark per job di data sumber — hanya nama, IR, jenis, dan status %.</p>
+      </div>
       <div class="controls">
-        <input type="range" min="0" max="100" step="5" value="${j.status}" data-role="slider" ${unlocked ? "" : "disabled"} aria-label="Status ${j.name}">
-        <input type="number" min="0" max="100" value="${j.status}" data-role="number" ${unlocked ? "" : "disabled"} aria-label="Angka status ${j.name}">
+        <input type="range" min="0" max="100" step="5" value="${j.status}" data-role="slider" ${unlocked ? "" : "disabled"} aria-label="Status ${escHtml(j.name)}">
+        <input type="number" min="0" max="100" value="${j.status}" data-role="number" ${unlocked ? "" : "disabled"} aria-label="Angka status ${escHtml(j.name)}">
         <span class="quick">${[0, 25, 50, 75, 100].map(v => `<button type="button" data-quick="${v}" ${unlocked ? "" : "disabled"}>${v}%</button>`).join("")}</span>
         <button type="button" class="primary" data-save="${j.id}" ${unlocked ? "" : "disabled"}>Simpan</button>
       </div>
-      <p class="save-msg" style="margin:6px 0 0;color:var(--muted);font-size:13px"></p>
+      <p class="save-msg"></p>
     </article>`).join("");
 
-  document.querySelectorAll(".job").forEach((card) => {
+  host.querySelectorAll(".job").forEach((card) => {
     const slider = card.querySelector('[data-role="slider"]');
     const num = card.querySelector('[data-role="number"]');
     const badge = card.querySelector(".status");
     const bar = card.querySelector(".job-bar > div");
+    const detail = card.querySelector(".job-detail");
     const sync = (v) => {
       v = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
       slider.value = v; num.value = v;
@@ -322,11 +612,8 @@ function render() {
     num.addEventListener("change", () => sync(num.value));
     card.querySelectorAll("[data-quick]").forEach(b => b.addEventListener("click", () => sync(b.dataset.quick)));
     card.querySelector("[data-save]").addEventListener("click", () => saveJob(card, Number(num.value)));
+    card.querySelector(".job-head").addEventListener("click", () => { detail.hidden = !detail.hidden; });
   });
-
-  renderShotScope();
-  setShotTitleDefault();
-  refreshAddUI();
 }
 
 // Tambah Job / Shutdown Baru / Today Job / Problem hanya saat
@@ -343,6 +630,15 @@ function refreshAddUI() {
   if (pf) pf.hidden = !unlocked;
   const ew = document.getElementById("editInfoWrap");
   if (ew) ew.hidden = !unlocked;
+  const badge = document.getElementById("lockBadge");
+  if (badge) {
+    badge.textContent = unlocked ? "Terbuka — bisa update" : "Terkunci";
+    badge.className = "badge " + (unlocked ? "open" : "view");
+  }
+  const ls = document.getElementById("lockState");
+  if (ls) ls.textContent = unlocked
+    ? "Terbuka — bisa update. PIN dicek di server Apps Script, bukan di file publik."
+    : "Terkunci — lihat saja. Klik “Buka Kunci Update” dan masukkan PIN untuk mengubah data. PIN dicek di server Apps Script, bukan di file publik.";
 }
 
 /* ---------- Tambah Job & Shutdown Baru (via Apps Script) ---------- */
@@ -357,6 +653,7 @@ async function postToScript(body) {
 
 async function addJob(ev) {
   ev.preventDefault();
+  if (!unlocked) return;
   const msg = document.getElementById("addJobMsg");
   const nameInput = document.getElementById("addJobName");
   const name = nameInput.value.trim();
@@ -421,6 +718,7 @@ function autoDuration() {
 
 async function addShutdown(ev) {
   ev.preventDefault();
+  if (!unlocked) return;
   const msg = document.getElementById("newShutdownMsg");
   const unitNumber = document.getElementById("nsUnitNumber").value.trim();
   if (!unitNumber) { msg.textContent = "Unit Number wajib diisi."; return; }
@@ -450,8 +748,7 @@ async function addShutdown(ev) {
       render();
       document.getElementById("newShutdownDialog").close();
       document.getElementById("newShutdownForm").reset();
-      document.getElementById("syncNote").textContent =
-        "Shutdown " + out.key + " dibuat. Tambah job-nya di bawah daftar job.";
+      setSyncNote("Shutdown " + out.key + " dibuat. Tambah job-nya di tab Scope of Job.", true);
     } else {
       msg.textContent = "Gagal membuat shutdown: " + ((out && out.error) || "PIN salah / server menolak.");
     }
@@ -463,6 +760,7 @@ async function addShutdown(ev) {
 /* ---------- Tambah / Hapus Today Job & Edit Problem (via Apps Script) ---------- */
 async function addTodayJob(ev) {
   ev.preventDefault();
+  if (!unlocked) return;
   const msg = document.getElementById("todayJobMsg");
   const nameInput = document.getElementById("todayJobName");
   const name = nameInput.value.trim();
@@ -517,6 +815,7 @@ async function deleteTodayJob(name) {
 
 async function updateProblem(ev) {
   ev.preventDefault();
+  if (!unlocked) return;
   const msg = document.getElementById("problemMsg");
   if (!CFG.APPS_SCRIPT_URL) {
     msg.textContent = "Live sync belum aktif — edit Problem/Pending butuh Apps Script.";
@@ -574,6 +873,7 @@ function fillEditInfoForm() {
 
 async function updateShutdown(ev) {
   ev.preventDefault();
+  if (!unlocked) return;
   const msg = document.getElementById("editInfoMsg");
   if (!CFG.APPS_SCRIPT_URL) {
     msg.textContent = "Live sync belum aktif — edit Info & Jadwal butuh Apps Script.";
@@ -643,10 +943,7 @@ async function deleteShutdown() {
   }
 }
 
-/* ---------- Screenshot report (PNG landscape, auto-save) ---------- */
-function escHtml(s) {
-  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
+/* ---------- Judul report (default hanya kalau input kosong) ---------- */
 function defaultShotTitle() {
   const cur = current();
   if (!cur) return "";
@@ -656,465 +953,15 @@ function setShotTitleDefault() {
   const input = document.getElementById("shotTitle");
   if (input && !input.value.trim()) input.value = defaultShotTitle();
 }
-function renderShotScope() {
-  const body = document.getElementById("shotScopeBody");
-  if (!body) return;
-  const cur = current();
-  const jobs = (cur && cur.jobs) || [];
-  const half = Math.ceil(jobs.length / 2);
-  const halves = [jobs.slice(0, half), jobs.slice(half)];
-  body.innerHTML = halves.map(list => `
-    <table class="report-table shot-table">
-      <thead><tr><th>IR</th><th>Plan Job</th><th>Status</th></tr></thead>
-      <tbody>${list.map(j => `
-        <tr><td>${escHtml(j.ir || "–")}</td><td>${escHtml(j.name)}</td>
-        <td style="color:${statusColor(j.status)};font-weight:800">${j.status}%</td></tr>`).join("")}
-      </tbody>
-    </table>`).join("");
-}
-function shotModeOn() {
-  return document.body.classList.contains("shot-mode");
-}
-function setShotMode(on) {
-  const cur = current();
-  document.body.classList.toggle("shot-mode", on);
-  document.getElementById("shotBanner").hidden = !on;
-  document.getElementById("shotScope").hidden = !on;
-  document.getElementById("shotExit").hidden = !on;
-  document.getElementById("shotToggle").textContent = on ? "Mode Screenshot: Nyala" : "Mode Screenshot: Mati";
-  if (on && cur) {
-    const title = (document.getElementById("shotTitle").value.trim() || defaultShotTitle()).toUpperCase();
-    document.getElementById("shotBannerTitle").textContent = title;
-    document.getElementById("shotBannerSub").textContent =
-      "Unit " + cur.unit.model + " · " + cur.unit.unit_number + " · SN " + cur.unit.sn_unit +
-      " · Date Report " + fmtDateOnly(cur.schedule.date_report) + " · Progress " + avg(cur.jobs || []) + "%";
-    document.getElementById("shotMsg").textContent =
-      "Mode Screenshot nyala — tampilan bersih (tanpa tombol update). Pencet Simpan Screenshot buat download PNG landscape.";
-  } else {
-    document.getElementById("shotMsg").textContent = "";
-  }
-  renderShotScope();
-}
-function loadHtml2Canvas() {
-  if (window.html2canvas) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
-    s.onload = resolve;
-    s.onerror = () => reject(new Error("html2canvas gagal dimuat"));
-    document.head.appendChild(s);
-  });
-}
-function sanitiseFilename(title) {
-  return title.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "SHUTDOWN-REPORT";
-}
-async function saveScreenshot() {
-  const msg = document.getElementById("shotMsg");
-  // Selalu tangkap tampilan bersih: paksa Mode Screenshot nyala dulu.
-  // Jangan andalkan CSS `body.shot-mode ...` saja — html2canvas
-  // meng-clone dokumen dan kadang tidak menerapkan aturan itu, jadi
-  // UI edit disembunyikan juga dengan inline style tepat sebelum
-  // capture, lalu dikembalikan lagi sesudahnya. Mode Screenshot
-  // tetap dibiarkan NYALA sesudah save (keluar pakai tombol ← Kembali).
-  if (!shotModeOn()) setShotMode(true);
-  msg.textContent = "Menyiapkan screenshot…";
-  await new Promise(r => setTimeout(r, 400));
-  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-  // Pastikan lagi Mode Screenshot masih nyala — pengguna bisa saja
-  // sempat menekan tombol lain selama jeda muat html2canvas.
-  if (!shotModeOn()) setShotMode(true);
-  const jobList = document.getElementById("jobList");
-  const scopeHelp = document.getElementById("scopeHelp");
-  const prevJobListDisplay = jobList.style.display;
-  const prevScopeHelpDisplay = scopeHelp ? scopeHelp.style.display : "";
-  jobList.style.display = "none";
-  if (scopeHelp) scopeHelp.style.display = "none";
-  try {
-    await loadHtml2Canvas();
-  } catch (e) {
-    jobList.style.display = prevJobListDisplay;
-    if (scopeHelp) scopeHelp.style.display = prevScopeHelpDisplay;
-    msg.textContent = "Gagal memuat html2canvas (cek internet) — dibuka dialog print, pilih Save as PDF, Landscape.";
-    window.print();
-    return;
-  }
-  try {
-    const canvas = await window.html2canvas(document.getElementById("reportSheet"), {
-      scale: 2, backgroundColor: "#ffffff", useCORS: true
-    });
-    const title = (document.getElementById("shotTitle").value.trim() || defaultShotTitle());
-    const date = new Date().toISOString().slice(0, 10);
-    const filename = sanitiseFilename(title) + "_" + date + ".png";
-    const a = document.createElement("a");
-    a.href = canvas.toDataURL("image/png");
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    msg.textContent = "Tersimpan: " + filename + " — cek folder Downloads, tinggal kirim ke boss. Mode Screenshot masih nyala; pencet ← Kembali buat balik.";
-  } catch (e) {
-    msg.textContent = "Screenshot gagal (" + (e && e.message ? e.message : "error") + ") — coba lagi, atau pakai print (Ctrl+P, Landscape).";
-  } finally {
-    jobList.style.display = prevJobListDisplay;
-    if (scopeHelp) scopeHelp.style.display = prevScopeHelpDisplay;
-  }
-}
 
-/* ---------- Download Excel (.xlsx) — client-side, tanpa PIN ----------
- * SheetJS Community Edition tidak bisa menulis style sel (font, fill,
- * border diabaikan saat write), jadi export ini pakai ExcelJS 4.4.0
- * yang mendukung styling penuh di browser.
- */
-function loadExcelJS() {
-  if (window.ExcelJS) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
-    s.onload = resolve;
-    s.onerror = () => reject(new Error("ExcelJS gagal dimuat"));
-    document.head.appendChild(s);
-  });
-}
-function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-// Fallback kalau CDN ExcelJS gagal: unduh daftar job sebagai CSV.
-function downloadJobsCsv(cur, date) {
-  const jobs = cur.jobs || [];
-  const esc = (v) => {
-    const s = String(v ?? "");
-    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  };
-  const lines = [["IR", "Job Name", "Kind", "Status (%)"]];
-  jobs.forEach(j => lines.push([j.ir || "", j.name || "", j.kind === "additional" ? "Additional" : "Plan", Number(j.status || 0)]));
-  lines.push(["", "TOTAL (rata-rata)", "", avg(jobs)]);
-  const csv = lines.map(r => r.map(esc).join(",")).join("\n");
-  const filename = sanitiseFilename(cur.unit.unit_number + "-JOBS") + "_" + date + ".csv";
-  downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), filename);
-  return filename;
-}
-// Warna sama seperti web: biru header tabel, hijau 100%, merah 0%, oranye 1–99%.
-const XL_BLUE = "2563EB";
-const XL_BLUE_DARK = "1E3A8A";
-const XL_GREY = "6B7280";
-const XL_LINE = "D1D5DB";
-function xlThinBorder() {
-  const side = { style: "thin", color: { argb: "FF" + XL_LINE } };
-  return { top: side, left: side, bottom: side, right: side };
-}
-function xlFill(hex) {
-  return { type: "pattern", pattern: "solid", fgColor: { argb: "FF" + hex } };
-}
-function xlStatusFill(status) {
-  return xlFill(status >= 100 ? "16A34A" : status <= 0 ? "DC2626" : "EA580C");
-}
-// Baris header tabel: teks putih tebal di atas biru.
-function xlStyleHeaderRow(row, ncols) {
-  for (let c = 1; c <= ncols; c++) {
-    const cell = row.getCell(c);
-    cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
-    cell.fill = xlFill(XL_BLUE);
-    cell.border = xlThinBorder();
-    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
-  }
-}
-// Judul seksi ("1 Unit", "Progress Job", ...): biru tua tebal + garis bawah biru.
-function xlSectionRow(ws, rowNum, text) {
-  ws.mergeCells(rowNum, 1, rowNum, 6);
-  const cell = ws.getCell(rowNum, 1);
-  cell.value = text;
-  cell.font = { bold: true, size: 14, color: { argb: "FF" + XL_BLUE_DARK } };
-  cell.alignment = { vertical: "middle" };
-  for (let c = 1; c <= 6; c++) {
-    ws.getCell(rowNum, c).border = { bottom: { style: "medium", color: { argb: "FF" + XL_BLUE } } };
-  }
-  ws.getRow(rowNum).height = 22;
-}
-// Baris label: nilai — dipakai blok 1 Unit & jadwal & Progress.
-// Label di kolom A:B (merged), nilai di kolom C:F (merged).
-function xlLabelRow(ws, rowNum, label, value, boldValue) {
-  ws.mergeCells(rowNum, 1, rowNum, 2);
-  ws.mergeCells(rowNum, 3, rowNum, 6);
-  const lc = ws.getCell(rowNum, 1);
-  lc.value = label;
-  lc.font = { bold: true, size: 11 };
-  lc.alignment = { vertical: "middle" };
-  const vc = ws.getCell(rowNum, 3);
-  vc.value = value;
-  vc.font = { bold: !!boldValue, size: boldValue ? 16 : 11 };
-  vc.alignment = { vertical: "middle", wrapText: true };
-  for (let c = 1; c <= 6; c++) ws.getCell(rowNum, c).border = xlThinBorder();
-}
-// Tinggi baris untuk teks yang di-wrap: perkirakan jumlah baris dari
-// panjang teks vs lebar kolom (satuan karakter), minimal 1 baris.
-function xlWrappedHeight(text, widthChars) {
-  const len = String(text ?? "").length;
-  return Math.max(15, Math.ceil(len / Math.max(8, widthChars)) * 15);
-}
-// Bangun workbook Excel untuk shutdown yang sedang tampil.
-// Sheet "Report" cerminan report di layar, sheet "Jobs" daftar job + TOTAL.
-function buildExcelWorkbook(cur) {
-  const u = cur.unit, s = cur.schedule, jobs = cur.jobs || [];
-  const pp = cur.problemPending || { text: "", duration_hours: null };
-  const today = cur.todayJobs || [];
-  const total = avg(jobs);
-  const done = jobs.filter(j => j.status >= 100).length;
-  const part = jobs.filter(j => j.status > 0 && j.status < 100).length;
-  const none = jobs.filter(j => j.status <= 0).length;
-
-  const wb = new ExcelJS.Workbook();
-  wb.creator = "Shutdown Report";
-  wb.created = new Date();
-
-  /* ----- Sheet "Report" ----- */
-  const ws = wb.addWorksheet("Report");
-  // A No/label (8) — B IR (14) — C Plan Job (30) — D SN Unit (22) — E Kind (14) — F Status (12)
-  // Kolom Plan Job di tabel Scope memakai C:D merged (52 karakter),
-  // jadi nama job terpanjang pun muat satu baris, tidak terpotong.
-  ws.columns = [
-    { width: 8 }, { width: 14 }, { width: 30 }, { width: 22 }, { width: 14 }, { width: 12 }
-  ];
-  ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
-  ws.pageMargins = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 };
-  ws.views = [{ state: "frozen", ySplit: 2 }];
-
-  let r = 1;
-  // Judul + subjudul: masing-masing SATU sel merged (dulu subjudul
-  // terpecah jadi dua sel sehingga tampil terpotong).
-  ws.mergeCells(r, 1, r, 6);
-  const titleCell = ws.getCell(r, 1);
-  titleCell.value = (cur.key + " " + (cur.title || "")).trim().toUpperCase();
-  titleCell.font = { bold: true, size: 16, color: { argb: "FF" + XL_BLUE_DARK } };
-  titleCell.alignment = { vertical: "middle" };
-  ws.getRow(r).height = 24;
-  r++;
-  ws.mergeCells(r, 1, r, 6);
-  const subCell = ws.getCell(r, 1);
-  subCell.value = "Unit " + u.model + " · " + u.unit_number + " · SN " + u.sn_unit + " · Date Report " + fmtDateOnly(s.date_report) + " · Progress " + total + "%";
-  subCell.font = { size: 11, color: { argb: "FF" + XL_GREY } };
-  subCell.alignment = { vertical: "middle" };
-  ws.getRow(r).height = 18;
-  r++;
-  r++; // baris kosong
-
-  // 1 Unit
-  xlSectionRow(ws, r, "1 Unit"); r++;
-  ws.mergeCells(r, 1, r, 2); ws.getCell(r, 1).value = "Model";
-  ws.getCell(r, 3).value = "Unit Number";
-  ws.getCell(r, 4).value = "SN Unit";
-  ws.mergeCells(r, 5, r, 6); ws.getCell(r, 5).value = "HM";
-  xlStyleHeaderRow(ws.getRow(r), 6); r++;
-  ws.mergeCells(r, 1, r, 2); ws.getCell(r, 1).value = u.model;
-  ws.getCell(r, 3).value = u.unit_number;
-  ws.getCell(r, 4).value = u.sn_unit;
-  ws.mergeCells(r, 5, r, 6); ws.getCell(r, 5).value = (u.hm ?? "–");
-  for (let c = 1; c <= 6; c++) {
-    const cell = ws.getCell(r, c);
-    cell.border = xlThinBorder();
-    cell.font = { size: 11 };
-    cell.alignment = { vertical: "middle", wrapText: true };
-  }
-  r++;
-  xlLabelRow(ws, r, "HM Unit", u.hm_unit ?? "–"); r++;
-  xlLabelRow(ws, r, "Unit Code", u.unit_code ?? "–"); r++;
-  r++; // baris kosong
-  xlLabelRow(ws, r, "Date Report", fmtDateOnly(s.date_report)); r++;
-  xlLabelRow(ws, r, "Unit Code", u.unit_code ?? "–"); r++;
-  xlLabelRow(ws, r, "HM Unit", u.hm_unit ?? "–"); r++;
-  xlLabelRow(ws, r, "Start Date", fmtDate(s.start_datetime)); r++;
-  xlLabelRow(ws, r, "Duration", (autoDurationHours(s) ?? "–") + " jam"); r++;
-  xlLabelRow(ws, r, "Est. Finish", fmtDate(s.est_finish_datetime)); r++;
-  xlLabelRow(ws, r, "Actual Finish", s.actual_finish_datetime ? fmtDate(s.actual_finish_datetime) : "–"); r++;
-  r++; // baris kosong
-
-  // Progress Job
-  xlSectionRow(ws, r, "Progress Job"); r++;
-  xlLabelRow(ws, r, "Progress Job", total + "%", true); r++;
-  xlLabelRow(ws, r, "Selesai 100%", done + " job"); r++;
-  xlLabelRow(ws, r, "Berjalan 1–99%", part + " job"); r++;
-  xlLabelRow(ws, r, "Belum mulai 0%", none + " job"); r++;
-  xlLabelRow(ws, r, "Total Job", jobs.length + " job");
-  ws.getCell(r, 1).font = { bold: true, size: 11 };
-  ws.getCell(r, 3).font = { bold: true, size: 11 };
-  r++;
-  r++; // baris kosong
-
-  // Problem/Pending
-  xlSectionRow(ws, r, "Problem/Pending"); r++;
-  ws.mergeCells(r, 1, r, 3); ws.getCell(r, 1).value = "Problem/Pending";
-  ws.mergeCells(r, 4, r, 6); ws.getCell(r, 4).value = "Duration (Hours)";
-  xlStyleHeaderRow(ws.getRow(r), 6); r++;
-  ws.mergeCells(r, 1, r, 3);
-  const ppCell = ws.getCell(r, 1);
-  ppCell.value = pp.text || "–";
-  ppCell.font = { size: 11 };
-  ppCell.alignment = { vertical: "middle", wrapText: true };
-  ws.mergeCells(r, 4, r, 6);
-  const ppDur = ws.getCell(r, 4);
-  ppDur.value = (pp.duration_hours === null || pp.duration_hours === undefined || pp.duration_hours === "") ? "–" : pp.duration_hours;
-  ppDur.font = { size: 11 };
-  ppDur.alignment = { vertical: "middle", horizontal: "center" };
-  for (let c = 1; c <= 6; c++) ws.getCell(r, c).border = xlThinBorder();
-  ws.getRow(r).height = xlWrappedHeight(ppCell.value, 52);
-  r++;
-  xlLabelRow(ws, r, "Total Delay", (s.total_delay ?? 0)); r++;
-  r++; // baris kosong
-
-  // Today Job
-  xlSectionRow(ws, r, "Today Job"); r++;
-  ws.mergeCells(r, 1, r, 3); ws.getCell(r, 1).value = "Today Job";
-  ws.mergeCells(r, 4, r, 6); ws.getCell(r, 4).value = "Duration (Hours)";
-  xlStyleHeaderRow(ws.getRow(r), 6); r++;
-  const todayRows = today.length ? today.map(t => {
-    const name = typeof t === "string" ? t : (t.name || t.job || "");
-    const dur = typeof t === "object" ? (t.duration_hours ?? t.duration ?? "–") : "–";
-    return [name, dur];
-  }) : [["–", "–"]];
-  todayRows.forEach(([name, dur]) => {
-    ws.mergeCells(r, 1, r, 3);
-    const nc = ws.getCell(r, 1);
-    nc.value = name;
-    nc.font = { size: 11 };
-    nc.alignment = { vertical: "middle", wrapText: true };
-    ws.mergeCells(r, 4, r, 6);
-    const dc = ws.getCell(r, 4);
-    dc.value = dur;
-    dc.font = { size: 11 };
-    dc.alignment = { vertical: "middle", horizontal: "center" };
-    for (let c = 1; c <= 6; c++) ws.getCell(r, c).border = xlThinBorder();
-    ws.getRow(r).height = xlWrappedHeight(name, 52);
-    r++;
-  });
-  r++; // baris kosong
-
-  // Scope of Job
-  xlSectionRow(ws, r, "Scope of Job"); r++;
-  const sh = ws.getRow(r);
-  sh.getCell(1).value = "No";
-  sh.getCell(2).value = "IR";
-  ws.mergeCells(r, 3, r, 4); sh.getCell(3).value = "Plan Job";
-  sh.getCell(5).value = "Kind";
-  sh.getCell(6).value = "Status (%)";
-  xlStyleHeaderRow(sh, 6);
-  ws.getRow(r).height = 30;
-  r++;
-  jobs.forEach(j => {
-    const row = ws.getRow(r);
-    row.getCell(1).value = j.id;
-    row.getCell(1).alignment = { vertical: "middle", horizontal: "center" };
-    row.getCell(2).value = j.ir || "";
-    row.getCell(2).alignment = { vertical: "middle", horizontal: "center" };
-    ws.mergeCells(r, 3, r, 4);
-    row.getCell(3).value = j.name;
-    row.getCell(3).alignment = { vertical: "middle", wrapText: true };
-    row.getCell(5).value = j.kind === "additional" ? "Additional" : "Plan";
-    row.getCell(5).alignment = { vertical: "middle", horizontal: "center" };
-    const st = Number(j.status || 0);
-    const sc = row.getCell(6);
-    sc.value = st;
-    sc.numFmt = '0"%"';
-    sc.fill = xlStatusFill(st);
-    sc.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
-    sc.alignment = { vertical: "middle", horizontal: "center" };
-    for (let c = 1; c <= 6; c++) {
-      const cell = row.getCell(c);
-      cell.border = xlThinBorder();
-      if (!cell.font) cell.font = { size: 11 };
-    }
-    ws.getRow(r).height = xlWrappedHeight(j.name, 52);
-    r++;
-  });
-  // TOTAL (rata-rata)
-  ws.mergeCells(r, 3, r, 4);
-  const totLabel = ws.getCell(r, 3);
-  totLabel.value = "TOTAL (rata-rata)";
-  totLabel.font = { bold: true, size: 11 };
-  totLabel.alignment = { vertical: "middle", horizontal: "right" };
-  const totVal = ws.getCell(r, 6);
-  totVal.value = total;
-  totVal.numFmt = '0"%"';
-  totVal.fill = xlStatusFill(total);
-  totVal.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
-  totVal.alignment = { vertical: "middle", horizontal: "center" };
-  for (let c = 1; c <= 6; c++) ws.getCell(r, c).border = xlThinBorder();
-
-  /* ----- Sheet "Jobs": satu baris per job + TOTAL ----- */
-  const wj = wb.addWorksheet("Jobs");
-  wj.columns = [
-    { width: 6 }, { width: 14 }, { width: 55 }, { width: 14 }, { width: 12 }
-  ];
-  wj.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
-  wj.pageMargins = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 };
-  wj.views = [{ state: "frozen", ySplit: 1 }];
-  const jh = wj.addRow(["No", "IR", "Plan Job", "Kind", "Status (%)"]);
-  xlStyleHeaderRow(jh, 5);
-  jobs.forEach(j => {
-    const row = wj.addRow([j.id, j.ir || "", j.name, j.kind === "additional" ? "Additional" : "Plan", Number(j.status || 0)]);
-    row.getCell(1).alignment = { vertical: "middle", horizontal: "center" };
-    row.getCell(2).alignment = { vertical: "middle", horizontal: "center" };
-    row.getCell(3).alignment = { vertical: "middle", wrapText: true };
-    row.getCell(4).alignment = { vertical: "middle", horizontal: "center" };
-    const sc = row.getCell(5);
-    sc.numFmt = '0"%"';
-    sc.fill = xlStatusFill(Number(j.status || 0));
-    sc.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
-    sc.alignment = { vertical: "middle", horizontal: "center" };
-    for (let c = 1; c <= 5; c++) {
-      const cell = row.getCell(c);
-      cell.border = xlThinBorder();
-      if (!cell.font) cell.font = { size: 11 };
-    }
-    row.height = xlWrappedHeight(j.name, 55);
-  });
-  const jt = wj.addRow(["", "", "TOTAL (rata-rata)", "", total]);
-  jt.getCell(3).font = { bold: true, size: 11 };
-  jt.getCell(3).alignment = { vertical: "middle", horizontal: "right" };
-  const jts = jt.getCell(5);
-  jts.numFmt = '0"%"';
-  jts.fill = xlStatusFill(total);
-  jts.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
-  jts.alignment = { vertical: "middle", horizontal: "center" };
-  for (let c = 1; c <= 5; c++) jt.getCell(c).border = xlThinBorder();
-
-  return wb;
-}
-async function downloadExcel() {
-  const msg = document.getElementById("shotMsg");
-  const cur = current();
-  if (!cur) { msg.textContent = "Belum ada shutdown untuk diunduh."; return; }
-  const date = new Date().toISOString().slice(0, 10);
-  const filename = sanitiseFilename(cur.unit.unit_number + "-REPORT") + "_" + date + ".xlsx";
-  msg.textContent = "Menyiapkan file Excel…";
-  try {
-    await loadExcelJS();
-  } catch (e) {
-    const csvFile = downloadJobsCsv(cur, date);
-    msg.textContent = "Library Excel gagal dimuat (cek internet) — sebagai gantinya diunduh CSV: " + csvFile + " — cek folder Downloads.";
-    return;
-  }
-  try {
-    const wb = buildExcelWorkbook(cur);
-    const buf = await wb.xlsx.writeBuffer();
-    downloadBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), filename);
-    msg.textContent = "Tersimpan: " + filename + " — cek folder Downloads.";
-  } catch (e) {
-    msg.textContent = "Download Excel gagal (" + (e && e.message ? e.message : "error") + ") — coba lagi, atau periksa koneksi internet.";
-  }
-}
-
+/* ---------- Simpan satu job ---------- */
 function setSaveMsg(id, text) {
   const el = document.querySelector(`.job[data-id="${id}"] .save-msg`);
   if (el) el.textContent = text;
 }
 
 async function saveJob(card, value) {
+  if (!unlocked) return;
   const id = Number(card.dataset.id);
   const cur = current();
   const job = cur.jobs.find(j => j.id === id);
@@ -1144,16 +991,25 @@ async function saveJob(card, value) {
   }
 }
 
+/* ---------- Wiring ---------- */
 document.getElementById("shutdownSelect").addEventListener("change", async (ev) => {
   currentKey = ev.target.value;
   await fetchLive();
   render();
-  if (shotModeOn()) setShotMode(true);
 });
-document.getElementById("shotToggle").addEventListener("click", () => setShotMode(!shotModeOn()));
-document.getElementById("shotExit").addEventListener("click", () => setShotMode(false));
-document.getElementById("shotBtn").addEventListener("click", () => saveScreenshot());
-document.getElementById("excelBtn").addEventListener("click", () => downloadExcel());
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+document.querySelectorAll("[data-goto-tab]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.gotoTab)));
+document.getElementById("scopeSearch").addEventListener("input", renderJobs);
+document.getElementById("scopeFilter").addEventListener("change", renderJobs);
+document.getElementById("scopeSort").addEventListener("change", renderJobs);
+["colIr", "colKind", "colBar"].forEach(id => document.getElementById(id).addEventListener("change", renderJobs));
+document.getElementById("reportMode").addEventListener("change", () => renderReportPreview(current(), reportOpts()));
+document.getElementById("reportDateInput").addEventListener("change", () => renderReportPreview(current(), reportOpts()));
+document.getElementById("shotTitle").addEventListener("input", (ev) => { shotTitleDirty = ev.target.value.trim() !== ""; renderReportPreview(current(), reportOpts()); });
+document.getElementById("shotBtn").addEventListener("click", () => saveReportPng(current(), reportOpts()));
+document.getElementById("excelBtn").addEventListener("click", () => downloadExcel(current()));
+document.getElementById("printBtn").addEventListener("click", () => window.print());
+document.getElementById("refreshBtn").addEventListener("click", async () => { await fetchLiveAll(); render(); });
 document.getElementById("addJobForm").addEventListener("submit", (ev) => addJob(ev));
 document.getElementById("todayJobForm").addEventListener("submit", (ev) => addTodayJob(ev));
 document.getElementById("problemForm").addEventListener("submit", (ev) => updateProblem(ev));
@@ -1211,5 +1067,21 @@ document.getElementById("lockBtn").addEventListener("click", () => {
   document.getElementById("lockBtn").hidden = true;
   render();
 });
+/* Sidebar / tema (mekanisme sama dengan hub) */
+document.getElementById("collapseBtn").addEventListener("click", () => document.getElementById("app").classList.toggle("collapsed"));
+document.getElementById("menuBtn").addEventListener("click", () => document.getElementById("app").classList.toggle("nav-open"));
+document.getElementById("scrim").addEventListener("click", () => document.getElementById("app").classList.remove("nav-open"));
+document.getElementById("themeBtn").addEventListener("click", toggleTheme);
+document.getElementById("themeSettingsBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const pop = document.getElementById("themePop");
+  pop.hidden = !pop.hidden;
+});
+document.querySelectorAll(".theme-opt").forEach(b => b.addEventListener("click", () => {
+  applyTheme(b.dataset.themeOpt);
+  document.getElementById("themePop").hidden = true;
+}));
+applyTheme(getTheme());
+showTab(tabFromHash());
 
 loadData();

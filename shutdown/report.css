@@ -1,0 +1,72 @@
+/* ECIEL OPS — Dedicated report rendering (report.css).
+   WARNA REPORT TETAP, tidak pernah mengikuti tema dashboard
+   (dark/light). File ini memakai warna literal, bukan var(--...),
+   supaya toggle tema tidak mengubah report/PNG/Excel.
+   Dipakai oleh report.js untuk preview di Report Center DAN untuk
+   capture PNG (clone offscreen dengan lebar tetap 1920/2560px). */
+.rpt{
+  background:#FFFFFF;color:#0F172A;
+  font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.45;font-size:15px;
+  width:100%;max-width:1920px;margin:0 auto;
+  padding:36px 44px 28px;text-align:left;
+}
+.rpt *{box-sizing:border-box}
+.rpt-head{display:flex;gap:18px;align-items:center}
+.rpt-head img.rpt-logo{height:56px;width:auto;flex:0 0 auto}
+.rpt-head-titles{flex:1;min-width:0}
+.rpt-custom-title{font-size:26px;font-weight:800;line-height:1.2;color:#0F172A;text-transform:uppercase;overflow-wrap:break-word}
+.rpt-project-title{font-size:16px;font-weight:700;color:#087DB8;margin-top:2px}
+.rpt-project-sub{font-size:13.5px;color:#64748B;margin-top:2px}
+.rpt-divider{height:3px;background:#087DB8;border:0;margin:16px 0 18px}
+.rpt h2.rpt-sec{font-size:15px;font-weight:800;color:#087DB8;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #087DB8;padding-bottom:5px;margin:22px 0 10px}
+.rpt h2.rpt-sec:first-of-type{margin-top:0}
+/* Executive summary */
+.rpt-exec{display:flex;gap:20px;flex-wrap:wrap;align-items:center}
+.rpt-exec .rpt-big{font-size:52px;font-weight:800;line-height:1;color:#087DB8}
+.rpt-exec .rpt-bar{height:16px;background:#E2E8F0;border-radius:999px;overflow:hidden;margin-top:8px;width:260px;max-width:100%}
+.rpt-exec .rpt-bar>div{height:100%;background:#087DB8}
+.rpt-exec-stats{display:grid;grid-template-columns:repeat(3,minmax(120px,1fr));gap:10px;flex:1;min-width:280px}
+.rpt-stat{background:#F1F5F9;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px}
+.rpt-stat .l{font-size:11px;color:#64748B;text-transform:uppercase;letter-spacing:.5px}
+.rpt-stat .v{font-size:20px;font-weight:800;margin-top:2px;color:#0F172A}
+.rpt-stat .s{font-size:12px;color:#64748B;margin-top:1px}
+.rpt-dist{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.rpt-dist svg{width:120px;height:120px;flex:0 0 auto}
+.rpt-dist ul{list-style:none;margin:0;padding:0;font-size:13.5px}
+.rpt-dist li{margin:5px 0}
+.rpt-dist .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
+/* Two side-by-side panels */
+.rpt-panels{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.rpt table{width:100%;border-collapse:collapse;font-size:14px}
+.rpt table th{background:#087DB8;color:#fff;text-align:left;padding:8px 10px}
+.rpt table td{border:1px solid #E2E8F0;padding:8px 10px;vertical-align:top}
+.rpt table td:first-child{font-weight:600;width:38%}
+.rpt table.kv td:first-child{width:42%}
+.rpt table tfoot td{background:#F1F5F9;font-weight:700}
+.rpt .rpt-muted{color:#64748B;font-size:13px}
+.rpt .rpt-flag-amber{color:#B45309;font-weight:700}
+.rpt .rpt-flag-red{color:#DC2626;font-weight:700}
+/* Scope table: two columns side by side, alternating rows, wrap */
+.rpt-scope-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.rpt-scope-cols table th{background:#087DB8;color:#fff;text-align:left;padding:7px 9px;font-size:13px}
+.rpt-scope-cols table td{padding:7px 9px;font-size:13.5px;border:1px solid #E2E8F0;vertical-align:top;overflow-wrap:break-word}
+.rpt-scope-cols table td:first-child{width:8%;text-align:center;font-weight:600}
+.rpt-scope-cols table td:nth-child(2){width:16%}
+.rpt-scope-cols table td:nth-child(3){width:auto}
+.rpt-scope-cols table td:nth-child(4){width:14%;text-align:center;font-weight:800}
+.rpt-scope-cols tbody tr:nth-child(even) td{background:#F8FAFC}
+.rpt-scope-cols tbody tr:nth-child(odd) td{background:#FFFFFF}
+.rpt-pct-done{color:#16A34A}
+.rpt-pct-part{color:#D97706}
+.rpt-pct-none{color:#DC2626}
+.rpt-foot{margin-top:22px;padding-top:10px;border-top:1px solid #E2E8F0;font-size:12px;color:#64748B;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+/* Lebar tetap saat capture PNG: clone offscreen memakai class ini. */
+.rpt-capture{max-width:none}
+.rpt-capture.rpt-w1920{width:1920px}
+.rpt-capture.rpt-w2560{width:2560px}
+@media(max-width:900px){
+  .rpt{padding:24px 18px}
+  .rpt-panels,.rpt-scope-cols{grid-template-columns:1fr}
+  .rpt-custom-title{font-size:21px}
+}
