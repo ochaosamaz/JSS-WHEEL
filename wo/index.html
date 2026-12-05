@@ -812,7 +812,7 @@ function drillAttn(i){
 function renderAttention(list){
   const items = attentionItems(list);
   window._ATTN = items;
-  $("#navAttn").textContent = fmt(items.slice(2).reduce((s,i)=>s+i.n,0));
+  $("#navAttn").textContent = fmt(list.filter(w=>w.st==="AUTHORISED").length);
   const html = items.map((it, idx) =>
     '<div class="s3"><button class="att" onclick="drillAttn('+idx+')"><span class="ic" style="background:'+it.color+'22;color:'+it.color+'">'+it.icon+'</span><span><span class="t">'+it.title+'</span><br><span class="d">'+it.desc+'</span></span><span class="n">'+fmt(it.n)+'</span></button></div>').join("");
   $("#attnStrip").innerHTML = html;
