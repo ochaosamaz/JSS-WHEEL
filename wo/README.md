@@ -6,4 +6,4 @@ Data per 5 Des 2026 (snapshot MASTER_DATA_DASHBOARD.xlsx): 9.100 WO, 5.969 Autho
 
 Halaman publik ini view-only dan hanya menampilkan snapshot — upload data terbaru dilakukan lewat Muse.
 
-File: index.html memuat data dari data-full.json (9.100 WO + 4.879 IR, snapshot 5 Des 2026); data.json hanya ringkasan KPI untuk Panel Utama.
+File: index.html memuat data dari data-wo-a.json, data-wo-b.json, data-ir-a.json, data-ir-b.json (9.100 WO + 4.879 IR, snapshot 5 Des 2026 — dipecah 4 file karena batas ukuran push GitHub); data.json hanya ringkasan KPI untuk Panel Utama.

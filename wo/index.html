@@ -296,8 +296,8 @@ function irBadge(ir){return ir==="COMPLETE"?'<span class="badge b-green">IR COMP
 function priBadge(w){if(!w.pr)return '<span class="badge b-gray">—</span>';var cls=w.pr==="P1"?"b-red":(w.pr==="P2"?"b-amber":"b-blue");return '<span class="badge '+cls+'">'+esc(w.pr)+(w.pd?" · "+esc(w.pd):"")+"</span>";}
 
 /* ---------- load baked data ---------- */
-fetch("data-full.json").then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
-.then(function(d){DATA=d;init();})
+Promise.all(["data-wo-a.json","data-wo-b.json","data-ir-a.json","data-ir-b.json"].map(function(u){return fetch(u).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json();});}))
+.then(function(parts){var d={snapshot:"2026-12-05",wos:[],ir:{}};parts.forEach(function(x){if(x.wos)d.wos=d.wos.concat(x.wos);if(x.ir)Object.assign(d.ir,x.ir);if(x.snapshot)d.snapshot=x.snapshot;});DATA=d;init();})
 .catch(function(e){document.getElementById("loading").innerHTML="Gagal memuat data ("+esc(e.message)+"). Coba muat ulang halaman.";});
 
 function init(){
