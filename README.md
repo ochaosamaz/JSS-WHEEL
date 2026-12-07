@@ -6,7 +6,7 @@ Main menu hub for ecielbot.my.id (GitHub Pages, repo ochaosamaz/JSS-WHEEL, branc
 
 - `/` — Panel Utama (index.html + style.css): 3 cards
   - `./shutdown/` — Shutdown DT2445 & GR3050 (PIN-gated updates)
-  - `./inspection/` — Monitoring Daily Inspection, view-only
+  - `./inspection/` — Monitoring Backlog Wheel, view-only
   - `./staging/` — Staging Temuan WA, view-only
 - `CNAME` — `ecielbot.my.id`
 - `shutdown/` — copy of the shutdown site (index.html, app.js, style.css, config.js, data.json, README.md). NOTE: logo.png is NOT included in this snapshot (binary, cannot be pushed via the snapshot push tool) — `shutdown/index.html` references `logo.png` twice, so the logo will 404 in /shutdown/ until logo.png is uploaded separately by another method.

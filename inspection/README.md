@@ -1,6 +1,6 @@
-# Monitoring Daily Inspection — Public Site
+# Monitoring Backlog Wheel — Public Site
 
-Static website for Monitoring Daily Inspection | Operations Control.
+Static website for Monitoring Backlog Wheel | Operations Control.
 Display is view-only (no edit / login), except the PIN-gated
 "Update Data Harian" panel, which uploads the newest daily Excel
 to a Google Sheet via Apps Script (same pattern as the Shutdown

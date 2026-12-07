@@ -6,7 +6,7 @@
  * JANGAN menulis PIN di file ini. PIN hanya diketik pengguna di
  * browser saat membuka kunci upload, dan dicek server-side di
  * Apps Script (Script Properties UPDATE_PIN — PIN yang sama dengan
- * situs Shutdown / Monitoring Daily Inspection).
+ * situs Shutdown / Monitoring Backlog Wheel).
  */
 window.BSE_CONFIG = {
   APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbyDJS-Bm-sXkQ8miyxvwMAf6Gfl2TZofdX7FanOn81tL8Xgq8dY6bMqCuhD3ZEdRuiK5A/exec"

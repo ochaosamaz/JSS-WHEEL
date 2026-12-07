@@ -1,4 +1,4 @@
-/* Monitoring Daily Inspection — public site (redesign 2026-12-03).
+/* Monitoring Backlog Wheel — public site (redesign 2026-12-03).
  * Data: data.json snapshot, atau live dari Google Sheet via Apps Script
  * kalau APPS_SCRIPT_URL di config.js sudah diisi. Upload Excel harian:
  * PIN-gated, PIN dicek server-side di Apps Script (sama seperti situs
@@ -260,7 +260,7 @@ function parseInspectionWorkbook(XLSX,wb,filename){
   const ID_MONTHS=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
   // SUMMARY: KPI + tahun/bulan/week
   const sumRows=XLSX.utils.sheet_to_json(wb.Sheets["SUMMARY"]||{},{header:1,defval:null,raw:true});
-  let meta={title:"MONITORING DAILY INSPECTION | OPERATIONS CONTROL",year:2026,month:"November",week:44,
+  let meta={title:"MONITORING BACKLOG WHEEL | OPERATIONS CONTROL",year:2026,month:"November",week:44,
     totalFinding:0,totalIR:0,material:0,nonMaterial:0,executedWO:0,
     targetDaily:13,targetWeekly:94,targetMonthly:400,source:filename||"",snapshot:"",rows:0,orders:0,irOrders:0,unassignedGroups:0,generated:""};
   for(let i=0;i<sumRows.length;i++){

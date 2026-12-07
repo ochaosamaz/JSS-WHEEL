@@ -1,4 +1,4 @@
-/* Monitoring Daily Inspection — public site config.
+/* Monitoring Backlog Wheel — public site config.
  * Isi APPS_SCRIPT_URL dengan URL Web App Google Apps Script setelah
  * Code.gs di apps-script/ di-deploy. Biarkan "" sampai saat itu:
  * situs tetap jalan dari data.json lokal (snapshot), dan panel

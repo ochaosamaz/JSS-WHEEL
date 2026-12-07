@@ -1452,7 +1452,7 @@ function refreshUploadPanel() {
     if (lock) lock.hidden = false;
     if (form) form.hidden = true;
   } else if (!uploadUnlocked) {
-    st.textContent = (liveNote ? liveNote + " " : "") + "🔒 Terkunci — masukkan PIN untuk membuka upload. PIN sama dengan update Shutdown / Monitoring Daily Inspection.";
+    st.textContent = (liveNote ? liveNote + " " : "") + "🔒 Terkunci — masukkan PIN untuk membuka upload. PIN sama dengan update Shutdown / Monitoring Backlog Wheel.";
     if (ub) ub.disabled = false;
     if (lock) lock.hidden = false;
     if (form) form.hidden = true;

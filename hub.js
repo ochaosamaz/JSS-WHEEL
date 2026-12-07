@@ -264,7 +264,7 @@ async function loadLive() {
  * membaca view itu — tidak ada seksi yang membaca S langsung atau
  * menghitung ulang dari dataset lain, jadi angka snapshot dan live
  * tidak mungkin tercampur dalam satu tampilan.
- * Definisi findings = sama seperti halaman Inspection (app.js:640):
+ * Definisi findings = sama seperti halaman Backlog Wheel (app.js:640):
  * meta.totalFinding (distinct WO keseluruhan dari MASTER) bila ada,
  * fallback distinct WO dari lines. Diverifikasi langsung: di tiap
  * dataset, kedua cara ini menghasilkan angka yang sama (snapshot dan
@@ -356,8 +356,8 @@ function renderKPIs(v) {
   el.innerHTML =
     kpiCard("Active Shutdown Projects", shS ? fmtNum(shS.projects) : "—", shS ? shS.units.map(u => u.key).join(" • ") : "tidak tersedia", "JSS Shutdown", "#3B82F6", ICON.wrench, "./shutdown/") +
     kpiCard("Total Shutdown Jobs", shS ? fmtNum(shS.jobs) : "—", shS ? `${fmtNum(shS.done)} selesai (${shS.pct}%)` : "tidak tersedia", "JSS Shutdown", "#3B82F6", ICON.wrench, "./shutdown/") +
-    kpiCard("Daily Inspection Orders", inS ? fmtNum(inS.orders) : "—", inS ? `${fmtNum(inS.ir)} IR • ${fmtNum(inS.findings)} finding` : "tidak tersedia", "Daily Inspection", "#14B8A6", ICON.clip, "./inspection/") +
-    kpiCard("Inspection Findings", inS ? fmtNum(inS.findings) : "—", inS ? `WO distinct • ${inS.pctDone}% baris Done` : "tidak tersedia", "Daily Inspection", "#14B8A6", ICON.clip, "./inspection/") +
+    kpiCard("Backlog Wheel Orders", inS ? fmtNum(inS.orders) : "—", inS ? `${fmtNum(inS.ir)} IR • ${fmtNum(inS.findings)} finding` : "tidak tersedia", "Monitoring Backlog Wheel", "#14B8A6", ICON.clip, "./inspection/") +
+    kpiCard("Backlog Findings", inS ? fmtNum(inS.findings) : "—", inS ? `WO distinct • ${inS.pctDone}% baris Done` : "tidak tersedia", "Monitoring Backlog Wheel", "#14B8A6", ICON.clip, "./inspection/") +
     kpiCard("Staging Findings", st ? fmtNum(st.findings) : "—", st ? `${fmtNum(st.entries)} entri staging` : "tidak tersedia", "Staging Temuan WA", "#F59E0B", ICON.msg, "./staging/") +
     kpiCard("Daily Order Outstanding", bsS ? fmtM(bsS.outstanding) : "—", bsS ? `dari total ${fmtM(bsS.totalValue)} • ${fmtNum(bsS.orders)} order` : "tidak tersedia", "Daily Order BSE", "#8B5CF6", ICON.box, "./bse/");
 }
@@ -532,10 +532,10 @@ function renderAttention(v) {
   }
   if (ins) {
     const s = ins;
-    if (s.withoutPO) items.push({ sev: "amber", icon: ICON.warn, html: `<b>${fmtNum(s.withoutPO)} order Inspection</b> belum punya PO`, href: "./inspection/" });
-    if (s.waitingSupply) items.push({ sev: "amber", icon: ICON.clock, html: `<b>${fmtNum(s.waitingSupply)} order Inspection</b> menunggu supply (PO sudah ada, belum diterima)`, href: "./inspection/" });
-    if (s.overdueLines) items.push({ sev: "red", icon: ICON.warn, html: `<b>${fmtNum(s.overdueLines)} baris Inspection (${fmtNum(s.overduePOs)} PO)</b> ETA sudah lewat dan belum diterima`, href: "./inspection/" });
-    if (s.noIR) items.push({ sev: "blue", icon: ICON.clip, html: `<b>${fmtNum(s.noIR)} order Inspection</b> belum punya IR`, href: "./inspection/" });
+    if (s.withoutPO) items.push({ sev: "amber", icon: ICON.warn, html: `<b>${fmtNum(s.withoutPO)} order Backlog Wheel</b> belum punya PO`, href: "./inspection/" });
+    if (s.waitingSupply) items.push({ sev: "amber", icon: ICON.clock, html: `<b>${fmtNum(s.waitingSupply)} order Backlog Wheel</b> menunggu supply (PO sudah ada, belum diterima)`, href: "./inspection/" });
+    if (s.overdueLines) items.push({ sev: "red", icon: ICON.warn, html: `<b>${fmtNum(s.overdueLines)} baris Backlog Wheel (${fmtNum(s.overduePOs)} PO)</b> ETA sudah lewat dan belum diterima`, href: "./inspection/" });
+    if (s.noIR) items.push({ sev: "blue", icon: ICON.clip, html: `<b>${fmtNum(s.noIR)} order Backlog Wheel</b> belum punya IR`, href: "./inspection/" });
   }
   if (bse) {
     const s = bse;
@@ -568,8 +568,8 @@ function renderSources(v) {
   const ins = v.inspection;
   if (ins) {
     const s = ins;
-    rows.push(srcRow("Daily Inspection", s.source || "MASTER_INSPECTION_WHEEL.xlsx", fmtDate(s.snapshot), `${fmtNum(s.orders)} order • ${fmtNum(s.lines)} baris`, v.inspectionLive ? "Live" : "Snapshot", v.inspectionLive ? "live" : "snap"));
-  } else rows.push(srcRow("Daily Inspection", "data.json", "—", "—", "Tidak tersedia", "na"));
+    rows.push(srcRow("Monitoring Backlog Wheel", s.source || "MASTER_INSPECTION_WHEEL.xlsx", fmtDate(s.snapshot), `${fmtNum(s.orders)} order • ${fmtNum(s.lines)} baris`, v.inspectionLive ? "Live" : "Snapshot", v.inspectionLive ? "live" : "snap"));
+  } else rows.push(srcRow("Monitoring Backlog Wheel", "data.json", "—", "—", "Tidak tersedia", "na"));
   if (v.staging) {
     const st = v.staging;
     rows.push(srcRow("Staging Temuan WA", v.stagingTfOk ? "Timeframe Sheet (live) + staging/index.html" : "staging/index.html (statis)", fmtDate(st.latest), `${fmtNum(st.entries)} entri • ${fmtNum(st.findings)} temuan`, v.stagingTfOk ? "Live" : "Snapshot", v.stagingTfOk ? "live" : "snap"));
