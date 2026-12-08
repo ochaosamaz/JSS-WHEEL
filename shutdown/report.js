@@ -32,6 +32,103 @@ function rptDonutSvg(done, part, none, total, pct) {
     <text x="60" y="66" text-anchor="middle" font-size="22" font-weight="800" fill="#0F172A">${pct}%</text>
   </svg>`;
 }
+/* Baris Gantt untuk report bos (dipakai HTML report + sheet Excel).
+ * Satu bar per unit: Start → Est. Finish (atau Actual Finish),
+ * isi = progress pekerjaan. TIDAK ada bar per job — data sumber
+ * tidak punya tanggal per job. Mengembalikan null kalau tidak ada
+ * shutdown dengan Start / Est. Finish yang valid. */
+function rptGanttRows(cur) {
+  const DAY = 86400000;
+  const dayStart = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+  const all = (typeof shutdowns !== "undefined" && Array.isArray(shutdowns) && shutdowns.length) ? shutdowns : [cur];
+  const rows = [];
+  (all || []).forEach(s => {
+    if (!s) return;
+    const sch = s.schedule || {};
+    const startMs = sch.start_datetime ? new Date(sch.start_datetime).getTime() : NaN;
+    const estMs = sch.est_finish_datetime ? new Date(sch.est_finish_datetime).getTime() : NaN;
+    const actMs = sch.actual_finish_datetime ? new Date(sch.actual_finish_datetime).getTime() : NaN;
+    if (isNaN(startMs) || isNaN(estMs) || estMs <= startMs) return;
+    const jobs = s.jobs || [];
+    rows.push({
+      s, startMs, estMs, actMs,
+      prog: avg(jobs),
+      done: jobs.filter(j => Number(j.status) >= 100).length,
+      total: jobs.length,
+      dur: autoDurationHours(sch)
+    });
+  });
+  rows.sort((a, b) => a.startMs - b.startMs);
+  if (!rows.length) return null;
+  const now = Date.now();
+  const minStart = Math.min(...rows.map(r => r.startMs));
+  const maxDataEnd = Math.max(...rows.map(r => Math.max(r.estMs, isNaN(r.actMs) ? 0 : r.actMs)));
+  const rangeStart = dayStart(minStart);
+  const rangeEnd = dayStart(Math.max(maxDataEnd, now)) + 2 * DAY; // +1 hari napas setelah hari terakhir
+  return { rows, rangeStart, rangeEnd, now, minStart, maxDataEnd, spanDays: (rangeEnd - rangeStart) / DAY };
+}
+/* Seksi Gantt semua unit untuk report bos (preview, PNG, print).
+ * Masuk Mode A dan Mode B — Gantt adalah ringkasan, bukan Scope.
+ * Warna solid saja (html2canvas-safe): hijau isi, merah solid untuk
+ * ekor lewat Est. Finish, garis putus-putus untuk hari ini. */
+function rptGanttHtml(cur) {
+  const DAY = 86400000;
+  const g = rptGanttRows(cur);
+  if (!g) return "";
+  const pos = (ms) => Math.max(0, Math.min(100, (ms - g.rangeStart) / (g.rangeEnd - g.rangeStart) * 100));
+  const ticks = [];
+  if (g.spanDays <= 31) {
+    for (let t = g.rangeStart; t < g.rangeEnd; t += DAY) ticks.push(t);
+  } else if (g.spanDays <= 90) {
+    for (let t = g.rangeStart; t < g.rangeEnd; t += 7 * DAY) ticks.push(t);
+  } else {
+    const d0 = new Date(g.rangeStart);
+    for (let y = d0.getFullYear(), m = d0.getMonth(); ; m++) {
+      const t = new Date(y, m, 1).getTime();
+      if (t >= g.rangeEnd) break;
+      if (t >= g.rangeStart) ticks.push(t);
+      if (m === 11) { y++; m = -1; }
+    }
+  }
+  const fmtTick = (ms) => new Date(ms).toLocaleDateString("id-ID", { day: "2-digit", month: "short" });
+  const gridHtml = ticks.map(t => `<div class="rpt-g-grid" style="left:${pos(t)}%"></div>`).join("");
+  const headHtml = ticks.map(t => `<div class="rpt-g-grid" style="left:${pos(t)}%"></div><div class="rpt-g-tick" style="left:${pos(t)}%">${escHtml(fmtTick(t))}</div>`).join("");
+  const todayInRange = g.now >= g.rangeStart && g.now <= g.rangeEnd;
+  const todayHtml = todayInRange ? `<div class="rpt-g-today" style="left:${pos(g.now)}%"></div>` : "";
+  const todayTag = todayInRange ? `<div class="rpt-g-today-tag" style="left:${pos(g.now)}%">Hari ini</div>` : "";
+  const body = g.rows.map(r => {
+    const u = r.s.unit || {};
+    const finished = !isNaN(r.actMs);
+    const overdue = !finished && g.now > r.estMs;
+    const endMs = finished ? r.actMs : r.estMs;
+    const left = pos(r.startMs);
+    const width = Math.max(pos(endMs) - left, 0.8);
+    const dates = fmtDateOnly(r.s.schedule.start_datetime) + " → " + fmtDateOnly(finished ? r.s.schedule.actual_finish_datetime : r.s.schedule.est_finish_datetime);
+    const statusTxt = finished ? "Selesai" : overdue ? "Terlambat " + fmtHours((g.now - r.estMs) / 3600000) : "Berjalan";
+    const statusCls = finished ? "rpt-flag-done" : overdue ? "rpt-flag-red" : "";
+    const overdueHtml = overdue
+      ? `<div class="rpt-g-overdue" style="left:${pos(r.estMs)}%;width:${Math.max(pos(Math.min(g.now, g.rangeEnd)) - pos(r.estMs), 0.5)}%"></div>`
+      : "";
+    return `<div class="rpt-g-row">
+      <div class="rpt-g-label"><b>${escHtml(u.unit_number || r.s.key)}</b><span>${escHtml([u.model, r.s.title].filter(Boolean).join(" · "))}</span><div class="rpt-g-meta">${escHtml(dates)} · ${r.dur === null || r.dur === undefined ? "–" : r.dur + " jam"} · ${r.done}/${r.total} job</div></div>
+      <div class="rpt-g-chart">${gridHtml}${overdueHtml}
+        <div class="rpt-g-bar${overdue ? " overdue" : ""}${r.prog <= 0 ? " zero" : ""}" style="left:${left}%;width:${width}%">
+          <div class="rpt-g-fill" style="width:${r.prog}%"></div>
+          <span class="rpt-g-pct">${r.prog}%</span>
+        </div>
+        ${todayHtml}
+      </div>
+      <div class="rpt-g-status ${statusCls}">${escHtml(statusTxt)}</div>
+    </div>`;
+  }).join("");
+  return `<h2 class="rpt-sec">Gantt — Progress Semua Unit</h2>
+    <p class="rpt-muted" style="margin-top:0">Mencakup semua shutdown aktif, bukan hanya unit di atas. Bar = Start → Est. Finish, isi bar = progress pekerjaan.</p>
+    <div class="rpt-gantt">
+      <div class="rpt-g-head"><div class="rpt-g-head-label">Unit</div><div class="rpt-g-head-chart">${headHtml}${todayTag}</div><div class="rpt-g-head-status">Status</div></div>
+      ${body}
+    </div>
+    <p class="rpt-muted">Legenda: <b style="color:#16A34A">hijau</b> = progress selesai · <b style="color:#DC2626">merah</b> = lewat Est. Finish · garis merah putus-putus = hari ini.</p>`;
+}
 /* Bangun HTML report untuk satu shutdown.
  * opts: { mode: "full"|"summary", title: string, reportDate: "YYYY-MM-DD"|"" } */
 function renderReportHtml(cur, opts) {
@@ -141,6 +238,7 @@ function renderReportHtml(cur, opts) {
         <p class="rpt-muted" style="margin-top:6px">Total = jumlah durasi yang tercantum, bukan waktu kerja yang sudah berjalan.</p>
       </div>
     </div>
+    ${rptGanttHtml(cur)}
     ${scopeHtml}
     <div class="rpt-foot"><span>Sumber data utama: Google Sheet “Shutdown DT2445” · Unit ${escHtml(u.unit_number)}${opts.liveNote ? " · " + escHtml(opts.liveNote) : ""}</span><span>Diekspor ${escHtml(new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" }))} · Akses via http — sertifikat https masih dalam perbaikan</span></div>
   </div>`;
@@ -539,6 +637,88 @@ function buildExcelWorkbook(cur) {
   jts.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
   jts.alignment = { vertical: "middle", horizontal: "center" };
   for (let c = 1; c <= 5; c++) jt.getCell(c).border = xlThinBorder();
+
+  /* ----- Sheet "Gantt": satu baris per unit + bar visual per hari ----- */
+  const g = rptGanttRows(cur);
+  if (g) {
+    const DAY = 86400000;
+    const dayStart = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+    // Kolom hari: harian kalau rentang <= 45 hari, mingguan kalau lebih.
+    const stepDays = g.spanDays <= 45 ? 1 : 7;
+    const nDayCols = Math.ceil(g.spanDays / stepDays);
+    const wg = wb.addWorksheet("Gantt");
+    wg.columns = [
+      { width: 12 }, { width: 26 }, { width: 13 }, { width: 13 }, { width: 11 }, { width: 10 }, { width: 14 }
+    ].concat(Array.from({ length: nDayCols }, () => ({ width: 3.2 })));
+    wg.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+    wg.pageMargins = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 };
+    wg.views = [{ state: "frozen", xSplit: 7, ySplit: 3 }];
+    let gr = 1;
+    wg.mergeCells(gr, 1, gr, 7 + nDayCols);
+    const gt = wg.getCell(gr, 1);
+    gt.value = "Gantt — Progress Semua Unit";
+    gt.font = { bold: true, size: 14, color: { argb: "FF" + XL_BLUE_DARK } };
+    wg.getRow(gr).height = 22;
+    gr++;
+    wg.mergeCells(gr, 1, gr, 7 + nDayCols);
+    const gs = wg.getCell(gr, 1);
+    gs.value = fmtDateOnly(g.minStart) + " → " + fmtDateOnly(g.maxDataEnd) + " · Bar = Start → Est. Finish, isi hijau = progress";
+    gs.font = { size: 11, color: { argb: "FF" + XL_GREY } };
+    gr++;
+    const gh = wg.getRow(gr);
+    ["Unit", "Judul", "Start", "Est. Finish", "Durasi (jam)", "Progress", "Status"].forEach((h, i) => { gh.getCell(i + 1).value = h; });
+    for (let d = 0; d < nDayCols; d++) {
+      const c = gh.getCell(8 + d);
+      c.value = new Date(g.rangeStart + d * stepDays * DAY);
+      c.numFmt = "dd mmm";
+    }
+    xlStyleHeaderRow(gh, 7 + nDayCols);
+    gh.height = 30;
+    gr++;
+    g.rows.forEach(r => {
+      const row = wg.getRow(gr);
+      const u = r.s.unit || {};
+      const finished = !isNaN(r.actMs);
+      const overdue = !finished && g.now > r.estMs;
+      const endMs = finished ? r.actMs : r.estMs;
+      const doneEndMs = r.startMs + (endMs - r.startMs) * (r.prog / 100);
+      row.getCell(1).value = u.unit_number || r.s.key;
+      row.getCell(2).value = r.s.title || "";
+      row.getCell(3).value = new Date(r.startMs);
+      row.getCell(3).numFmt = "dd mmm yyyy";
+      row.getCell(4).value = new Date(endMs);
+      row.getCell(4).numFmt = "dd mmm yyyy";
+      row.getCell(5).value = r.dur ?? "–";
+      const pc = row.getCell(6);
+      pc.value = r.prog;
+      pc.numFmt = '0"%"';
+      pc.fill = xlStatusFill(r.prog);
+      pc.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+      pc.alignment = { vertical: "middle", horizontal: "center" };
+      row.getCell(7).value = finished ? "Selesai" : overdue ? "Terlambat" : "Berjalan";
+      for (let c = 1; c <= 7; c++) {
+        const cell = row.getCell(c);
+        cell.border = xlThinBorder();
+        cell.font = cell.font || { size: 11 };
+        cell.alignment = cell.alignment || { vertical: "middle" };
+      }
+      // Bar visual: biru muda = rencana, hijau = progress, merah = lewat Est. Finish.
+      // (Batas hari dipakai supaya bar tidak terpotong setengah hari.)
+      for (let d = 0; d < nDayCols; d++) {
+        const cellStart = g.rangeStart + d * stepDays * DAY;
+        const cell = row.getCell(8 + d);
+        cell.border = xlThinBorder();
+        if (cellStart >= dayStart(r.startMs) && cellStart < dayStart(endMs) + (stepDays > 1 ? stepDays * DAY : DAY)) {
+          cell.fill = xlFill("DBEAFE");
+          if (cellStart < doneEndMs) cell.fill = xlFill("16A34A");
+        }
+        // Ekor merah jalan terus sampai hari ini, juga di luar bar rencana.
+        if (!finished && cellStart >= dayStart(r.estMs) && cellStart < dayStart(g.now)) cell.fill = xlFill("DC2626");
+      }
+      row.height = 18;
+      gr++;
+    });
+  }
 
   return wb;
 }

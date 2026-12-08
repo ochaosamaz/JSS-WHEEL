@@ -61,6 +61,33 @@
 .rpt-pct-part{color:#D97706}
 .rpt-pct-none{color:#DC2626}
 .rpt-foot{margin-top:22px;padding-top:10px;border-top:1px solid #E2E8F0;font-size:12px;color:#64748B;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.rpt-flag-done{color:#16A34A;font-weight:700}
+/* Gantt semua unit di report bos (putih, warna solid saja supaya
+ * html2canvas/PNG menangkapnya dengan benar). */
+.rpt-gantt{margin-top:4px}
+.rpt-g-head,.rpt-g-row{display:grid;grid-template-columns:200px 1fr 120px;gap:0}
+.rpt-g-head{border-bottom:2px solid #087DB8;margin-bottom:2px}
+.rpt-g-head-label,.rpt-g-head-status{font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:.5px;padding:0 10px 6px 0}
+.rpt-g-head-status{padding:0 0 6px 10px}
+.rpt-g-head-chart{position:relative;height:22px}
+.rpt-g-row{border-bottom:1px solid #E2E8F0;padding:8px 0;align-items:center}
+.rpt-g-row:last-child{border-bottom:none}
+.rpt-g-label{padding-right:12px;min-width:0}
+.rpt-g-label b{font-size:14px}
+.rpt-g-label span{display:block;font-size:12.5px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rpt-g-meta{font-size:12px;color:#64748B;margin-top:2px}
+.rpt-g-chart{position:relative;height:44px}
+.rpt-g-grid{position:absolute;top:0;bottom:0;border-left:1px dashed #E2E8F0;pointer-events:none}
+.rpt-g-tick{position:absolute;top:2px;transform:translateX(4px);font-size:11px;color:#64748B;white-space:nowrap;pointer-events:none}
+.rpt-g-today{position:absolute;top:-4px;bottom:-4px;width:0;border-left:2px dashed #DC2626;pointer-events:none;z-index:3}
+.rpt-g-today-tag{position:absolute;top:0;transform:translateX(-50%);font-size:10.5px;font-weight:700;color:#fff;background:#DC2626;border-radius:999px;padding:1px 7px;white-space:nowrap;z-index:4}
+.rpt-g-bar{position:absolute;top:9px;height:26px;background:#E2E8F0;border:1px solid #CBD5E1;border-radius:7px;overflow:hidden;z-index:2}
+.rpt-g-bar.overdue{border-color:#DC2626}
+.rpt-g-bar.zero{background:#FEE2E2}
+.rpt-g-fill{height:100%;background:#16A34A}
+.rpt-g-pct{position:absolute;top:50%;right:8px;transform:translateY(-50%);font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);z-index:2}
+.rpt-g-overdue{position:absolute;top:9px;height:26px;background:#DC2626;opacity:.55;border-radius:0 7px 7px 0;z-index:1}
+.rpt-g-status{font-size:13px;font-weight:700;padding-left:10px}
 /* Lebar tetap saat capture PNG: clone offscreen memakai class ini. */
 .rpt-capture{max-width:none}
 .rpt-capture.rpt-w1920{width:1920px}
@@ -69,4 +96,5 @@
   .rpt{padding:24px 18px}
   .rpt-panels,.rpt-scope-cols{grid-template-columns:1fr}
   .rpt-custom-title{font-size:21px}
+  .rpt-g-head,.rpt-g-row{grid-template-columns:140px 1fr 80px}
 }
