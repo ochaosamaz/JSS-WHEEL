@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261203a">
+<link rel="stylesheet" href="style.css?v=20261208a">
 <link rel="stylesheet" href="report.css?v=20261203a">
 </head>
 <body>
@@ -97,6 +97,7 @@
         <button class="tab active" role="tab" data-tab="overview" type="button">Overview</button>
         <button class="tab" role="tab" data-tab="scope" type="button">Scope of Job</button>
         <button class="tab" role="tab" data-tab="schedule" type="button">Schedule</button>
+        <button class="tab" role="tab" data-tab="gantt" type="button">Gantt</button>
         <button class="tab" role="tab" data-tab="today" type="button">Today Job</button>
         <button class="tab" role="tab" data-tab="problem" type="button">Problem / Pending</button>
         <button class="tab" role="tab" data-tab="report" type="button">Report Center</button>
@@ -169,6 +170,7 @@
             <li><b>Edit Info &amp; Jadwal</b>: di tab Schedule, klik <b>Edit Info &amp; Jadwal</b> untuk ubah Judul, Model, SN, HM, Date Report, dan jadwal (Start, Est. Finish, Actual Finish). Duration otomatis dari tanggal. Unit Number tidak bisa diubah.</li>
             <li><b>Hapus Shutdown</b>: di samping tombol Edit Info &amp; Jadwal, klik <b>Hapus Shutdown</b>, lalu konfirmasi. Shutdown beserta semua job dan today job-nya terhapus permanen dari Google Sheet.</li>
             <li><b>Download Excel</b>: di tab Report Center, klik <b>Download Excel (.xlsx)</b> untuk mengunduh report shutdown yang sedang tampil sebagai file .xlsx (tanpa perlu PIN).</li>
+            <li><b>Gantt</b>: di tab Gantt, lihat semua unit dalam satu timeline — bar = Start → Est. Finish, isi bar = progress. Unit yang lewat Est. Finish ditandai merah.</li>
           </ol>
           <p class="note">PIN tidak disimpan di situs ini. PIN dicek di server Apps Script, bukan di file publik.</p>
         </section>
@@ -227,7 +229,7 @@
       <!-- ===== Tab: Schedule ===== -->
       <section class="tab-panel" id="tab-schedule" role="tabpanel" hidden>
         <article class="card">
-          <div class="card-head"><h3>Jadwal Shutdown — Timeline Proyek</h3><span class="note">Timeline tingkat proyek (Start → Est. Finish → Actual Finish). Tidak ada tanggal per job di data sumber, jadi tidak ada Gantt per job.</span></div>
+          <div class="card-head"><h3>Jadwal Shutdown — Timeline Proyek</h3><span class="note">Timeline tingkat proyek (Start → Est. Finish → Actual Finish). Tidak ada tanggal per job di data sumber, jadi tidak ada Gantt per job.</span><button class="btn btn-sm" type="button" data-goto-tab="gantt">Lihat Gantt →</button></div>
           <div id="timelineWrap"></div>
           <table class="report-table" style="margin-top:16px"><tbody id="scheduleDetailRows"></tbody></table>
           <div class="grid12" style="margin-top:12px">
@@ -259,6 +261,23 @@
               <p id="editInfoMsg" class="note" style="margin:8px 0 0"></p>
             </form>
           </div>
+        </article>
+      </section>
+
+      <!-- ===== Tab: Gantt ===== -->
+      <section class="tab-panel" id="tab-gantt" role="tabpanel" hidden>
+        <article class="card">
+          <div class="card-head"><h3>Gantt — Progress per Unit</h3><span class="note" id="ganttRange"></span></div>
+          <p class="note" style="margin-top:0">Satu bar per unit: <b>panjang bar = Start → Est. Finish</b>, isi bar = progress pekerjaan (rata-rata % job). Garis merah putus-putus = hari ini. Tidak ada tanggal per job di data sumber, jadi tidak ada bar per job.</p>
+          <div class="gantt-scroll"><div id="ganttWrap"></div></div>
+          <div class="gantt-legend">
+            <span><i class="sw" style="background:var(--st-done)"></i>Progress selesai (isi bar)</span>
+            <span><i class="sw" style="background:var(--elev);border:1px solid var(--border)"></i>Rencana (Start → Est. Finish)</span>
+            <span><i class="sw" style="background:repeating-linear-gradient(45deg,rgba(220,38,38,.45) 0 5px,rgba(220,38,38,.15) 5px 10px)"></i>Lewat Est. Finish</span>
+            <span><i class="sw" style="background:none;border-left:2px dashed var(--red);width:0"></i>Hari ini</span>
+            <span><i class="sw diamond"></i>Actual Finish</span>
+          </div>
+          <p class="note" id="ganttSkipped" style="margin:10px 0 0"></p>
         </article>
       </section>
 
@@ -397,6 +416,6 @@
 
 <script src="config.js"></script>
 <script src="report.js?v=20261203a"></script>
-<script src="app.js?v=20261203a"></script>
+<script src="app.js?v=20261208a"></script>
 </body>
 </html>

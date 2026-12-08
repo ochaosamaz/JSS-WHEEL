@@ -301,6 +301,9 @@ function render() {
     document.getElementById("scheduleRows").innerHTML = "";
     document.getElementById("scheduleDetailRows").innerHTML = "";
     document.getElementById("timelineWrap").innerHTML = '<div class="empty">Belum ada shutdown.</div>';
+    document.getElementById("ganttWrap").innerHTML = '<div class="empty">Belum ada shutdown.</div>';
+    document.getElementById("ganttRange").textContent = "";
+    document.getElementById("ganttSkipped").textContent = "";
     document.getElementById("totalPct").textContent = "–";
     document.getElementById("totalBar").style.width = "0%";
     document.getElementById("totalText").textContent = "Belum ada shutdown — buat baru lewat + Shutdown Baru.";
@@ -423,6 +426,8 @@ function render() {
 
   // Timeline proyek + elapsed / remaining (waktu kalender saja)
   renderTimeline(cur);
+  // Gantt per unit — semua shutdown dalam satu timeline.
+  renderGantt();
   const now = Date.now();
   const startMs = s.start_datetime ? new Date(s.start_datetime).getTime() : NaN;
   const estMs = s.est_finish_datetime ? new Date(s.est_finish_datetime).getTime() : NaN;
@@ -551,6 +556,123 @@ function renderTimeline(cur) {
     <div class="timeline-ends"><span>${escHtml(fmtDate(s.start_datetime))}</span><span>${escHtml(fmtDate(s.est_finish_datetime))}</span></div>
   </div>
   <p class="note" style="margin:6px 0 0">Garis biru = waktu kalender yang sudah berjalan dari Start sampai hari ini — bukan progress pekerjaan (progress pekerjaan = rata-rata % job di atas).</p>`;
+}
+
+/* ---------- Gantt: satu bar per unit (tingkat proyek) ----------
+ * Bar = Start → Est. Finish (atau Actual Finish kalau sudah ada).
+ * Isi bar = progress pekerjaan (rata-rata % job, sama seperti KPI).
+ * TIDAK ada bar per job — data sumber tidak punya tanggal per job.
+ * Unit yang lewat Est. Finish tanpa Actual Finish ditandai merah. */
+function renderGantt() {
+  const wrap = document.getElementById("ganttWrap");
+  const rangeEl = document.getElementById("ganttRange");
+  const skippedEl = document.getElementById("ganttSkipped");
+  if (!wrap) return;
+  const DAY = 86400000;
+  const dayStart = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+  const fmtTick = (ms) => new Date(ms).toLocaleDateString("id-ID", { day: "2-digit", month: "short" });
+  const rows = [], skipped = [];
+  (shutdowns || []).forEach(s => {
+    const sch = s.schedule || {};
+    const startMs = sch.start_datetime ? new Date(sch.start_datetime).getTime() : NaN;
+    const estMs = sch.est_finish_datetime ? new Date(sch.est_finish_datetime).getTime() : NaN;
+    const actMs = sch.actual_finish_datetime ? new Date(sch.actual_finish_datetime).getTime() : NaN;
+    if (isNaN(startMs) || isNaN(estMs) || estMs <= startMs) { skipped.push(s); return; }
+    const jobs = s.jobs || [];
+    rows.push({
+      s, startMs, estMs, actMs,
+      prog: avg(jobs),
+      done: jobs.filter(j => Number(j.status) >= 100).length,
+      total: jobs.length,
+      dur: autoDurationHours(sch)
+    });
+  });
+  rows.sort((a, b) => a.startMs - b.startMs);
+  if (!rows.length) {
+    wrap.innerHTML = '<div class="empty">Gantt tidak bisa digambar — belum ada shutdown dengan Start / Est. Finish yang valid.</div>';
+    if (rangeEl) rangeEl.textContent = "";
+    if (skippedEl) skippedEl.textContent = "";
+    return;
+  }
+  const now = Date.now();
+  const minStart = Math.min(...rows.map(r => r.startMs));
+  const maxDataEnd = Math.max(...rows.map(r => Math.max(r.estMs, isNaN(r.actMs) ? 0 : r.actMs)));
+  const rangeStart = dayStart(minStart);
+  const rangeEnd = dayStart(Math.max(maxDataEnd, now)) + 2 * DAY; // +1 hari napas setelah hari terakhir
+  const span = rangeEnd - rangeStart;
+  const pos = (ms) => Math.max(0, Math.min(100, (ms - rangeStart) / span * 100));
+  const spanDays = span / DAY;
+  // Tick: harian kalau rentang <= 31 hari, mingguan <= 90 hari, bulanan kalau lebih.
+  const ticks = [];
+  if (spanDays <= 31) {
+    for (let t = rangeStart; t < rangeEnd; t += DAY) ticks.push(t);
+  } else if (spanDays <= 90) {
+    for (let t = rangeStart; t < rangeEnd; t += 7 * DAY) ticks.push(t);
+  } else {
+    const d0 = new Date(rangeStart);
+    for (let y = d0.getFullYear(), m = d0.getMonth(); ; m++) {
+      const t = new Date(y, m, 1).getTime();
+      if (t >= rangeEnd) break;
+      if (t >= rangeStart) ticks.push(t);
+      if (m === 11) { y++; m = -1; }
+    }
+  }
+  // Garis grid di tiap baris; label tanggal hanya di header (biar tidak berulang di tiap baris).
+  const gridHtml = ticks.map(t => `<div class="g-grid" style="left:${pos(t)}%"></div>`).join("");
+  const headHtml = ticks.map(t =>
+    `<div class="g-grid" style="left:${pos(t)}%"></div><div class="g-tick" style="left:${pos(t)}%">${escHtml(fmtTick(t))}</div>`).join("");
+  const todayHtml = (now >= rangeStart && now <= rangeEnd)
+    ? `<div class="g-today" style="left:${pos(now)}%" title="Hari ini — ${escHtml(fmtDateOnly(new Date(now).toISOString()))}"></div>`
+    : "";
+  const todayTag = (now >= rangeStart && now <= rangeEnd)
+    ? `<div class="g-today-tag" style="left:${pos(now)}%">Hari ini</div>` : "";
+  const body = rows.map(r => {
+    const u = r.s.unit || {};
+    const finished = !isNaN(r.actMs);
+    const overdue = !finished && now > r.estMs;
+    const endMs = finished ? r.actMs : r.estMs;
+    const left = pos(r.startMs);
+    const width = Math.max(pos(endMs) - left, 0.8);
+    const fillCls = r.prog <= 0 ? "zero" : "";
+    const barCls = "g-bar" + (finished ? " finished" : "") + (overdue ? " overdue" : "");
+    const overdueHtml = overdue
+      ? `<div class="g-overdue" style="left:${pos(r.estMs)}%;width:${Math.max(pos(Math.min(now, rangeEnd)) - pos(r.estMs), 0.5)}%" title="Lewat Est. Finish ${escHtml(fmtHours((now - r.estMs) / 3600000))}"></div>`
+      : "";
+    const actHtml = finished
+      ? `<div class="g-actual" style="left:${pos(r.actMs)}%" title="Actual Finish ${escHtml(fmtDate(r.s.schedule.actual_finish_datetime))}"></div>`
+      : "";
+    const estTick = finished
+      ? `<div class="g-est" style="left:${pos(r.estMs)}%" title="Est. Finish ${escHtml(fmtDate(r.s.schedule.est_finish_datetime))}"></div>`
+      : "";
+    const dates = fmtDateOnly(r.s.schedule.start_datetime) + " → " + fmtDateOnly(finished ? r.s.schedule.actual_finish_datetime : r.s.schedule.est_finish_datetime);
+    const pctLabel = r.prog + "%";
+    return `<div class="g-row">
+      <div class="g-label">
+        <b>${escHtml(u.unit_number || r.s.key)}</b>
+        <span class="g-sub">${escHtml([u.model, r.s.title].filter(Boolean).join(" · "))}</span>
+        <div class="g-meta">${escHtml(dates)} · ${r.dur === null || r.dur === undefined ? "–" : r.dur + " jam"} · <b>${pctLabel}</b> · ${r.done}/${r.total} job selesai</div>
+        ${overdue ? `<span class="g-tag-overdue">Terlambat ${escHtml(fmtHours((now - r.estMs) / 3600000))}</span>` : ""}
+        ${finished ? `<span class="g-tag-done">Selesai</span>` : ""}
+      </div>
+      <div class="g-chart" title="${escHtml((u.unit_number || r.s.key) + " — " + dates + " · " + pctLabel + " · " + r.done + "/" + r.total + " job selesai")}">
+        ${gridHtml}${todayHtml}${overdueHtml}
+        <div class="${barCls}" style="left:${left}%;width:${width}%">
+          <div class="g-fill ${fillCls}" style="width:${r.prog}%"></div>
+          ${width > 14 ? `<span class="g-pct">${pctLabel}</span>` : ""}
+        </div>
+        ${width <= 14 ? `<span class="g-pct-out" style="left:${Math.min(left + width + 1, 94)}%">${pctLabel}</span>` : ""}
+        ${estTick}${actHtml}
+      </div>
+    </div>`;
+  }).join("");
+  wrap.innerHTML = `<div class="gantt">
+    <div class="g-head"><div class="g-head-label">Unit</div><div class="g-head-chart">${headHtml}${todayTag}</div></div>
+    ${body}
+  </div>`;
+  if (rangeEl) rangeEl.textContent = fmtDateOnly(minStart) + " → " + fmtDateOnly(maxDataEnd);
+  if (skippedEl) skippedEl.textContent = skipped.length
+    ? "Tidak tampil di Gantt (Start / Est. Finish belum lengkap): " + skipped.map(s => (s.unit && s.unit.unit_number) || s.key).join(", ") + "."
+    : "";
 }
 
 /* ---------- Scope of Job: search / filter / sort / kolom ---------- */

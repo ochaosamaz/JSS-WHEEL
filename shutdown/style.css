@@ -212,6 +212,42 @@ input:disabled{background:var(--elev);color:var(--muted);cursor:not-allowed}
 .timeline-marker b{color:var(--text)}
 .timeline-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px}
 
+/* ---- Gantt: satu bar per unit (tingkat proyek) ---- */
+.gantt-scroll{overflow-x:auto}
+.gantt{min-width:720px}
+.g-head,.g-row{display:grid;grid-template-columns:220px 1fr}
+.g-head{border-bottom:1px solid var(--border);margin-bottom:2px}
+.g-head-label{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;padding:0 10px 6px 0}
+.g-head-chart{position:relative;height:22px}
+.g-row{border-bottom:1px solid var(--border);padding:8px 0;align-items:center}
+.g-row:last-child{border-bottom:none}
+.g-label{padding-right:12px;min-width:0}
+.g-label b{font-size:14.5px}
+.g-sub{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-meta{font-size:12px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.g-tag-overdue{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;color:var(--st-none);background:var(--st-none-bg)}
+.g-tag-done{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;color:var(--st-done);background:var(--st-done-bg)}
+.g-chart{position:relative;height:46px}
+.g-grid{position:absolute;top:0;bottom:0;border-left:1px dashed var(--border);pointer-events:none}
+.g-tick{position:absolute;top:2px;transform:translateX(4px);font-size:11px;color:var(--muted);white-space:nowrap;pointer-events:none}
+.g-today{position:absolute;top:-4px;bottom:-4px;width:0;border-left:2px dashed var(--red);pointer-events:none;z-index:3}
+.g-today-tag{position:absolute;top:0;transform:translateX(-50%);font-size:10.5px;font-weight:700;color:#fff;background:var(--red);border-radius:999px;padding:1px 7px;white-space:nowrap;z-index:4}
+.g-bar{position:absolute;top:10px;height:26px;background:var(--elev);border:1px solid var(--border);border-radius:7px;overflow:hidden;z-index:2}
+.g-bar.finished{border-color:var(--st-done)}
+.g-bar.overdue{border-color:var(--st-none)}
+.g-fill{height:100%;background:var(--st-done);border-radius:6px 0 0 6px}
+.g-fill.zero{width:0!important;background:var(--st-none-bg)}
+.g-bar:has(.g-fill.zero){background:var(--st-none-bg)}
+.g-pct{position:absolute;top:50%;right:8px;transform:translateY(-50%);font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);z-index:2}
+.g-pct-out{position:absolute;top:50%;transform:translateY(-50%);font-size:12px;font-weight:800;color:var(--text);z-index:2}
+.g-overdue{position:absolute;top:10px;height:26px;background:repeating-linear-gradient(45deg,rgba(220,38,38,.45) 0 6px,rgba(220,38,38,.15) 6px 12px);border-radius:0 7px 7px 0;z-index:1}
+.g-actual{position:absolute;top:6px;width:12px;height:12px;transform:translateX(-50%) rotate(45deg);background:var(--st-done);border:2px solid var(--card);z-index:3}
+.g-est{position:absolute;top:10px;bottom:10px;width:0;border-left:2px solid var(--accent);z-index:3}
+.gantt-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:12px}
+.gantt-legend span{display:inline-flex;align-items:center;gap:6px}
+.gantt-legend .sw{display:inline-block;width:16px;height:12px;border-radius:3px}
+.gantt-legend .sw.diamond{width:10px;height:10px;transform:rotate(45deg);background:var(--st-done);border-radius:2px}
+
 /* ---- Forms / dialogs ---- */
 .add-form{border-top:1px solid var(--border);margin-top:14px;padding-top:14px}
 .form-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
