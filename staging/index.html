@@ -152,6 +152,19 @@ button.kpi:hover{border-color:var(--accent)}
 .temuan-detail .meta{color:var(--muted);font-size:13px}
 .temuan-detail ol{margin:10px 0 0;padding-left:20px}
 .temuan-detail li{margin:4px 0}
+.temuan-detail li{display:flex;align-items:baseline;gap:8px}
+.finding-toggle{flex:0 0 auto;width:26px;height:26px;border-radius:8px;border:1px solid var(--border);background:var(--elev);color:var(--accent2);font-size:15px;line-height:1;cursor:pointer;padding:0}
+.finding-toggle:hover{border-color:var(--accent)}
+.finding-toggle.is-closed{color:var(--green);border-color:#14532d;background:rgba(34,197,94,.14)}
+.finding-toggle.locked{cursor:not-allowed;opacity:.75}
+.finding-toggle:disabled{opacity:.5;cursor:wait}
+li.finding-closed .finding-text{text-decoration:line-through;color:var(--muted)}
+.finding-close-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 2px;font-size:13px;color:var(--muted)}
+.finding-close-summary .fc-bar{flex:1;min-width:120px;height:8px;border-radius:999px;background:var(--elev);overflow:hidden}
+.finding-close-summary .fc-bar i{display:block;height:100%;background:var(--green);border-radius:999px;transition:width .3s}
+.finding-close-summary .fc-text b{color:var(--text)}
+.pill.findings-closed{border-color:#134e4a;background:rgba(45,212,191,.14);color:var(--teal)}
+.ti-closed{font-size:12px;color:var(--muted);font-weight:700}
 .staging-note{margin-top:12px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);border-radius:10px;padding:9px 12px;color:var(--accent2);font-size:12.5px}
 #temuanBackBtn{display:none;margin-bottom:10px}
 .chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -392,7 +405,7 @@ tr.zebra td{background:color-mix(in srgb, var(--elev) 45%, transparent)}
       </div>
 
       <div class="tab-panel" id="tab-temuan">
-        <div class="kpi-grid cols7" id="temuanKpis">
+        <div class="kpi-grid cols8" id="temuanKpis">
           <div class="kpi" style="--kc:#F59E0B"><div class="l">Total Entries</div><div class="v" id="kTotalEntries">—</div><div class="s">entri temuan WA</div><div class="src">Temuan WA</div></div>
           <div class="kpi" style="--kc:#F59E0B"><div class="l">Total Findings</div><div class="v" id="kTotalFindings">—</div><div class="s">temuan inspeksi</div><div class="src">Temuan WA</div></div>
           <div class="kpi" style="--kc:#F59E0B"><div class="l">Staging Entries</div><div class="v" id="kStagingEntries">—</div><div class="s">belum diproses</div><div class="src">Temuan WA</div></div>
@@ -400,6 +413,7 @@ tr.zebra td{background:color-mix(in srgb, var(--elev) 45%, transparent)}
           <div class="kpi" style="--kc:#38BDF8"><div class="l">Distinct Units</div><div class="v" id="kDistinctUnits">—</div><div class="s">unit berbeda</div><div class="src">Temuan WA</div></div>
           <div class="kpi" style="--kc:#A78BFA"><div class="l">Findings Received Today</div><div class="v" id="kTodayFindings">—</div><div class="s" id="kTodayFindingsSub">temuan hari ini</div><div class="src">Temuan WA</div></div>
           <div class="kpi" style="--kc:#EF4444"><div class="l">Oldest Pending Entry</div><div class="v" id="kOldestPending" style="font-size:18px">—</div><div class="s" id="kOldestPendingSub">menunggu paling lama</div><div class="src">Temuan WA</div></div>
+          <div class="kpi" style="--kc:#2DD4BF"><div class="l">Temuan Closed</div><div class="v" id="kClosedFindings">—</div><div class="s">temuan ditandai selesai</div><div class="src">Temuan WA</div></div>
         </div>
 
         <div class="card" style="margin-bottom:12px">
@@ -428,6 +442,11 @@ tr.zebra td{background:color-mix(in srgb, var(--elev) 45%, transparent)}
             <option value="all">Semua Status</option>
             <option value="staging">Staging</option>
             <option value="closed">Closed</option>
+          </select>
+          <select class="f-select" id="temuanCloseSel" onchange="filterTemuan()" title="Filter per temuan closed">
+            <option value="all">Semua Temuan</option>
+            <option value="open">Masih buka</option>
+            <option value="allclosed">Sudah close</option>
           </select>
           <select class="f-select" id="temuanSortSel" onchange="filterTemuan()" title="Urutkan">
             <option value="latest">Terbaru dulu</option>
@@ -698,7 +717,7 @@ tr.zebra td{background:color-mix(in srgb, var(--elev) 45%, transparent)}
         <div id="temuanTableWrap" hidden>
           <div class="table-scroll">
             <table class="tbl" id="temuanTable">
-              <thead><tr><th>Tanggal</th><th>Equipment</th><th>Model</th><th>Inspection Type</th><th class="num">HM</th><th class="num">Finding Count</th><th>Status</th><th>View Details</th></tr></thead>
+              <thead><tr><th>Tanggal</th><th>Equipment</th><th>Model</th><th>Inspection Type</th><th class="num">HM</th><th class="num">Finding Count</th><th class="num">Temuan Closed</th><th>Status</th><th>View Details</th></tr></thead>
               <tbody id="temuanTableBody"></tbody>
             </table>
           </div>
@@ -1077,6 +1096,7 @@ function initShell(){
   $('#refreshBtn').addEventListener('click', function(){
     var b = $('#refreshBtn'); b.disabled = true;
     loadTfFull();
+    loadClosedFindings();
     setTimeout(function(){ b.disabled = false; }, 600);
   });
   var pop = $('#themePop');
@@ -1133,6 +1153,143 @@ function parseTemuanCards(){
     });
   });
 }
+/* ============ Close per temuan WA (PIN-gated, Sheet tab ClosedFindings) ============
+ * Key: "UNIT|N" (N = 1-based index temuan di dalam unit itu, sesuai urutan
+ * catatan/page). Toggle disuntik runtime ke dalam elemen li statis — file HTML
+ * tidak berubah, jadi parse hub (parseStagingHTML) tidak terpengaruh.
+ * Backend: getClosedFindings (GET, tanpa PIN) + setFindingClosed (POST, PIN).
+ * Sebelum redeploy, getClosedFindings gagal -> semua open, indikator sync
+ * turun ke snapshot / live-sebagian (lihat applyClosedSyncState). */
+var closedFindings = {};        /* key "UNIT|N" -> closedAt */
+var closedFindingsFailed = false;
+function findingKey(unit, n){ return unit + '|' + n; }
+function isFindingClosed(unit, n){ return !!closedFindings[findingKey(unit, n)]; }
+function findingClosedCount(t){
+  var c = 0;
+  for (var i = 1; i <= t.count; i++) if (isFindingClosed(t.unit, i)) c++;
+  return c;
+}
+function decorateFindingToggles(){
+  TEMUAN.forEach(function(t){
+    var lis = t.el.querySelectorAll('ol li');
+    t.liEls = [];
+    lis.forEach(function(li, i){
+      var n = i + 1;
+      var span = document.createElement('span');
+      span.className = 'finding-text';
+      while (li.firstChild) span.appendChild(li.firstChild);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'finding-toggle locked';
+      btn.setAttribute('data-fkey', findingKey(t.unit, n));
+      btn.setAttribute('aria-label', 'Tandai temuan selesai');
+      btn.textContent = '○';
+      btn.onclick = function(){ toggleFinding(this); };
+      li.appendChild(btn);
+      li.appendChild(span);
+      li.setAttribute('data-fkey', findingKey(t.unit, n));
+      t.liEls.push(li);
+    });
+    var ol = t.el.querySelector('ol');
+    var sum = document.createElement('div');
+    sum.className = 'finding-close-summary';
+    ol.parentNode.insertBefore(sum, ol);
+    t.summaryEl = sum;
+  });
+}
+function renderFindingCloseStates(){
+  TEMUAN.forEach(function(t){
+    var closed = findingClosedCount(t);
+    var all = t.count > 0 && closed === t.count;
+    (t.liEls || []).forEach(function(li, i){
+      var c = isFindingClosed(t.unit, i + 1);
+      li.classList.toggle('finding-closed', c);
+      var btn = li.querySelector('.finding-toggle');
+      if (btn){
+        btn.textContent = c ? '✓' : '○';
+        btn.classList.toggle('is-closed', c);
+        btn.classList.toggle('locked', !tfUnlocked);
+        btn.setAttribute('aria-label', c ? 'Buka lagi temuan ini' : 'Tandai temuan selesai');
+      }
+    });
+    if (t.summaryEl){
+      var pct = t.count ? Math.round(closed / t.count * 100) : 0;
+      t.summaryEl.innerHTML = '<span class="fc-text"><b>' + closed + ' dari ' + t.count + ' closed</b></span>'
+        + '<span class="fc-bar"><i style="width:' + pct + '%"></i></span>'
+        + (all ? '<span class="pill findings-closed">✓ Semua temuan closed</span>' : '');
+    }
+  });
+  renderTemuanKpis();
+  filterTemuan(); /* list + tabel ikut menampilkan hitungan closed terbaru */
+}
+function applyClosedSyncState(){
+  var dot = document.getElementById('syncDot');
+  if (dot && dot.classList.contains('live')) setSyncUI('part', 'temuan closed belum tersinkron');
+  else setSyncUI('snap', 'fallback statis');
+}
+function loadClosedFindings(){
+  closedFindingsFailed = false;
+  if (!TF_URL){ renderFindingCloseStates(); return; }
+  fetch(TF_URL + '?action=getClosedFindings').then(function(r){ return r.json(); }).then(function(res){
+    if (res && res.ok){
+      var map = res.closed || res.map || res.data || {};
+      closedFindings = {};
+      Object.keys(map).forEach(function(k){ closedFindings[k] = map[k]; });
+    } else {
+      closedFindings = {};
+      closedFindingsFailed = true;
+      applyClosedSyncState();
+    }
+    renderFindingCloseStates();
+  }).catch(function(){
+    closedFindings = {};
+    closedFindingsFailed = true;
+    renderFindingCloseStates();
+    applyClosedSyncState();
+  });
+}
+function toggleFinding(btn){
+  if (!TF_URL){ alert('Backend belum aktif.'); return; }
+  if (!tfUnlocked){
+    showTab('timeframe');
+    needPin();
+    var pb = document.getElementById('tfPinBox');
+    if (pb && pb.scrollIntoView) pb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  var key = btn.getAttribute('data-fkey') || '';
+  var parts = key.split('|');
+  var unit = parts[0] || '', n = parseInt(parts[1], 10) || 0;
+  var t = null;
+  TEMUAN.forEach(function(tt){ if (tt.unit === unit) t = tt; });
+  var findingText = (t && t.findings[n - 1]) || '';
+  var willClose = !isFindingClosed(unit, n);
+  var prev = closedFindings[key];
+  btn.disabled = true;
+  if (willClose) closedFindings[key] = 'pending'; else delete closedFindings[key];
+  renderFindingCloseStates();
+  fetch(TF_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'setFindingClosed', pin: tfPin, key: key, unit: unit, finding: findingText, closed: willClose }) })
+    .then(function(r){ return r.json(); }).then(function(res){
+      if (res && res.ok){
+        if (willClose) closedFindings[key] = res.closedAt || new Date().toISOString();
+        else delete closedFindings[key];
+        renderFindingCloseStates();
+      } else if (res && res.error === 'PIN salah'){
+        if (prev) closedFindings[key] = prev; else delete closedFindings[key];
+        renderFindingCloseStates();
+        lockTf(); /* lockTf mengosongkan tfPinErr, jadi isi pesannya sesudah lock */
+        document.getElementById('tfPinErr').textContent = 'PIN salah.';
+      } else {
+        if (prev) closedFindings[key] = prev; else delete closedFindings[key];
+        renderFindingCloseStates();
+        alert('Gagal menyimpan: ' + (res && res.error ? res.error : 'coba lagi'));
+      }
+    }).catch(function(){
+      if (prev) closedFindings[key] = prev; else delete closedFindings[key];
+      renderFindingCloseStates();
+      alert('Gagal menghubungi server, coba lagi.');
+    }).finally(function(){ btn.disabled = false; });
+}
 function fillTemuanSelect(selId, values, allLabel){
   var sel = document.getElementById(selId);
   if (!sel) return;
@@ -1162,6 +1319,7 @@ function temuanFiltered(){
   var unit = document.getElementById('temuanUnitSel').value;
   var type = document.getElementById('temuanTypeSel').value;
   var status = document.getElementById('temuanStatusSel').value;
+  var closeF = document.getElementById('temuanCloseSel').value;
   var sort = document.getElementById('temuanSortSel').value;
   var list = TEMUAN.filter(function(t){
     if (q && t.el.textContent.toLowerCase().indexOf(q) < 0) return false;
@@ -1173,6 +1331,8 @@ function temuanFiltered(){
     if (type !== 'all' && t.type !== type) return false;
     if (status === 'staging' && t.closed) return false;
     if (status === 'closed' && !t.closed) return false;
+    if (closeF === 'open' && findingClosedCount(t) === t.count) return false;
+    if (closeF === 'allclosed' && findingClosedCount(t) < t.count) return false;
     return true;
   });
   function cmpDate(a, b){ var d = temuanISO(a.date), e = temuanISO(b.date); return d < e ? -1 : d > e ? 1 : 0; }
@@ -1201,6 +1361,11 @@ function renderTemuanKpis(){
   $('#kTodayFindingsSub').textContent = 'temuan ' + today.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
   $('#kOldestPending').textContent = oldest ? oldest.unit : '—';
   $('#kOldestPendingSub').textContent = oldest ? oldest.date + ' • ' + oldest.count + ' temuan' : 'tidak ada yang pending';
+  var cfEl = document.getElementById('kClosedFindings');
+  if (cfEl){
+    var totClosed = TEMUAN.reduce(function(a, t){ return a + findingClosedCount(t); }, 0);
+    cfEl.textContent = totClosed + ' / ' + findings;
+  }
   var hero = $('#heroChip');
   if (hero) hero.textContent = total + ' entri • ' + findings + ' temuan • ' + tfData.length + ' job Timeframe';
   var srcT = $('#srcTemuanDetail');
@@ -1214,10 +1379,11 @@ function renderTemuanList(list){
   }
   box.innerHTML = list.map(function(t){
     var badge = t.closed ? '<span class="pill closed">✓ Closed</span>' : '<span class="pill staging">Staging</span>';
+    var fc = findingClosedCount(t);
     return '<button type="button" class="t-item' + (t.idx === temuanSelected ? ' sel' : '') + '" data-tidx="' + t.idx + '" onclick="selectTemuan(' + t.idx + ')">'
       + '<span class="ti-top"><span class="ti-unit">' + escHtml(t.unit) + '</span><span class="ti-date">' + escHtml(t.date) + '</span></span>'
       + '<span class="ti-meta">' + escHtml(t.model) + ' • ' + escHtml(t.type) + ' • HM: ' + escHtml(t.hm) + '</span>'
-      + '<span class="ti-foot"><span class="ti-count">' + t.count + ' temuan</span>' + badge + '</span>'
+      + '<span class="ti-foot"><span class="ti-count">' + t.count + ' temuan</span><span class="ti-closed">' + fc + '/' + t.count + ' closed</span>' + badge + '</span>'
       + '</button>';
   }).join('');
 }
@@ -1225,10 +1391,11 @@ function renderTemuanTable(list){
   var tb = $('#temuanTableBody');
   tb.innerHTML = list.map(function(t){
     var badge = t.closed ? '<span class="pill closed">✓ Closed</span>' : '<span class="pill staging">Staging</span>';
+    var fc = findingClosedCount(t);
     return '<tr><td style="white-space:nowrap">' + escHtml(t.date) + '</td><td><b>' + escHtml(t.unit) + '</b></td><td>' + escHtml(t.model) + '</td><td>' + escHtml(t.type) + '</td>'
-      + '<td class="num">' + escHtml(t.hm) + '</td><td class="num"><b>' + t.count + '</b></td><td>' + badge + '</td>'
+      + '<td class="num">' + escHtml(t.hm) + '</td><td class="num"><b>' + t.count + '</b></td><td class="num">' + fc + ' / ' + t.count + '</td><td>' + badge + '</td>'
       + '<td><button class="edit-btn" type="button" onclick="selectTemuan(' + t.idx + ', true)">Lihat Detail</button></td></tr>';
-  }).join('') || '<tr><td colspan="8" class="empty">Tidak ada entri yang cocok dengan filter.</td></tr>';
+  }).join('') || '<tr><td colspan="9" class="empty">Tidak ada entri yang cocok dengan filter.</td></tr>';
 }
 function applyTemuanDetailVisibility(list){
   var visibleIdx = {};
@@ -1260,6 +1427,7 @@ function resetTemuanSearch(){
   document.getElementById('temuanUnitSel').value = 'all';
   document.getElementById('temuanTypeSel').value = 'all';
   document.getElementById('temuanStatusSel').value = 'all';
+  document.getElementById('temuanCloseSel').value = 'all';
   document.getElementById('temuanSortSel').value = 'latest';
   filterTemuan();
 }
@@ -1916,6 +2084,7 @@ function loadTfFull(){
     }
     var nowStr = new Date().toLocaleString('id-ID');
     setSyncUI('live', nowStr);
+    if (closedFindingsFailed) setSyncUI('part', 'temuan closed belum tersinkron');
     var sd = document.getElementById('srcTfDetail');
     if (sd) sd.textContent = tfData.length + ' baris • sinkron ' + nowStr;
     var ss = document.getElementById('srcTfStatus');
@@ -1938,6 +2107,7 @@ function unlockTf(){
         document.getElementById('tfPinBox').hidden = true;
         document.getElementById('tfUnlockedBox').hidden = false;
         document.querySelectorAll('.check-btn').forEach(function(b){ b.classList.remove('locked'); });
+        document.querySelectorAll('.finding-toggle').forEach(function(b){ b.classList.remove('locked'); });
         err.textContent = '';
       } else {
         err.textContent = 'PIN salah.';
@@ -1951,6 +2121,7 @@ function lockTf(){
   document.getElementById('tfPinBox').hidden = false;
   document.getElementById('tfUnlockedBox').hidden = true;
   document.querySelectorAll('.check-btn').forEach(function(b){ b.classList.add('locked'); });
+  document.querySelectorAll('.finding-toggle').forEach(function(b){ b.classList.add('locked'); });
   closeTfForm();
   closeTfDrawer();
 }
@@ -2008,6 +2179,7 @@ function markTemuanClosed(){
   });
   renderTemuanKpis();
   filterTemuan();
+  renderFindingCloseStates();
 }
 
 /* ============ Form edit / tambah (modal; field & kalkulasi sama seperti lama) ============ */
@@ -2222,6 +2394,7 @@ function deleteTfRowBtn(btn){
 /* ============ Init ============ */
 initShell();
 parseTemuanCards();
+decorateFindingToggles();
 initTemuanFilters();
 tfData = parseStaticTf();
 renderTemuanKpis();
@@ -2233,6 +2406,7 @@ if (_sd) _sd.textContent = tfData.length + ' baris (snapshot statis — backend 
 var _st = document.getElementById('srcTfStatus');
 if (_st){ _st.textContent = 'Snapshot'; _st.className = 'pill staging'; }
 loadTfFull();
+loadClosedFindings();
 var _tab = null;
 try { _tab = localStorage.getItem('staging-tab'); } catch (e) {}
 if (_tab === 'timeframe' || _tab === 'temuan') showTab(_tab); else showTab('temuan');
