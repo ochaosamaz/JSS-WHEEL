@@ -130,24 +130,53 @@ function postToScript(body) {
     body: JSON.stringify(body)
   }).then(r => r.json());
 }
+const _sleep = ms => new Promise(res => setTimeout(res, ms));
+async function fetchLiveOnce() {
+  const r = await fetch(CFG.APPS_SCRIPT_URL + "?action=get", { cache: "no-store" });
+  const live = await r.json();
+  return (live && live.ok && live.data && Array.isArray(live.data.orders)) ? live.data : null;
+}
 async function fetchLive() {
   if (!CFG.APPS_SCRIPT_URL) return false;
-  try {
-    const r = await fetch(CFG.APPS_SCRIPT_URL + "?action=get", { cache: "no-store" });
-    const live = await r.json();
-    if (live && live.ok && live.data && Array.isArray(live.data.orders)) {
-      DATA = live.data;
-      liveOk = true;
-      liveNote = "Live sync aktif: data dibaca dari Google Sheet.";
-      renderAll(); refreshUploadPanel();
-      return true;
+  // Payload live besar (MB-an) — koneksi HP gampang putus di tengah,
+  // jadi coba sampai 3x sebelum nyerah ke snapshot data.json.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const liveData = await fetchLiveOnce();
+      if (liveData) {
+        DATA = liveData;
+        liveOk = true;
+        liveNote = "Live sync aktif: data dibaca dari Google Sheet.";
+        renderAll(); refreshUploadPanel();
+        return true;
+      }
+      liveNote = "Apps Script merespons tapi data live tidak tersedia — menampilkan snapshot data.json.";
+      refreshUploadPanel();
+      return false;
+    } catch (e) {
+      if (attempt < 2) await _sleep(1500 * (attempt + 1));
     }
-    liveNote = "Apps Script merespons tapi data live tidak tersedia — menampilkan snapshot data.json.";
-  } catch (e) {
-    liveNote = "Live sync belum aktif / Apps Script tidak merespons — menampilkan snapshot data.json.";
   }
+  liveNote = "Live sync belum aktif / Apps Script tidak merespons — menampilkan snapshot data.json.";
   refreshUploadPanel();
   return false;
+}
+async function checkUploadLanded(sentAt, orders, lines) {
+  // Dipakai kalau koneksi putus pas nunggu respons upload: server menyimpan
+  // uploadedAt dari client apa adanya, jadi cocokkan itu dengan data live
+  // (fallback: jumlah order/baris sama persis). GET-nya berat, coba 3x.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const liveData = await fetchLiveOnce();
+      const m = liveData && liveData.meta ? liveData.meta : {};
+      if (m.uploadedAt === sentAt) return m;
+      if (m.orders === orders && m.rows === lines) return m;
+      return null; // server merespons, tapi datanya bukan upload barusan
+    } catch (e) {
+      if (attempt < 2) await _sleep(2000 * (attempt + 1));
+    }
+  }
+  return null;
 }
 
 /* ---------- Filter global ---------- */
@@ -1526,11 +1555,29 @@ async function uploadExcel() {
   if (prev && prev.rows && Math.abs(lineCount - prev.rows) / prev.rows > 0.25) {
     warn = ` ⚠️ Perhatian: jumlah baris berubah besar (${prev.rows} → ${lineCount}). Periksa file sebelum yakin.`;
   }
+  const sentAt = new Date().toISOString();
   setMsg("Mengunggah ke Google Sheet: " + data.orders.length + " order, " + lineCount.toLocaleString("id-ID") + " baris…" + warn);
   let out;
   try {
-    out = await postToScript({ action: "uploadData", pin: sessionPin, filename: file.name, uploadedAt: new Date().toISOString(), data: data });
-  } catch (e) { setMsg("Gagal menghubungi Apps Script: " + e.message); return; }
+    out = await postToScript({ action: "uploadData", pin: sessionPin, filename: file.name, uploadedAt: sentAt, data: data });
+  } catch (e) {
+    // Koneksi putus pas nunggu respons — upload-nya bisa jadi SUDAH kesimpan
+    // di server (payload besar, respons lambat). Cek dulu sebelum bilang gagal.
+    setMsg("Koneksi putus pas nunggu respons server — lagi ngecek apakah upload-nya sebenarnya kesimpan…");
+    const landed = await checkUploadLanded(sentAt, data.orders.length, lineCount);
+    if (landed) {
+      data.meta.filename = file.name;
+      data.meta.uploadedAt = landed.uploadedAt || sentAt;
+      DATA = data;
+      renderAll();
+      setMsg("✅ Upload sebenarnya kesimpan: " + data.orders.length + " order, " + lineCount.toLocaleString("id-ID") + " baris dari " + file.name + " (koneksi sempat putus pas nunggu respons, tapi data masuk).");
+      await fetchLive();
+      if (fileEl) fileEl.value = "";
+      return;
+    }
+    setMsg("Gagal menghubungi Apps Script: " + e.message + " — data belum kesimpan, cek koneksi lalu upload lagi.");
+    return;
+  }
   if (!out || !out.ok) {
     if (out && /PIN salah/i.test(out.error || "")) { lockUpload(); setMsg("PIN salah — upload ditolak, tidak ada data yang berubah. Masukkan PIN yang benar lalu coba lagi."); }
     else setMsg("Upload gagal: " + ((out && out.error) || "Apps Script tidak merespons"));
