@@ -842,7 +842,7 @@ tr.zebra td{background:color-mix(in srgb, var(--elev) 45%, transparent)}
 
       <div class="tab-panel" id="tab-timeframe" hidden>
         <h2 class="sec-title">TIMEFRAME — <span>REPAIR SCHEDULE</span></h2>
-        <p class="sec-sub">Dikelompokkan per bulan (Oktober, November, Desember 2026). Semua bisa diedit di web ini setelah buka kunci PIN — tambah jadwal baru lewat + Tambah Baris, tidak perlu edit Excel lagi.</p>
+        <p class="sec-sub">Dikelompokkan per bulan (Oktober, November, Desember 2026). Update bisa dua cara setelah buka kunci PIN: edit langsung di web (centang / ✎ Edit / + Tambah Baris), atau upload Excel timeframe terbaru di panel Update dari Excel.</p>
 
         <div class="pin-box" id="tfPinBox">
           <input type="password" id="tfPin" inputmode="numeric" placeholder="Masukkan PIN" autocomplete="off">
@@ -853,6 +853,16 @@ tr.zebra td{background:color-mix(in srgb, var(--elev) 45%, transparent)}
         <div class="pin-box" id="tfUnlockedBox" hidden>
           <span class="pin-hint">🔓 Terbuka — klik ○ / ✓ untuk menandai selesai, ✎ Edit untuk mengubah baris, + Tambah Baris untuk jadwal baru. Semua tersimpan di Google Sheet.</span>
           <button onclick="lockTf()">Kunci Lagi</button>
+        </div>
+
+        <div class="card" id="tfUploadCard" style="margin-bottom:12px">
+          <div class="card-head"><h3>Update dari Excel</h3><span class="note">Sheet Time Frame + ACH + PART LIST • history lama tetap dipertahankan</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <input type="file" id="tfExcelFile" accept=".xlsx,.xls">
+            <button class="edit-btn primary" id="tfUploadBtn" type="button" onclick="uploadTfExcel()">⬆ Upload Excel Timeframe</button>
+            <span class="pin-hint" style="color:var(--muted);font-size:13px">Buka kunci PIN dulu, pilih file Excel timeframe terbaru, lalu upload. Update manual di web (centang/edit/tambah baris) tetap bisa seperti biasa.</span>
+          </div>
+          <p class="f-count" id="tfUploadMsg" style="margin-top:8px"></p>
         </div>
 
         <div class="tf-progress"><div class="tf-progress-bar" id="tfProgressBar" style="width:29%"></div></div>
@@ -2265,6 +2275,316 @@ function tfSetRowDom(row, done){
   }
   if (pct) pct.textContent = done ? '100%' : '0%';
 }
+
+/* ============ Upload Excel Timeframe (Time Frame + ACH + PART LIST) ============ */
+var _tfXlsxPromise = null;
+function loadTfSheetJS(){
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (_tfXlsxPromise) return _tfXlsxPromise;
+  _tfXlsxPromise = new Promise(function(resolve, reject){
+    var s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.onload = function(){ window.XLSX ? resolve(window.XLSX) : reject(new Error('SheetJS gagal dimuat')); };
+    s.onerror = function(){ reject(new Error('Gagal memuat SheetJS dari CDN — cek koneksi internet')); };
+    document.head.appendChild(s);
+  });
+  return _tfXlsxPromise;
+}
+function tfExcelDate(v){
+  if (v === null || v === undefined || v === '') return '';
+  var d = null;
+  if (v instanceof Date) d = v;
+  else if (typeof v === 'number'){ d = new Date(Math.floor(v - 25569) * 86400000); }
+  else {
+    var t = String(v).trim();
+    var m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return m[3] + '-' + m[2] + '-' + m[1];
+    m = t.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (m) return ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2) + '-' + m[3];
+    d = new Date(t);
+  }
+  if (!d || isNaN(d.getTime())) return '';
+  var pad = function(n){ return (n < 10 ? '0' : '') + n; };
+  return pad(d.getUTCDate()) + '-' + pad(d.getUTCMonth() + 1) + '-' + d.getUTCFullYear();
+}
+function tfDateVal(s){
+  var m = String(s || '').match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])).getTime() : null;
+}
+function tfSectionOf(startDate){
+  var m = String(startDate || '').match(/^\d{2}-(\d{2})-(\d{4})$/);
+  if (!m) return 'Staging';
+  var mm = Number(m[1]), yy = Number(m[2]);
+  if (yy === 2026 && (mm === 10 || mm === 11)) return 'Okt-Nov 2026';
+  return MONTH_NAMES[mm - 1] + ' ' + yy;
+}
+function tfSheetRows(XLSX, wb, names){
+  for (var i = 0; i < wb.SheetNames.length; i++){
+    if (names.indexOf(wb.SheetNames[i].trim().toUpperCase()) >= 0){
+      return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[i]], { header: 1, raw: true, defval: '' });
+    }
+  }
+  return null;
+}
+function tfHeaderIdx(rows, must){
+  for (var i = 0; i < Math.min(rows.length, 15); i++){
+    var cells = rows[i].map(function(c){ return String(c || '').trim().toUpperCase(); });
+    var ok = must.every(function(h){ return cells.indexOf(h) >= 0; });
+    if (ok){
+      var map = {};
+      cells.forEach(function(c, j){ if (c && map[c] === undefined) map[c] = j; });
+      return { row: i, map: map };
+    }
+  }
+  return null;
+}
+function tfParseWorkbook(XLSX, wb){
+  var out = { schedule: [], achDone: [], partList: [] };
+  var rows = tfSheetRows(XLSX, wb, ['TIME FRAME', 'TIMEFRAME']);
+  if (!rows) throw new Error('Sheet "Time Frame" tidak ditemukan di Excel ini.');
+  var h = tfHeaderIdx(rows, ['EQUIPMENT', 'PLAN DATE']);
+  if (!h) throw new Error('Header Equipment / PLAN DATE tidak ditemukan di sheet Time Frame.');
+  var g = function(r, name){ var j = h.map[name]; return j === undefined ? '' : r[j]; };
+  for (var i = h.row + 1; i < rows.length; i++){
+    var r = rows[i];
+    var equip = String(g(r, 'EQUIPMENT') || '').trim();
+    var start = tfExcelDate(g(r, 'PLAN DATE'));
+    if (!equip || !start) continue;
+    var status = String(g(r, 'STATUS') || '').trim().toUpperCase();
+    status = status === 'IN PROGRESS' ? 'In Progress' : (status || 'WAIT CALL');
+    out.schedule.push({
+      equipment: equip,
+      model: String(g(r, 'MODEL') || '').trim(),
+      description: String(g(r, 'DESCRIPTION ACTION') || '').replace(/\r\n/g, '\n').trim(),
+      ir: String(g(r, 'IR') || '').trim(),
+      statusPart: String(g(r, 'STATUS PART') || '').trim().toUpperCase(),
+      estDur: tfNum(g(r, 'EST DUR')),
+      day: tfNum(g(r, 'DAY')),
+      status: status,
+      startDate: start,
+      finishDate: tfExcelDate(g(r, 'FINISH DATE'))
+    });
+  }
+  if (!out.schedule.length) throw new Error('Tidak ada baris jadwal terbaca di sheet Time Frame.');
+  var ach = tfSheetRows(XLSX, wb, ['ACH', 'ACHIEVEMENT']);
+  if (ach){
+    var ha = tfHeaderIdx(ach, ['UNIT', 'STATUS']);
+    if (ha){
+      var ga = function(r, name){ var j = ha.map[name]; return j === undefined ? '' : r[j]; };
+      for (var a = ha.row + 1; a < ach.length; a++){
+        var ra = ach[a];
+        if (String(ga(ra, 'STATUS') || '').trim().toUpperCase() !== 'DONE') continue;
+        var unit = String(ga(ra, 'UNIT') || '').trim();
+        var aStart = tfExcelDate(ga(ra, 'ACTUAL START')) || tfExcelDate(ga(ra, 'PLAN DATE'));
+        if (!unit || !aStart) continue;
+        out.achDone.push({
+          equipment: unit,
+          model: String(ga(ra, 'MODEL') || '').trim(),
+          description: String(ga(ra, 'DESCRIPTION ACTIVITY') || '').replace(/\r\n/g, '\n').trim(),
+          startDate: aStart,
+          finishDate: tfExcelDate(ga(ra, 'ACTUAL FINISH')) || tfExcelDate(ga(ra, 'PLAN FINISH DATE'))
+        });
+      }
+    }
+  }
+  var pl = tfSheetRows(XLSX, wb, ['PART LIST', 'PARTLIST']);
+  if (pl){
+    var hp = tfHeaderIdx(pl, ['PN', 'SOH']);
+    if (hp){
+      var gp = function(r, name){ var j = hp.map[name]; return j === undefined ? '' : r[j]; };
+      for (var p = hp.row + 1; p < pl.length; p++){
+        var rp = pl[p];
+        var pn = String(gp(rp, 'PN') || '').trim();
+        if (!pn) continue;
+        out.partList.push({
+          group: String(gp(rp, 'DESC') || '').trim(),
+          model: String(gp(rp, 'MODEL') || '').trim(),
+          partNumber: pn,
+          qtyPerUnit: tfNum(gp(rp, 'QTY')),
+          stockCode: String(gp(rp, 'STOCK CODE') || '').trim(),
+          descPart: String(gp(rp, 'DESC PART') || '').trim(),
+          soh: tfNum(gp(rp, 'SOH')),
+          remark: String(gp(rp, 'REMARK') || '').trim().toUpperCase(),
+          coverage: tfNum(gp(rp, 'COVERAGE'))
+        });
+      }
+    }
+  }
+  return out;
+}
+function tfMergeUpload(current, parsed){
+  var sched = parsed.schedule;
+  var minStart = Math.min.apply(null, sched.map(function(x){ return tfDateVal(x.startDate); }));
+  var schedEquip = {};
+  sched.forEach(function(x){ schedEquip[x.equipment] = true; });
+  var torquePartial = parsed.partList.some(function(p){
+    return /TORQUE/.test(p.group.toUpperCase()) && p.remark === 'PARTIAL';
+  });
+  var groupRemark = function(desc){
+    var d = desc.toUpperCase();
+    var hit = null;
+    parsed.partList.forEach(function(p){
+      var gname = p.group.toUpperCase();
+      if (/TORQUE/.test(gname) && /TORQUE/.test(d)) hit = p.remark;
+      else if (/PIN PIVOT/.test(gname) && /PIN PIVOT/.test(d) && hit !== 'PARTIAL') hit = p.remark;
+      else if (/STEERING/.test(gname) && /STEERING/.test(d) && hit !== 'PARTIAL') hit = p.remark;
+      else if (/MOUNTING CABIN/.test(gname) && /MOUNTING CABIN/.test(d) && hit !== 'PARTIAL') hit = p.remark;
+    });
+    return hit;
+  };
+  var prevByEquip = {};
+  current.forEach(function(x){ prevByEquip[x.equipment] = x; });
+  var merged = current.filter(function(x){
+    var t = tfDateVal(x.startDate);
+    if (x.done || x.status.toUpperCase() === 'DONE') return true;
+    if (t !== null && t < minStart) return true;
+    if (t === null && !schedEquip[x.equipment]) return true;
+    return false;
+  }).map(function(x){ return Object.assign({}, x); });
+  var byKey = {};
+  merged.forEach(function(x){ byKey[x.equipment + '|' + x.startDate] = x; });
+  parsed.achDone.forEach(function(a){
+    var hit = null;
+    merged.forEach(function(x){
+      if (x.equipment !== a.equipment) return;
+      var dt = Math.abs((tfDateVal(x.startDate) || 0) - (tfDateVal(a.startDate) || 0));
+      if (dt <= 10 * 86400000) hit = x;
+    });
+    if (hit){
+      hit.status = 'DONE'; hit.done = true; hit.percent = 100;
+      if (a.finishDate) hit.finishDate = a.finishDate;
+      if (!hit.planDays && hit.startDate && hit.finishDate){
+        var dd = Math.round((tfDateVal(hit.finishDate) - tfDateVal(hit.startDate)) / 86400000) + 1;
+        if (dd > 0){ hit.planDays = dd; hit.actualDays = dd; }
+      }
+    } else {
+      var row = {
+        key: a.equipment + '|' + a.startDate, equipment: a.equipment, model: a.model,
+        description: a.description, ir: '', statusPart: '', estDur: null, day: null,
+        status: 'DONE', startDate: a.startDate, finishDate: a.finishDate,
+        percent: 100, planDays: null, actualDays: null,
+        section: tfSectionOf(a.startDate), done: true
+      };
+      if (row.finishDate){
+        var d2 = Math.round((tfDateVal(row.finishDate) - tfDateVal(row.startDate)) / 86400000) + 1;
+        if (d2 > 0){ row.planDays = d2; row.actualDays = d2; }
+      }
+      merged.push(row);
+    }
+  });
+  sched.forEach(function(s){
+    var key = s.equipment + '|' + s.startDate;
+    var prev = byKey[key] || prevByEquip[s.equipment] || {};
+    var sp = s.statusPart;
+    if (torquePartial && /TORQUE/.test(s.description.toUpperCase())) sp = 'PARTIAL';
+    else if (!sp) sp = groupRemark(s.description) || '';
+    var row = {
+      key: key, equipment: s.equipment, model: s.model || prev.model || '',
+      description: s.description, ir: s.ir || prev.ir || '', statusPart: sp,
+      estDur: s.estDur, day: s.day, status: s.status,
+      startDate: s.startDate, finishDate: s.finishDate,
+      percent: s.status === 'DONE' ? 100 : (prev.percent && prev.startDate === s.startDate ? prev.percent : 0),
+      planDays: s.day, actualDays: prev.actualDays && prev.startDate === s.startDate ? prev.actualDays : 0,
+      section: tfSectionOf(s.startDate), done: s.status === 'DONE'
+    };
+    if (byKey[key]) merged[merged.indexOf(byKey[key])] = row;
+    else merged.push(row);
+    byKey[key] = row;
+  });
+  merged.sort(function(a, b){
+    var ta = tfDateVal(a.startDate), tb = tfDateVal(b.startDate);
+    if (ta === null && tb === null) return a.equipment < b.equipment ? -1 : 1;
+    if (ta === null) return 1;
+    if (tb === null) return -1;
+    return ta - tb || (a.equipment < b.equipment ? -1 : 1);
+  });
+  return merged;
+}
+function renderPartList(rows, updatedAt){
+  var box = document.getElementById('tfPartList');
+  if (!box || !rows || !rows.length) return;
+  var groups = [], byGroup = {};
+  rows.forEach(function(p){
+    if (!byGroup[p.group]){ byGroup[p.group] = []; groups.push(p.group); }
+    byGroup[p.group].push(p);
+  });
+  var when = updatedAt ? new Date(updatedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  var html = '<div class="card-head"><h3>Part List — Line Boring Job</h3><span class="note">Sumber: upload Excel Timeframe' + (when ? ' • ' + when : '') + ' • ' + rows.length + ' part number</span></div>'
+    + '<p class="f-count" style="margin-bottom:10px">Coverage = jumlah unit yang bisa dikerjakan dari SOH saat ini. Grup yang <b style="color:var(--accent2)">PARTIAL</b> (coverage 0) bikin job terkait di tabel Timeframe ditandai PARTIAL.</p>';
+  groups.forEach(function(gname){
+    var grows = byGroup[gname];
+    var remark = grows[0].remark || '';
+    var color = remark === 'READY' ? 'var(--green)' : 'var(--accent2)';
+    var title = gname.toLowerCase().replace(/\b\w/g, function(c){ return c.toUpperCase(); });
+    html += '<h4 style="margin:14px 0 6px;font-size:13px">' + escHtml(title)
+      + ' <span style="color:' + color + ';font-weight:800">• ' + escHtml(remark) + '</span>'
+      + ' <span style="color:var(--muted);font-weight:400">• coverage ' + (grows[0].coverage === null ? '—' : grows[0].coverage) + ' unit • ' + grows.length + ' PN</span></h4>'
+      + '<div class="table-scroll" style="max-height:none"><table class="tbl" style="min-width:720px">'
+      + '<thead><tr><th>Part Number</th><th>Desc Part</th><th>Qty/Unit</th><th>Stock Code</th><th>SOH</th><th>Status</th><th>Coverage</th></tr></thead><tbody>';
+    grows.forEach(function(p){
+      var soh = p.soh === null ? '—' : p.soh;
+      var sohT = p.soh === 0 ? '<b style="color:#f87171">0</b>' : soh;
+      var stC = p.remark === 'READY' ? 'var(--green)' : 'var(--accent2)';
+      html += '<tr><td>' + escHtml(p.partNumber) + '</td><td>' + escHtml(p.descPart) + '</td><td>'
+        + (p.qtyPerUnit === null ? '—' : p.qtyPerUnit) + '</td><td>' + escHtml(p.stockCode) + '</td><td>' + sohT
+        + '</td><td style="color:' + stC + ';font-weight:700">' + escHtml(p.remark) + '</td><td>'
+        + (p.coverage === null ? '—' : p.coverage) + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+  });
+  box.innerHTML = html;
+}
+function loadPartList(){
+  if (!TF_URL) return;
+  fetch(TF_URL + '?action=getPartList').then(function(r){ return r.json(); }).then(function(res){
+    if (res && res.ok && Array.isArray(res.rows) && res.rows.length) renderPartList(res.rows, res.updatedAt);
+  }).catch(function(){});
+}
+function uploadTfExcel(){
+  var input = document.getElementById('tfExcelFile');
+  var msg = document.getElementById('tfUploadMsg');
+  var btn = document.getElementById('tfUploadBtn');
+  if (!tfUnlocked){ needPin(); return; }
+  if (!input.files || !input.files.length){ msg.textContent = 'Pilih file Excel dulu.'; return; }
+  var file = input.files[0];
+  btn.disabled = true;
+  msg.textContent = 'Membaca ' + file.name + '…';
+  loadTfSheetJS().then(function(XLSX){
+    return file.arrayBuffer().then(function(buf){
+      var wb = XLSX.read(buf, { type: 'array', cellDates: false });
+      var parsed = tfParseWorkbook(XLSX, wb);
+      var merged = tfMergeUpload(tfData, parsed);
+      var done = merged.filter(function(x){ return x.done; }).length;
+      var summary = 'Upload ' + file.name + '?\n\n'
+        + '• Jadwal dari sheet Time Frame: ' + parsed.schedule.length + ' baris\n'
+        + '• Achievement DONE dari sheet ACH: ' + parsed.achDone.length + ' baris\n'
+        + '• Part list: ' + parsed.partList.length + ' part number\n'
+        + '• Total Timeframe setelah gabung: ' + merged.length + ' baris (' + done + ' DONE)\n\n'
+        + 'History lama tetap dipertahankan, jadwal yang keganti versi Excel ini.';
+      if (!confirm(summary)){ msg.textContent = 'Upload dibatalkan.'; return null; }
+      msg.textContent = 'Mengunggah ke server…';
+      return fetch(TF_URL, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: 'importTimeframe', pin: tfPin, filename: file.name, rows: merged, partList: parsed.partList })
+      }).then(function(r){ return r.json(); }).then(function(res){
+        if (res && res.ok){
+          msg.textContent = '✅ Upload berhasil: ' + res.rows + ' baris Timeframe, ' + res.partList + ' part number tersimpan.';
+          input.value = '';
+          loadTfFull();
+          loadPartList();
+        } else if (res && res.error === 'PIN salah'){
+          msg.textContent = 'PIN salah.';
+          lockTf();
+        } else {
+          msg.textContent = 'Gagal upload: ' + (res && res.error ? res.error : 'coba lagi');
+        }
+      });
+    });
+  }).catch(function(err){
+    msg.textContent = 'Gagal: ' + (err && err.message ? err.message : err);
+  }).finally(function(){ btn.disabled = false; });
+}
+
 function loadTfFull(){
   renderTfAll();
   if (!TF_URL){ setSyncUI('snap', 'backend belum aktif'); return; }
@@ -2622,6 +2942,7 @@ var _st = document.getElementById('srcTfStatus');
 if (_st){ _st.textContent = 'Snapshot'; _st.className = 'pill staging'; }
 loadTfFull();
 loadClosedFindings();
+loadPartList();
 var _tab = null;
 try { _tab = localStorage.getItem('staging-tab'); } catch (e) {}
 if (_tab === 'timeframe' || _tab === 'temuan') showTab(_tab); else showTab('temuan');
